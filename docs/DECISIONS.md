@@ -26,6 +26,10 @@ Decisions made during the build that change or add to the other docs. Newest fir
 
 11. **Demo history now covers eight weeks**, with Whoop-style recovery and a few other sports, for checking Trends. Debug builds only, as before.
 
+12. **Max heart rate and zones (schema version 3).** Activities and sources carry `maxHR` and `hrZoneSeconds`, six whole-second totals for Whoop's zones 0 to 5. Max HR comes from Whoop, then Health, then Strava, like the other body fields; zones come only from Whoop, since Strava needs a request per activity and Health has none. Version 2 stays as shipped and a lightweight stage moves stores to version 3.
+
+13. **Backing out of a workout.** The live screen has Cancel at the top left. With nothing logged it discards the workout at once; once a set, climb or hang is logged it asks first. Today's in-progress card also offers Discard, for a workout left open after the app closed. Both soft-delete the log and return a scheduled session to planned.
+
 ## Phase 3 (30 November 2026)
 
 1. **The server stores records generically.** One `records` table holds every app record as JSON with its entity, id, a global revision, `updated_at`, `deleted_at` and the last writer. Sync and MCP share it. The field names are the app's export names, so the phone, the server and the export speak one shape. `server/src/ops.ts` is the only code that interprets fields.

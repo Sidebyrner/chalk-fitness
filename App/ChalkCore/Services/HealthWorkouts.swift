@@ -16,6 +16,7 @@ struct HealthWorkout: Sendable {
     let distanceM: Double?
     let elevationM: Double?
     let avgHR: Double?
+    let maxHR: Double?
     let calories: Double?
 }
 
@@ -39,12 +40,15 @@ extension HealthReader {
         let distanceTypes: [HKQuantityTypeIdentifier] = [.distanceWalkingRunning, .distanceCycling, .distanceSwimming, .distanceDownhillSnowSports, .distanceCrossCountrySkiing]
         let distance = distanceTypes.lazy.compactMap { w.statistics(for: HKQuantityType($0))?.sumQuantity()?.doubleValue(for: .meter()) }.first
         let elevation = (w.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())
-        let hr = w.statistics(for: HKQuantityType(.heartRate))?.averageQuantity()?.doubleValue(for: .count().unitDivided(by: .minute()))
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let heart = w.statistics(for: HKQuantityType(.heartRate))
+        let hr = heart?.averageQuantity()?.doubleValue(for: bpm)
+        let maxHR = heart?.maximumQuantity()?.doubleValue(for: bpm)
         let kcal = w.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
         return HealthWorkout(uuid: w.uuid, sport: sport(w.workoutActivityType), bundleId: w.sourceRevision.source.bundleIdentifier,
                              startAt: w.startDate, endAt: w.endDate, movingSeconds: Int(w.duration),
                              distanceM: distance.map { $0.rounded() }, elevationM: elevation.map { $0.rounded() },
-                             avgHR: hr.map { $0.rounded() }, calories: kcal.map { $0.rounded() })
+                             avgHR: hr.map { $0.rounded() }, maxHR: maxHR.map { $0.rounded() }, calories: kcal.map { $0.rounded() })
     }
 
     static func sport(_ type: HKWorkoutActivityType) -> String {
@@ -96,6 +100,7 @@ enum HealthWorkoutImport {
             record.distanceM = w.distanceM
             record.elevationM = w.elevationM
             record.avgHR = w.avgHR
+            record.maxHR = w.maxHR
             record.calories = w.calories
             record.deletedAt = nil
             if SyncEngine.hash(record.encode()) + String(describing: record.deletedAt) != before { record.updatedAt = now }

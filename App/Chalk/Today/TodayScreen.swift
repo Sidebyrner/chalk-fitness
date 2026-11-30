@@ -16,6 +16,7 @@ struct TodayView: View {
 
     @State private var now = Date.now
     @State private var live: LiveSessionModel?
+    @State private var discarding: WorkoutLog?
     @State private var showSettings = false
     @State private var showHistory = false
     @State private var showRecovery = false
@@ -335,8 +336,22 @@ struct TodayView: View {
                 .padding(.bottom, 10)
             Button("Resume workout") { resume(log) }
                 .buttonStyle(.primary)
+            Button("Discard workout") { discarding = log }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.bad)
+                .frame(maxWidth: .infinity, minHeight: 44)
         }
         .card(padding: 18)
+        .confirmationDialog("Discard this workout?", isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }), titleVisibility: .visible) {
+            Button("Discard workout", role: .destructive) {
+                if let log = discarding { store.delete(log, now: .now) }
+                discarding = nil
+                refresh()
+            }
+            Button("Keep it", role: .cancel) { discarding = nil }
+        } message: {
+            Text("Anything logged in it is removed and the session goes back to planned.")
+        }
     }
 
     private func minimumButton(scheduled: ScheduledSession?, label: String) -> some View {

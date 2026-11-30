@@ -530,6 +530,8 @@ export class Ops {
         distanceKm: a.data.distanceM != null ? Math.round(a.data.distanceM / 100) / 10 : undefined,
         elevationM: a.data.elevationM ?? undefined,
         avgHR: a.data.avgHR ?? undefined,
+        maxHR: a.data.maxHR ?? undefined,
+        hrZoneMinutes: Array.isArray(a.data.hrZoneSeconds) ? a.data.hrZoneSeconds.map((s: number) => Math.round(s / 6) / 10) : undefined,
         strain: a.data.strain ?? undefined,
         sources: a.data.sources,
         counts: a.data.countsTowardConsistency !== false,

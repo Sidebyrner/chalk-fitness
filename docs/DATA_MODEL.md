@@ -89,11 +89,11 @@ The effective session for a day is the planned session with all its events that 
 
 ## 7. Imported activities
 
-Schema version 2. Written by the server's deduplication; see DECISIONS.md, Phase 4.
+Schema version 2; version 3 adds `maxHR` and `hrZoneSeconds`. Written by the server's deduplication; see DECISIONS.md, Phase 4.
 
 `Activity` (canonical, deduplicated)
 - `sport` (run / ride / walk / hike / swim / snowboard / ski / climb / strength / yoga / cardio / other), `sportFamily` (run / ride / foot / swim / snow / climb / gym / other), `name`
-- `startAt`, `endAt`, `movingSeconds`, `distanceM`, `elevationM`, `avgHR`, `strain`, `calories`
+- `startAt`, `endAt`, `movingSeconds`, `distanceM`, `elevationM`, `avgHR`, `maxHR`, `hrZoneSeconds` (seconds in Whoop zones 0 to 5), `strain`, `calories`
 - `sources` (which providers saw it), `workoutLogId` (set when it is also a Chalk log; it then counts once, as the log)
 - `countsTowardConsistency` (true by default; the one field the phone may change)
 

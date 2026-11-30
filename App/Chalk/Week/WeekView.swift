@@ -332,6 +332,9 @@ struct ActivityRow: View {
                 }
             }
             .disabled(activity.workoutLogId != nil)
+            if let zones = activity.hrZoneSeconds, zones.reduce(0, +) > 0 {
+                HeartZoneBar(seconds: zones)
+            }
             if activity.workoutLogId != nil {
                 Text("Also logged in Chalk, so it counts once, as the log.")
                     .font(.caption).foregroundStyle(Color.mute)
@@ -350,6 +353,12 @@ struct ActivityRow: View {
     private var detail: String {
         var parts = [activity.startAt.formatted(.dateTime.weekday(.wide).hour().minute())]
         if let d = activity.distanceM, d > 0 { parts.append(Measurement(value: d / 1000, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road))) }
+        switch (activity.avgHR, activity.maxHR) {
+        case let (avg?, max?): parts.append("\(Int(avg)) avg, \(Int(max)) max bpm")
+        case let (avg?, nil): parts.append("\(Int(avg)) avg bpm")
+        case let (nil, max?): parts.append("\(Int(max)) max bpm")
+        default: break
+        }
         if let s = activity.strain { parts.append("strain \(s.formatted(.number.precision(.fractionLength(1))))") }
         let from = activity.sources.map(Self.sourceName).formatted(.list(type: .and))
         if !from.isEmpty { parts.append("from \(from)") }
@@ -363,5 +372,58 @@ struct ActivityRow: View {
         case "whoop": "Whoop"
         default: s
         }
+    }
+}
+
+/// Time in Whoop's heart-rate zones 0 to 5, as one bar split by share of the workout.
+/// Darker is harder. The caption names the zone with the most time.
+struct HeartZoneBar: View {
+    let seconds: [Int]
+
+    private var total: Int { seconds.reduce(0, +) }
+    private static let shades: [Double] = [0.12, 0.25, 0.42, 0.6, 0.8, 1]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            GeometryReader { geo in
+                HStack(spacing: 1.5) {
+                    ForEach(Array(seconds.enumerated()), id: \.offset) { zone, s in
+                        if s > 0 {
+                            Rectangle()
+                                .fill(shade(zone))
+                                .frame(width: width(s, in: geo.size.width))
+                        }
+                    }
+                }
+            }
+            .frame(height: 6)
+            .clipShape(Capsule())
+            Text(caption).font(.caption).foregroundStyle(Color.mute)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibility)
+    }
+
+    private var nonEmpty: Int { seconds.filter { $0 > 0 }.count }
+
+    private func shade(_ zone: Int) -> Color {
+        Color.accent.opacity(Self.shades[min(zone, Self.shades.count - 1)])
+    }
+
+    /// The zone's share of the bar, after the gaps between segments.
+    private func width(_ s: Int, in full: CGFloat) -> CGFloat {
+        let gaps = 1.5 * CGFloat(nonEmpty - 1)
+        let share = CGFloat(s) / CGFloat(max(total, 1))
+        return max(2, (full - gaps) * share)
+    }
+
+    private var caption: String {
+        guard let top = seconds.indices.max(by: { seconds[$0] < seconds[$1] }) else { return "" }
+        return "Most time in zone \(top), \(Format.minutes(seconds[top] / 60))"
+    }
+
+    private var accessibility: String {
+        let parts = seconds.enumerated().filter { $0.element >= 60 }.map { "zone \($0.offset) \(Format.minutes($0.element / 60))" }
+        return "Heart rate zones: " + parts.joined(separator: ", ")
     }
 }

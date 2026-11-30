@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { dedup, sameActivity } from '../src/dedup.js';
 import { Integrations } from '../src/integrations/index.js';
 import { mapActivity } from '../src/integrations/strava.js';
-import { mapRecovery } from '../src/integrations/whoop.js';
+import { mapRecovery, mapWorkout } from '../src/integrations/whoop.js';
 import { Ops } from '../src/ops.js';
 import { Store } from '../src/store.js';
 import { push } from '../src/sync.js';
@@ -25,13 +25,13 @@ function put(store: Store, data: ReturnType<typeof source>) {
 describe('deduplication', () => {
   test('a run on Strava, the watch in Health and Whoop is one activity, with each field from its best source', () => {
     const store = new Store(':memory:');
-    put(store, source('strava', 's1', 'run', '2026-11-22T14:00:00Z', 40, { name: 'Sunday run', distanceM: 8000, elevationM: 60, avgHR: 150 }));
-    put(store, source('health', 'h1', 'run', '2026-11-22T13:59:30Z', 41, { healthSourceBundleId: 'com.garmin.connect.mobile', distanceM: 7950, avgHR: 151 }));
-    put(store, source('whoop', 'w1', 'other', '2026-11-22T14:02:00Z', 37, { avgHR: 149, strain: 11.2, calories: 520 }));
+    put(store, source('strava', 's1', 'run', '2026-11-22T14:00:00Z', 40, { name: 'Sunday run', distanceM: 8000, elevationM: 60, avgHR: 150, maxHR: 181 }));
+    put(store, source('health', 'h1', 'run', '2026-11-22T13:59:30Z', 41, { healthSourceBundleId: 'com.garmin.connect.mobile', distanceM: 7950, avgHR: 151, maxHR: 182 }));
+    put(store, source('whoop', 'w1', 'other', '2026-11-22T14:02:00Z', 37, { avgHR: 149, maxHR: 179, hrZoneSeconds: [60, 300, 600, 900, 300, 60], strain: 11.2, calories: 520 }));
     expect(dedup(store).created).toBe(1);
     const [a] = store.all('activities');
     expect(a.data).toMatchObject({
-      sport: 'run', name: 'Sunday run', distanceM: 8000, elevationM: 60, avgHR: 149, strain: 11.2, calories: 520,
+      sport: 'run', name: 'Sunday run', distanceM: 8000, elevationM: 60, avgHR: 149, maxHR: 179, hrZoneSeconds: [60, 300, 600, 900, 300, 60], strain: 11.2, calories: 520,
       startAt: '2026-11-22T13:59:30Z', movingSeconds: 41 * 60, sources: ['health', 'strava', 'whoop'],
     });
     expect(store.all('activitySources').every((s) => s.data.activityId === a.id)).toBe(true);
@@ -130,7 +130,18 @@ describe('provider mapping', () => {
 
   test('Strava activities map sport, times and distance', () => {
     expect(mapActivity({ id: 99, name: 'Laps', sport_type: 'Snowboard', start_date: '2026-11-22T15:00:00Z', elapsed_time: 7200, moving_time: 5400, distance: 20123.4, total_elevation_gain: 0, has_heartrate: false }))
-      .toMatchObject({ externalId: '99', sport: 'snowboard', endAt: '2026-11-22T17:00:00.000Z', movingSeconds: 5400, distanceM: 20123, avgHR: null });
+      .toMatchObject({ externalId: '99', sport: 'snowboard', endAt: '2026-11-22T17:00:00.000Z', movingSeconds: 5400, distanceM: 20123, avgHR: null, maxHR: null });
+    expect(mapActivity({ id: 100, sport_type: 'Run', start_date: '2026-11-22T15:00:00Z', elapsed_time: 1800, has_heartrate: true, average_heartrate: 151.6, max_heartrate: 177.2 }))
+      .toMatchObject({ avgHR: 152, maxHR: 177, hrZoneSeconds: null });
+  });
+
+  test('Whoop workouts carry max heart rate and the six zone times in seconds', () => {
+    const w = mapWorkout({ id: 'w-1', sport_name: 'running', start: '2026-11-22T14:00:00Z', end: '2026-11-22T14:40:00Z', score_state: 'SCORED',
+      score: { strain: 11.24, average_heart_rate: 149, max_heart_rate: 179, kilojoule: 2176,
+        zone_durations: { zone_zero_milli: 60_400, zone_one_milli: 300_000, zone_two_milli: 600_000, zone_three_milli: 900_000, zone_four_milli: 280_000, zone_five_milli: 0 } } });
+    expect(w).toMatchObject({ avgHR: 149, maxHR: 179, hrZoneSeconds: [60, 300, 600, 900, 280, 0], strain: 11.2, calories: 520 });
+    expect(mapWorkout({ id: 'w-2', sport_name: 'running', start: '2026-11-22T14:00:00Z', end: '2026-11-22T14:40:00Z', score_state: 'PENDING_SCORE' }))
+      .toMatchObject({ maxHR: null, hrZoneSeconds: null });
   });
 });
 

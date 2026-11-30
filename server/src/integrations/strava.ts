@@ -79,6 +79,8 @@ export function mapActivity(a: any): SourceWorkout | null {
     distanceM: a.distance ? round(a.distance, 0) : null,
     elevationM: a.total_elevation_gain != null ? round(a.total_elevation_gain, 0) : null,
     avgHR: a.has_heartrate && a.average_heartrate ? round(a.average_heartrate, 0) : null,
+    maxHR: a.has_heartrate && a.max_heartrate ? round(a.max_heartrate, 0) : null,
+    hrZoneSeconds: null,
     strain: null,
     calories: a.calories ? Math.round(a.calories) : a.kilojoules ? Math.round(a.kilojoules) : null, // a ride's work in kJ is close to the kcal burned,
   };

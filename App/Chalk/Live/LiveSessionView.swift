@@ -8,6 +8,7 @@ struct LiveSessionView: View {
     let onClose: () -> Void
 
     @State private var showFinish = false
+    @State private var confirmCancel = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -37,21 +38,45 @@ struct LiveSessionView: View {
                 if saved { onClose() }
             }
         }
+        .confirmationDialog("Discard this workout?", isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button("Discard workout", role: .destructive) { discardAndClose() }
+            Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("What you logged is removed and the session goes back to planned. To keep it, use Finish instead.")
+        }
+    }
+
+    /// Backs out of a workout started by mistake. With nothing logged there is nothing
+    /// to lose, so it closes at once; otherwise it asks first.
+    private func cancel() {
+        if model.hasLogged { confirmCancel = true } else { discardAndClose() }
+    }
+
+    private func discardAndClose() {
+        model.discard()
+        onClose()
     }
 
     // MARK: Header and progress
 
     private var header: some View {
         HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
+            Button("Cancel", action: cancel)
+                .foregroundStyle(Color.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .accessibilityHint(model.hasLogged ? "Asks before discarding this workout" : "Discards this workout; nothing is logged yet")
+            Spacer(minLength: 8)
+            VStack(spacing: 2) {
                 Text(model.planned.name)
                     .font(.headline)
                     .foregroundStyle(Color.ink)
+                    .lineLimit(1)
                 (Text(model.log.startedAt, style: .timer) + Text(" in"))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(Color.mute)
             }
-            Spacer()
+            .multilineTextAlignment(.center)
+            Spacer(minLength: 8)
             Button("Finish") { showFinish = true }
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Color.accent)

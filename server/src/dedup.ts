@@ -11,7 +11,7 @@ import { newId } from './time.js';
  * 2. Otherwise two sources are one activity when they are the same sport family (or one
  *    is unknown) and they overlap by at least 70% of the shorter, or start within 5 minutes.
  * 3. Fields come from the source best placed to know them: distance and elevation from
- *    Strava, heart rate, strain and calories from Whoop, times from the recorder (a watch
+ *    Strava, heart rate (average, max, zones), strain and calories from Whoop, times from the recorder (a watch
  *    writing to Health, then Strava, then Whoop).
  * 4. An activity that overlaps a workout logged in Chalk links to it and is counted once,
  *    as the log.
@@ -82,6 +82,8 @@ export function mergeSources(sources: Data[], current?: Data): Data {
     distanceM: best(sources, rank.distance, 'distanceM'),
     elevationM: best(sources, rank.distance, 'elevationM'),
     avgHR: best(sources, rank.body, 'avgHR'),
+    maxHR: best(sources, rank.body, 'maxHR'),
+    hrZoneSeconds: best(sources, rank.body, 'hrZoneSeconds'),
     strain: best(sources, rank.body, 'strain'),
     calories: best(sources, rank.body, 'calories'),
     sources: [...new Set(sources.map((s) => s.source))].sort(),
@@ -90,7 +92,7 @@ export function mergeSources(sources: Data[], current?: Data): Data {
   };
 }
 
-const FIELDS = ['sport', 'sportFamily', 'name', 'startAt', 'endAt', 'movingSeconds', 'distanceM', 'elevationM', 'avgHR', 'strain', 'calories', 'sources', 'countsTowardConsistency', 'workoutLogId'];
+const FIELDS = ['sport', 'sportFamily', 'name', 'startAt', 'endAt', 'movingSeconds', 'distanceM', 'elevationM', 'avgHR', 'maxHR', 'hrZoneSeconds', 'strain', 'calories', 'sources', 'countsTowardConsistency', 'workoutLogId'];
 const differs = (a: Data, b: Data) => FIELDS.some((f) => JSON.stringify(a[f] ?? null) !== JSON.stringify(b[f] ?? null));
 
 export interface DedupResult {

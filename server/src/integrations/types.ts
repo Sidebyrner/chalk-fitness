@@ -29,6 +29,9 @@ export interface SourceWorkout {
   distanceM?: number | null;
   elevationM?: number | null;
   avgHR?: number | null;
+  maxHR?: number | null;
+  /** Seconds in heart-rate zones 0 to 5 (Whoop's zones, by share of max heart rate). */
+  hrZoneSeconds?: number[] | null;
   strain?: number | null;
   calories?: number | null;
 }

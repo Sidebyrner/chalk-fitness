@@ -221,6 +221,8 @@ export class Integrations {
       healthSourceBundleId: null,
       ...w,
       name: w.name ?? null,
+      maxHR: w.maxHR ?? null,
+      hrZoneSeconds: w.hrZoneSeconds ?? null,
     });
   }
 

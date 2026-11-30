@@ -67,6 +67,7 @@ struct Fields {
     func uuid(_ k: String) -> UUID? { string(k).flatMap(UUID.init(uuidString:)) }
     func uuids(_ k: String) -> [UUID]? { (raw[k] as? [String])?.compactMap(UUID.init(uuidString:)) }
     func strings(_ k: String) -> [String]? { raw[k] as? [String] }
+    func ints(_ k: String) -> [Int]? { (raw[k] as? [NSNumber])?.map(\.intValue) }
 
     /// Sets a required value when present.
     func set<T>(_ k: String, _ read: (String) -> T?, _ write: (T) -> Void) {
@@ -487,7 +488,8 @@ extension Activity: Syncable {
     func encode() -> [String: Any] {
         ["sport": sport, "sportFamily": sportFamily, "name": name, "startAt": Wire.string(startAt), "endAt": Wire.string(endAt),
          "movingSeconds": movingSeconds, "distanceM": Wire.any(distanceM), "elevationM": Wire.any(elevationM),
-         "avgHR": Wire.any(avgHR), "strain": Wire.any(strain), "calories": Wire.any(calories), "sources": sources,
+         "avgHR": Wire.any(avgHR), "maxHR": Wire.any(maxHR), "hrZoneSeconds": Wire.any(hrZoneSeconds),
+         "strain": Wire.any(strain), "calories": Wire.any(calories), "sources": sources,
          "countsTowardConsistency": countsTowardConsistency, "workoutLogId": Wire.any(workoutLogId)]
     }
 
@@ -501,6 +503,8 @@ extension Activity: Syncable {
         d.setOptional("distanceM", d.double) { distanceM = $0 }
         d.setOptional("elevationM", d.double) { elevationM = $0 }
         d.setOptional("avgHR", d.double) { avgHR = $0 }
+        d.setOptional("maxHR", d.double) { maxHR = $0 }
+        d.setOptional("hrZoneSeconds", d.ints) { hrZoneSeconds = $0 }
         d.setOptional("strain", d.double) { strain = $0 }
         d.setOptional("calories", d.double) { calories = $0 }
         d.set("sources", d.strings) { sources = $0 }
@@ -517,7 +521,7 @@ extension ActivitySource: Syncable {
         ["source": source, "externalId": externalId, "healthSourceBundleId": Wire.any(healthSourceBundleId), "sport": sport,
          "name": Wire.any(name), "startAt": Wire.string(startAt), "endAt": Wire.string(endAt), "movingSeconds": movingSeconds,
          "distanceM": Wire.any(distanceM), "elevationM": Wire.any(elevationM), "avgHR": Wire.any(avgHR),
-         "strain": Wire.any(strain), "calories": Wire.any(calories), "activityId": Wire.any(activityId)]
+         "maxHR": Wire.any(maxHR), "hrZoneSeconds": Wire.any(hrZoneSeconds), "strain": Wire.any(strain), "calories": Wire.any(calories), "activityId": Wire.any(activityId)]
     }
 
     func apply(_ d: Fields) {
@@ -532,6 +536,8 @@ extension ActivitySource: Syncable {
         d.setOptional("distanceM", d.double) { distanceM = $0 }
         d.setOptional("elevationM", d.double) { elevationM = $0 }
         d.setOptional("avgHR", d.double) { avgHR = $0 }
+        d.setOptional("maxHR", d.double) { maxHR = $0 }
+        d.setOptional("hrZoneSeconds", d.ints) { hrZoneSeconds = $0 }
         d.setOptional("strain", d.double) { strain = $0 }
         d.setOptional("calories", d.double) { calories = $0 }
         d.setOptional("activityId", d.uuid) { activityId = $0 }

@@ -110,6 +110,14 @@ export function mapRecovery(cycles: any[], recoveries: any[], sleeps: any[], clo
   return [...byDay.values()];
 }
 
+const ZONE_KEYS = ['zone_zero_milli', 'zone_one_milli', 'zone_two_milli', 'zone_three_milli', 'zone_four_milli', 'zone_five_milli'];
+
+/** Whoop's six zone durations as whole seconds, or null when it sent none. */
+function zones(z: any): number[] | null {
+  if (!z || !ZONE_KEYS.some((k) => z[k] != null)) return null;
+  return ZONE_KEYS.map((k) => Math.round(Number(z[k] ?? 0) / 1000));
+}
+
 export function mapWorkout(w: any): SourceWorkout | null {
   if (!w?.id || !w.start || !w.end) return null;
   const s = scored(w) ? w.score : {};
@@ -123,6 +131,8 @@ export function mapWorkout(w: any): SourceWorkout | null {
     distanceM: round(s.distance_meter, 0),
     elevationM: round(s.altitude_gain_meter, 0),
     avgHR: round(s.average_heart_rate, 0),
+    maxHR: round(s.max_heart_rate, 0),
+    hrZoneSeconds: zones(s.zone_durations),
     strain: round(s.strain),
     calories: s.kilojoule != null ? Math.round(s.kilojoule / 4.184) : null,
   };

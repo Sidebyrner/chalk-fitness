@@ -68,6 +68,12 @@ enum DemoHistory {
         a.distanceM = distanceM
         a.sources = sources
         a.strain = sources.contains("whoop") ? 12.4 : nil
+        a.avgHR = 142
+        a.maxHR = 174
+        if sources.contains("whoop") {
+            // A share of the time in each of Whoop's zones 0 to 5.
+            a.hrZoneSeconds = [0.05, 0.2, 0.35, 0.25, 0.12, 0.03].map { Int($0 * Double(minutes * 60)) }
+        }
         context.insert(a)
     }
 

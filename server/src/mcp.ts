@@ -162,7 +162,7 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
 
   register('list_activities', {
     title: 'Other activities',
-    description: 'Workouts imported from Whoop, Strava and Apple Health (runs, rides, snowboarding and so on), merged so each is listed once, with sources. These are not programmed; they count toward consistency unless switched off. Defaults to the last four weeks.',
+    description: 'Workouts imported from Whoop, Strava and Apple Health (runs, rides, snowboarding and so on), merged so each is listed once, with sources. Heart rate: avgHR and maxHR in bpm, and hrZoneMinutes as minutes in Whoop zones 0 to 5 (by share of max heart rate) when Whoop recorded it. These are not programmed; they count toward consistency unless switched off. Defaults to the last four weeks.',
     inputSchema: { from: date.optional(), to: date.optional() },
     annotations: read,
   }, tool(({ from, to }) => ops.activities(from, to)));

@@ -392,6 +392,13 @@ final class LiveSessionModel: Identifiable {
         store.save()
     }
 
+    /// True once any set, climb or hang is logged. Before that, cancelling loses nothing.
+    var hasLogged: Bool {
+        _ = revision
+        return !store.sets(in: log).isEmpty || !store.climbs(in: log).isEmpty || !store.hangs(in: log).isEmpty
+    }
+
+    /// Removes the workout and everything logged in it; a scheduled session goes back to planned.
     func discard() {
         hangTask?.cancel()
         restTask?.cancel()

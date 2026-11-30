@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en" data-dir="a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chalk mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Figtree:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400..700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Manrope:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* ---------- Direction tokens ---------- */
+:root[data-dir="a"]{ /* Chalk & Slate */
+  --desk:#D9DEDB; --paper:#EEF1EF; --surface:#FBFCFB; --ink:#22292D; --mute:#5E6A6F; --line:#CCD4D0;
+  --accent:#2F5F85; --on-accent:#F4F8FB; --tint:#DCE7EF;
+  --good:#3F7A58; --warn:#9A6A12; --bad:#A6432F; --warn-tint:#F3E7CB; --bad-tint:#F2DAD3; --good-tint:#D8E9DD;
+  --r-lg:22px; --r-md:14px; --r-sm:10px; --card-border:0px; --shadow:0 1px 0 rgba(34,41,45,.06), 0 8px 24px -16px rgba(34,41,45,.35);
+  --f-d:"Bricolage Grotesque", system-ui, sans-serif; --f-b:"Figtree", system-ui, sans-serif; --f-n:"Figtree", system-ui, sans-serif;
+  --d-weight:650; --d-track:-0.02em;
+}
+:root[data-dir="b"]{ /* Field Notebook */
+  --desk:#C9C6B4; --paper:#ECE8D6; --surface:#F4F1E2; --ink:#1D2A44; --mute:#56607A; --line:#B9B8A2;
+  --accent:#1D2A44; --on-accent:#F4F1E2; --tint:#DDDCC6;
+  --good:#2C6A4C; --warn:#8A5A00; --bad:#A33A2A; --warn-tint:#EADFB6; --bad-tint:#E8CFC2; --good-tint:#CFDDC4;
+  --r-lg:6px; --r-md:4px; --r-sm:3px; --card-border:1px; --shadow:none;
+  --f-d:"Newsreader", Georgia, serif; --f-b:"IBM Plex Sans", system-ui, sans-serif; --f-n:"IBM Plex Mono", ui-monospace, monospace;
+  --d-weight:560; --d-track:-0.01em;
+}
+:root[data-dir="c"]{ /* Night Shift */
+  --desk:#0C1017; --paper:#151B26; --surface:#1E2634; --ink:#ECE6D8; --mute:#97A0B2; --line:#2E3849;
+  --accent:#E3A43C; --on-accent:#1A1408; --tint:#2B2A22;
+  --good:#7FC29B; --warn:#E3A43C; --bad:#EE8A72; --warn-tint:#3A3020; --bad-tint:#40282A; --good-tint:#1F3A30;
+  --r-lg:16px; --r-md:12px; --r-sm:8px; --card-border:0px; --shadow:none;
+  --f-d:"Manrope", system-ui, sans-serif; --f-b:"Manrope", system-ui, sans-serif; --f-n:"Manrope", system-ui, sans-serif;
+  --d-weight:750; --d-track:-0.025em;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--desk);color:var(--ink);font:400 15px/1.45 var(--f-b);-webkit-font-smoothing:antialiased;transition:background .25s}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root[data-dir="c"] button:focus-visible{outline-color:var(--ink)}
+h1,h2,h3,p{margin:0}
+.num{font-family:var(--f-n);font-variant-numeric:tabular-nums}
+
+/* ---------- Stage ---------- */
+.stage{min-height:100%;display:grid;grid-template-columns:minmax(240px,300px) auto;gap:48px;justify-content:center;align-items:start;padding:40px 24px}
+.panel{position:sticky;top:40px;display:grid;gap:28px}
+.panel h1{font:var(--d-weight) 30px/1.05 var(--f-d);letter-spacing:var(--d-track)}
+.panel p{color:var(--mute);font-size:14px}
+.group{display:grid;gap:8px}
+.group > span{font-size:13px;color:var(--mute)}
+.opt{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:var(--r-sm);border:1px solid var(--line);background:transparent}
+.opt b{display:block;font-weight:600}
+.opt small{color:var(--mute);font-size:12.5px}
+.opt[aria-pressed="true"]{background:var(--surface);border-color:var(--ink)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:7px 12px;border-radius:999px;border:1px solid var(--line);font-size:13.5px}
+.pill[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+
+/* ---------- Phone ---------- */
+.phone{width:390px;height:812px;background:var(--paper);border-radius:44px;border:10px solid #10151a;overflow:hidden;display:flex;flex-direction:column;position:relative;transition:background .25s}
+:root[data-dir="b"] .phone{background-image:repeating-linear-gradient(to bottom, transparent 0 27px, rgba(29,42,68,.07) 27px 28px)}
+.screens{flex:1;overflow-y:auto;scrollbar-width:none}
+.screens::-webkit-scrollbar{display:none}
+.screen{display:none;padding:22px 18px 28px}
+.screen.on{display:block}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--paper);padding:8px 8px 18px}
+.tabs button{padding:8px 0;font-size:12.5px;color:var(--mute);border-radius:var(--r-sm)}
+.tabs button[aria-current="page"]{color:var(--ink);font-weight:700}
+.tabs button i{display:block;width:18px;height:3px;border-radius:2px;margin:0 auto 6px;background:transparent}
+.tabs button[aria-current="page"] i{background:var(--accent)}
+
+/* ---------- Shared pieces ---------- */
+.date{color:var(--mute);font-size:13.5px}
+.title{font:var(--d-weight) 31px/1.05 var(--f-d);letter-spacing:var(--d-track);margin:4px 0 0}
+.h2{font:var(--d-weight) 19px/1.2 var(--f-d);letter-spacing:var(--d-track);margin:26px 0 10px}
+.card{background:var(--surface);border-radius:var(--r-lg);border:var(--card-border) solid var(--ink);box-shadow:var(--shadow);padding:16px}
+.card + .card{margin-top:12px}
+.sub{color:var(--mute);font-size:13.5px}
+.btn{display:block;width:100%;padding:15px 16px;border-radius:var(--r-md);background:var(--accent);color:var(--on-accent);font-weight:700;font-size:16px;text-align:center}
+.btn.quiet{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:14.5px;padding:12px}
+.chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--tint)}
+.chip.warn{background:var(--warn-tint);color:var(--warn)}
+.chip.bad{background:var(--bad-tint);color:var(--bad)}
+.chip.good{background:var(--good-tint);color:var(--good)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list li > :last-child:not(:first-child){white-space:nowrap;text-align:right}
+.list li > :last-child .chip{display:block;width:max-content;margin:0 0 4px auto}
+.list .name{font-weight:600}
+.list .note{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
+.was{text-decoration:line-through;color:var(--mute);margin-right:6px}
+
+/* Today */
+.recovery{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin-top:18px}
+.dial{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font:700 19px/1 var(--f-n);background:conic-gradient(var(--band) calc(var(--pct)*1%), var(--line) 0);position:relative}
+.dial::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--paper)}
+.dial span{position:relative}
+.hero{margin-top:16px;padding:18px}
+.hero h2{font:var(--d-weight) 25px/1.1 var(--f-d);letter-spacing:var(--d-track)}
+.hero .when{display:flex;gap:14px;color:var(--mute);font-size:14px;margin:6px 0 14px}
+.change{border-left:3px solid var(--band);padding:2px 0 2px 12px;margin:0 0 16px;font-size:14px}
+.change b{display:block;margin-bottom:2px}
+.change button{color:var(--accent);font-weight:600;margin-top:6px;text-decoration:underline;text-underline-offset:3px}
+:root[data-dir="b"] .change button{color:var(--good)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:12.5px;color:var(--mute)}
+.week div{padding:8px 0;border-radius:var(--r-sm)}
+.week .today{background:var(--surface);color:var(--ink);font-weight:700;border:var(--card-border) solid var(--ink)}
+.week em{display:block;font-style:normal;font-size:11.5px;margin-top:4px;color:var(--ink)}
+.week .rest em{color:var(--mute)}
+
+/* Live lifting */
+.progress{display:flex;gap:4px;margin:14px 0 18px}
+.progress i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.progress i.done{background:var(--ink)}
+.progress i.now{background:var(--accent)}
+.sets{display:grid;gap:8px;margin-top:14px}
+.set{display:grid;grid-template-columns:22px 1fr 1fr 1fr 46px;gap:8px;align-items:center}
+.set .cell{background:var(--paper);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 0;text-align:center;font:600 16px/1 var(--f-n)}
+.set .cell small{display:block;font:400 11px/1 var(--f-b);color:var(--mute);margin-top:4px}
+.set .tick{height:44px;border-radius:var(--r-sm);border:1.5px solid var(--ink);font-weight:700}
+.set.done .tick{background:var(--good);border-color:var(--good);color:var(--paper)}
+.set.done .cell{opacity:.6}
+.rest{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.rest .clock{font:700 38px/1 var(--f-n);letter-spacing:-0.02em}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:var(--accent);width:100%;transition:width 1s linear}
+
+/* Live climbing */
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--tint);border-radius:var(--r-md);padding:4px;margin:14px 0}
+.seg button{padding:9px;border-radius:calc(var(--r-md) - 3px);font-weight:600;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--surface);box-shadow:var(--shadow)}
+.stepper{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;margin-top:12px}
+.stepper button{height:48px;border-radius:var(--r-sm);border:1px solid var(--line);font-size:22px}
+.stepper strong{font:700 34px/1 var(--f-n)}
+.stepper small{display:block;color:var(--mute);font-size:12.5px;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hang{text-align:center;padding:22px 16px}
+.hang .big{font:700 84px/1 var(--f-n);letter-spacing:-0.04em}
+.hang .phase{font-weight:700;font-size:17px}
+.reps{display:flex;gap:6px;justify-content:center;margin:14px 0}
+.reps i{width:26px;height:8px;border-radius:4px;background:var(--line)}
+.reps i.done{background:var(--ink)}
+.pane{display:none}.pane.on{display:block}
+
+/* Plan */
+.split{display:grid;gap:6px}
+.day{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;padding:11px 12px;border-radius:var(--r-md);background:var(--surface);border:var(--card-border) solid var(--ink)}
+.day.off{background:transparent;border:1px dashed var(--line);color:var(--mute)}
+.day .d{font-weight:700}
+.day .t{font-size:13px;color:var(--mute)}
+.field{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14.5px}
+.field:first-of-type{border-top:0}
+select{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 8px;max-width:190px}
+
+/* Scorecard */
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.stat{padding:14px}
+.stat strong{display:block;font:700 30px/1 var(--f-n);letter-spacing:-0.02em}
+.stat span{font-size:13px;color:var(--mute)}
+.pv{display:grid;grid-template-columns:38px 1fr 1fr;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.pv:first-child{border-top:0;color:var(--mute);font-size:12.5px}
+.pv .miss{color:var(--bad)} .pv .ok{color:var(--good);font-weight:600}
+
+/* Trends */
+.chart svg{display:block;width:100%;height:auto;margin-top:10px}
+.chart .axis{font:11px var(--f-n);fill:var(--mute)}
+.insight{font-size:14px;margin-top:10px}
+
+/* ---------- Small screens: the phone is the page ---------- */
+@media (max-width:760px){
+  .stage{display:block;padding:0}
+  .panel{position:static;padding:14px 16px;gap:12px}
+  .panel h1{font-size:20px}.panel p,.opt small{display:none}
+  .group.dirs{grid-template-columns:repeat(3,1fr);gap:6px}
+  .group.dirs > span{grid-column:1/-1}
+  .opt{padding:8px;text-align:center;font-size:13px}
+  .phone{width:100%;height:auto;min-height:100vh;border:0;border-radius:0}
+  .tabs{position:sticky;bottom:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <aside class="panel">
+    <div>
+      <h1>Chalk, three ways</h1>
+      <p>One mock, three directions. Pick a direction, walk the screens, and try a low recovery day on Today.</p>
+    </div>
+    <div class="group dirs" role="group" aria-label="Design direction">
+      <span>Direction</span>
+      <button class="opt" data-dir-btn="a" aria-pressed="true"><b>Chalk &amp; Slate</b><small>Cool chalk white, slate, one blue. Calm coach.</small></button>
+      <button class="opt" data-dir-btn="b" aria-pressed="false"><b>Field Notebook</b><small>Ruled paper, ink navy, typed numbers. A logbook.</small></button>
+      <button class="opt" data-dir-btn="c" aria-pressed="false"><b>Night Shift</b><small>Deep ink blue with amber. Made for after work.</small></button>
+    </div>
+    <div class="group" role="group" aria-label="Screen">
+      <span>Screen</span>
+      <div class="row">
+        <button class="pill" data-go="today" aria-pressed="true">Today</button>
+        <button class="pill" data-go="lift" aria-pressed="false">Live lifting</button>
+        <button class="pill" data-go="climb" aria-pressed="false">Live climbing</button>
+        <button class="pill" data-go="plan" aria-pressed="false">Plan builder</button>
+        <button class="pill" data-go="week" aria-pressed="false">Scorecard</button>
+        <button class="pill" data-go="trends" aria-pressed="false">Trends</button>
+      </div>
+    </div>
+    <div class="group" role="group" aria-label="Recovery this morning">
+      <span>Recovery this morning (changes Today)</span>
+      <div class="row">
+        <button class="pill" data-rec="green" aria-pressed="false">Green 78%</button>
+        <button class="pill" data-rec="yellow" aria-pressed="true">Yellow 52%</button>
+        <button class="pill" data-rec="red" aria-pressed="false">Red 24%</button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="phone">
+    <div class="screens">
+
+      <!-- TODAY -->
+      <section class="screen on" id="today">
+        <p class="date">Monday 30 November</p>
+        <h1 class="title" data-a="Here's today." data-b="Monday's entry" data-c="Tonight's plan"></h1>
+
+        <div class="recovery">
+          <div class="dial" id="dial"><span id="rec-pct">52</span></div>
+          <div>
+            <strong id="rec-head">Recovery is middling</strong>
+            <p class="sub">Whoop, 6:40 am. Slept <span class="num">6 h 10</span>, HRV <span class="num">48</span> ms.</p>
+          </div>
+        </div>
+
+        <div class="card hero">
+          <h2 id="sess-title">Upper pull, with shoulder work</h2>
+          <div class="when"><span class="num" id="sess-time">2:30 pm</span><span class="num" id="sess-len">50 min</span><span>Commercial gym</span></div>
+          <div class="change" id="change"></div>
+          <button class="btn" id="start" data-go="lift">Start workout</button>
+          <button class="btn quiet" id="fallback" style="margin-top:8px"></button>
+        </div>
+
+        <h3 class="h2">What you'll do</h3>
+        <div class="card"><ul class="list" id="ex-list"></ul></div>
+
+        <h3 class="h2">This week</h3>
+        <div class="week">
+          <div class="today">M<em>Lift</em></div><div>T<em>Climb</em></div><div class="rest">W<em>Rest</em></div>
+          <div>T<em id="thu">Lift</em></div><div>F<em>Climb</em></div><div>S<em>Lift</em></div><div class="rest">S<em>Rest</em></div>
+        </div>
+        <p class="sub" style="margin-top:10px">9 day streak. Last week you did 4 of 5.</p>
+      </section>
+
+      <!-- LIVE LIFTING -->
+      <section class="screen" id="lift">
+        <p class="date">Upper pull, 14 minutes in</p>
+        <div class="progress"><i class="done"></i><i class="now"></i><i></i><i></i><i></i><i></i></div>
+        <h1 class="title">Weighted pull-up</h1>
+        <p class="sub" style="margin-top:6px">Last time 5, 5, 5 at +25 lb. Target today 3 sets of 5 to 7, stop at RPE 7.</p>
+
+        <div class="card" style="margin-top:16px">
+          <div class="sets" id="sets">
+            <div class="set done"><span class="num">1</span><div class="cell">+25<small>lb</small></div><div class="cell">6<small>reps</small></div><div class="cell">7<small>RPE</small></div><button class="tick" aria-label="Set 1 done">✓</button></div>
+            <div class="set"><span class="num">2</span><div class="cell">+25<small>lb</small></div><div class="cell">6<small>reps</small></div><div class="cell">7<small>RPE</small></div><button class="tick" aria-label="Mark set 2 done">✓</button></div>
+            <div class="set"><span class="num">3</span><div class="cell">+25<small>lb</small></div><div class="cell">6<small>reps</small></div><div class="cell">7<small>RPE</small></div><button class="tick" aria-label="Mark set 3 done">✓</button></div>
+          </div>
+          <p class="sub" style="margin-top:12px">Six reps on every set would be a rep record at this weight.</p>
+        </div>
+
+        <div class="card">
+          <div class="rest"><div><strong>Rest</strong><p class="sub">Tap a set to restart</p></div><div class="clock num" id="clock">1:45</div></div>
+          <div class="bar"><i id="restbar"></i></div>
+        </div>
+
+        <h3 class="h2">Up next</h3>
+        <div class="card">
+          <ul class="list">
+            <li><span class="name">Landmine press<span class="note">Swapped from overhead press. <button style="text-decoration:underline">Use the original</button></span></span><span class="chip warn">Shoulder</span></li>
+            <li><span class="name">Chest-supported row</span><span class="num sub">2 × 8 to 10</span></li>
+          </ul>
+        </div>
+        <button class="btn quiet" style="margin-top:14px" data-go="today">Finish early and save</button>
+      </section>
+
+      <!-- LIVE CLIMBING -->
+      <section class="screen" id="climb">
+        <p class="date">Climbing, 38 minutes in</p>
+        <h1 class="title">Limit boulders</h1>
+        <div class="seg" role="group" aria-label="Log type">
+          <button data-pane="climbs" aria-pressed="true">Climbs</button>
+          <button data-pane="hang" aria-pressed="false">Hangboard</button>
+        </div>
+
+        <div class="pane on" id="climbs">
+          <div class="card">
+            <div class="row" id="disc" role="group" aria-label="Style">
+              <button class="pill" aria-pressed="true">Boulder</button><button class="pill" aria-pressed="false">Top rope</button><button class="pill" aria-pressed="false">Lead</button><button class="pill" aria-pressed="false">Spray wall</button>
+            </div>
+            <div class="two">
+              <div class="stepper"><button data-step="grade" data-by="-1" aria-label="Lower grade">−</button><div><strong id="grade">V4</strong><small>Grade</small></div><button data-step="grade" data-by="1" aria-label="Raise grade">+</button></div>
+              <div class="stepper"><button data-step="tries" data-by="-1" aria-label="Fewer attempts">−</button><div><strong id="tries">1</strong><small>Attempts</small></div><button data-step="tries" data-by="1" aria-label="More attempts">+</button></div>
+            </div>
+            <div class="two" style="margin-top:14px">
+              <button class="btn" id="sent">Log send</button>
+              <button class="btn quiet" id="notyet">Log, not sent</button>
+            </div>
+          </div>
+          <h3 class="h2">This session</h3>
+          <div class="card"><ul class="list" id="climb-list">
+            <li><span class="name">V5 boulder<span class="note">3 attempts</span></span><span class="chip">Not sent</span></li>
+            <li><span class="name">V4 boulder<span class="note">2 attempts</span></span><span class="chip good">Sent</span></li>
+            <li><span class="name">V3 boulder<span class="note">1 attempt</span></span><span class="chip good">Flash</span></li>
+          </ul></div>
+        </div>
+
+        <div class="pane" id="hang">
+          <div class="card hang">
+            <p class="sub">20 mm edge, half crimp, +10 lb</p>
+            <p class="phase" id="hphase" style="margin-top:10px">Ready</p>
+            <div class="big num" id="hclock">7</div>
+            <div class="reps" id="hreps"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <p class="sub">7 seconds on, 3 off, 6 reps. Set 2 of 4.</p>
+            <button class="btn" id="hstart" style="margin-top:16px">Start hang</button>
+          </div>
+          <p class="sub" style="margin-top:12px">Last week: 4 sets at +5 lb, all completed. This week's step is +10 lb.</p>
+        </div>
+      </section>
+
+      <!-- PLAN -->
+      <section class="screen" id="plan">
+        <p class="date">Week of 30 November</p>
+        <h1 class="title">Your plan</h1>
+        <p class="sub" style="margin-top:6px">Written by Claude on Sunday. Anything you change here stays changed.</p>
+
+        <h3 class="h2">Weekly split</h3>
+        <div class="split">
+          <div class="day"><span class="d">Mon</span><span>Upper pull<span class="t"> and shoulder</span></span><span class="num t">2:30 pm</span></div>
+          <div class="day"><span class="d">Tue</span><span>Climb<span class="t"> limit boulders, hangboard</span></span><span class="num t">11:00 am</span></div>
+          <div class="day off"><span class="d">Wed</span><span>Rest</span><span></span></div>
+          <div class="day"><span class="d">Thu</span><span>Lower body<span class="t"> and prehab</span></span><span class="num t">1:00 pm</span></div>
+          <div class="day"><span class="d">Fri</span><span>Climb<span class="t"> volume, routes</span></span><span class="t">Needs a time</span></div>
+          <div class="day"><span class="d">Sat</span><span>Upper push<span class="t"> shoulder-safe</span></span><span class="num t">10:00 am</span></div>
+          <div class="day off"><span class="d">Sun</span><span>Rest</span><span></span></div>
+        </div>
+        <button class="btn quiet" style="margin-top:10px">Start from a template</button>
+
+        <h3 class="h2">Editing Saturday, upper push</h3>
+        <div class="card">
+          <ul class="list">
+            <li><span class="name">Incline dumbbell press<span class="note">Add 5 lb when all sets reach 10</span></span><span class="num sub">3 × 8 to 10</span></li>
+            <li><span class="name">Dips<span class="note">Hard on an AC joint. Try close-grip push-up or cable press.</span></span><span class="chip warn">Shoulder</span></li>
+            <li><span class="name">Cable lateral raise</span><span class="num sub">3 × 12 to 15</span></li>
+            <li><span class="name">Scapular push-up<span class="note">Prehab, stage 2 of 4</span></span><span class="num sub">2 × 12</span></li>
+          </ul>
+          <button class="btn quiet" style="margin-top:8px">Add an exercise</button>
+        </div>
+        <div class="card">
+          <div class="field"><span>Progression</span><select aria-label="Progression rule"><option>Add weight at top of range</option><option>Add weight every session</option><option>Go by RPE</option></select></div>
+          <div class="field"><span>Miss it three times</span><select aria-label="Deload"><option>Drop 10% and rebuild</option><option>Hold the weight</option></select></div>
+          <div class="field"><span>Risky shoulder moves</span><select aria-label="Shoulder caution"><option>Warn and suggest a swap</option><option>Swap automatically</option></select></div>
+        </div>
+      </section>
+
+      <!-- SCORECARD -->
+      <section class="screen" id="week">
+        <p class="date">23 to 29 November</p>
+        <h1 class="title" data-a="Four of five" data-b="Week 48: 4 of 5" data-c="Four of five, on a rough week"></h1>
+        <p class="sub" style="margin-top:6px" data-a="One session was dropped after two red mornings. It doesn't count against you." data-b="One session struck after two red mornings. Not counted as missed." data-c="Two red mornings took one session off the list. That's the plan working."></p>
+
+        <div class="score">
+          <div class="card stat"><strong>4<span style="font-size:17px"> / 5</span></strong><span>Sessions</span></div>
+          <div class="card stat" style="margin-top:0"><strong>100%</strong><span>Of the adjusted plan</span></div>
+          <div class="card stat" style="margin-top:0"><strong>262</strong><span>Minutes, with one run</span></div>
+          <div class="card stat" style="margin-top:0"><strong>9</strong><span>Day streak</span></div>
+        </div>
+
+        <h3 class="h2">Planned and done</h3>
+        <div class="card">
+          <div class="pv"><span></span><span>Planned</span><span>Done</span></div>
+          <div class="pv"><b>Mon</b><span>Upper pull</span><span class="ok">Upper pull, 54 min</span></div>
+          <div class="pv"><b>Tue</b><span>Climb, limit</span><span class="ok">Climb, volume, 71 min</span></div>
+          <div class="pv"><b>Wed</b><span>Rest</span><span>Run, 5.2 km, from Strava</span></div>
+          <div class="pv"><b>Thu</b><span>Lower body</span><span class="ok">Minimum, 13 min</span></div>
+          <div class="pv"><b>Fri</b><span>Climb, routes</span><span>Rest. Dropped.</span></div>
+          <div class="pv"><b>Sat</b><span>Upper push</span><span class="ok">Upper push, 58 min</span></div>
+        </div>
+
+        <h3 class="h2">What changed, and why</h3>
+        <div class="card"><ul class="list">
+          <li><span class="name">Tuesday went from limit to volume<span class="note">Recovery 41%. Max hangs moved to this Tuesday.</span></span></li>
+          <li><span class="name">Thursday became the minimum<span class="note">Recovery 28% after a close. No easier day left to swap with.</span></span></li>
+          <li><span class="name">Friday dropped<span class="note">Second red morning in a row, 31%. Taken off the week's target.</span></span></li>
+        </ul></div>
+      </section>
+
+      <!-- TRENDS -->
+      <section class="screen" id="trends">
+        <p class="date">Last 12 weeks</p>
+        <h1 class="title">Trends</h1>
+
+        <div class="card chart" style="margin-top:16px">
+          <strong>Sessions each week</strong>
+          <div id="c-sessions"></div>
+          <p class="insight">Nine of twelve weeks hit four or more. The three that didn't each had three closing shifts.</p>
+        </div>
+        <div class="card chart">
+          <strong>Weighted pull-up, best set</strong>
+          <div id="c-pull"></div>
+          <p class="insight">Up 20 lb since September at the same reps.</p>
+        </div>
+        <div class="card chart">
+          <strong>Hardest boulder sent</strong>
+          <div id="c-grade"></div>
+          <p class="insight">First V5 in week 9. Two more since.</p>
+        </div>
+        <div class="card chart">
+          <strong>Recovery against sessions finished</strong>
+          <div id="c-scatter"></div>
+          <p class="insight">Below 35% you finish the full session one time in five. The minimum gets done four in five.</p>
+        </div>
+      </section>
+    </div>
+
+    <nav class="tabs" aria-label="Main">
+      <button data-go="today" aria-current="page"><i></i>Today</button>
+      <button data-go="plan"><i></i>Plan</button>
+      <button data-go="week"><i></i>Week</button>
+      <button data-go="trends"><i></i>Trends</button>
+    </nav>
+  </main>
+</div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+const press = (btns, on) => btns.forEach(b => b.setAttribute('aria-pressed', b === on));
+
+/* Direction: tokens swap in CSS, a few lines of copy swap here */
+function setDir(d) {
+  root.dataset.dir = d;
+  $$('[data-dir-btn]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dirBtn === d));
+  $$('[data-a]').forEach(el => el.textContent = el.dataset[d]);
+  setRec(rec); drawCharts();
+}
+$$('[data-dir-btn]').forEach(b => b.onclick = () => setDir(b.dataset.dirBtn));
+
+/* Screens */
+function go(id) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  $$('.pill[data-go]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === id));
+  $$('.tabs button').forEach(b => b.dataset.go === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  $('.screens').scrollTop = 0;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
+
+/* Recovery-aware Today */
+const fallbackCopy = { a: 'Short on time? Do the 12 minute version', b: 'Minimum entry: 12 minutes', c: 'Running on empty? 12 minutes still counts' };
+const EX = [
+  { n: 'Weighted pull-up', main: 1, sets: 3, reps: '5 to 7' },
+  { n: 'Overhead press', main: 1, sets: 3, reps: '6 to 8', warn: 'Suggested swap: landmine press' },
+  { n: 'Chest-supported row', sets: 3, reps: '8 to 10' },
+  { n: 'Face pull', sets: 3, reps: '12 to 15', note: 'Shoulder accessory' },
+  { n: 'Cable external rotation', sets: 3, reps: '12', note: 'Shoulder accessory' },
+  { n: 'Hammer curl', sets: 2, reps: '12' }
+];
+const MIN = [
+  { n: 'Band pull-apart', sets: 2, reps: '15' }, { n: 'Scapular push-up', sets: 2, reps: '12' },
+  { n: 'Side-lying external rotation', sets: 2, reps: '12' }, { n: 'Thoracic opener', sets: 1, reps: '2 min' }
+];
+const REC = {
+  green: { pct: 78, band: '--good', head: 'Recovered well', len: '55 min', title: 'Upper pull, with shoulder work',
+    change: '<b>No changes today.</b>Do it as written.' },
+  yellow: { pct: 52, band: '--warn', head: 'Recovery is middling', len: '50 min', title: 'Upper pull, with shoulder work',
+    change: '<b>Eased back a little.</b>Main lifts stop at RPE 7, not 8. Each accessory loses a set. Recovery is 52%.<br><button data-rec="green">Do it as planned</button>' },
+  red: { pct: 24, band: '--bad', head: 'Recovery is low', len: '12 min', title: 'Shoulder prehab and mobility',
+    change: '<b>Today is the short one.</b>Recovery is 24% after 4 h 50 of sleep. Upper pull moves to Thursday, and Thursday\'s easier session comes here.<br><button data-rec="green">Do it as planned</button>' }
+};
+let rec = 'yellow';
+function setRec(r) {
+  rec = r; const s = REC[r], d = root.dataset.dir;
+  $$('.pill[data-rec]').forEach(b => b.setAttribute('aria-pressed', b.dataset.rec === r));
+  $('#dial').style.setProperty('--pct', s.pct); $('#today').style.setProperty('--band', `var(${s.band})`);
+  $('#rec-pct').textContent = s.pct; $('#rec-head').textContent = s.head;
+  $('#sess-title').textContent = s.title; $('#sess-len').textContent = s.len; $('#change').innerHTML = s.change;
+  $('#start').textContent = r === 'red' ? 'Start the 12 minutes' : 'Start workout';
+  $('#fallback').textContent = r === 'red' ? 'Do the full session anyway' : fallbackCopy[d];
+  $('#thu').textContent = r === 'red' ? 'Upper' : 'Lift';
+  $('#ex-list').innerHTML = (r === 'red' ? MIN : EX).map(e => {
+    const cut = r === 'yellow' && !e.main && e.sets > 1;
+    const sets = cut ? `<span class="was">${e.sets}</span>${e.sets - 1}` : e.sets;
+    const note = e.warn || e.note;
+    return `<li><span class="name">${e.n}${note ? `<span class="note">${note}</span>` : ''}</span>
+      <span>${e.warn ? '<span class="chip warn">Shoulder</span> ' : ''}<span class="num sub">${sets} × ${e.reps}</span></span></li>`;
+  }).join('');
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-rec]'); if (b) setRec(b.dataset.rec); });
+
+/* Live lifting: tick a set, rest timer runs */
+let restT, restLeft = 105;
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+function startRest() {
+  clearInterval(restT); restLeft = 105; $('#clock').textContent = fmt(restLeft); $('#restbar').style.width = '100%';
+  restT = setInterval(() => { restLeft--; $('#clock').textContent = fmt(Math.max(restLeft, 0)); $('#restbar').style.width = Math.max(restLeft / 105 * 100, 0) + '%'; if (restLeft <= 0) clearInterval(restT); }, 1000);
+}
+$$('#sets .tick').forEach(t => t.onclick = () => { if (t.parentElement.classList.toggle('done')) startRest(); });
+
+/* Live climbing */
+$$('.seg button').forEach(b => b.onclick = () => { press($$('.seg button'), b); $$('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.pane)); });
+$$('#disc .pill').forEach(b => b.onclick = () => press($$('#disc .pill'), b));
+let grade = 4, tries = 1;
+$$('[data-step]').forEach(b => b.onclick = () => {
+  if (b.dataset.step === 'grade') { grade = Math.min(12, Math.max(0, grade + +b.dataset.by)); $('#grade').textContent = 'V' + grade; }
+  else { tries = Math.max(1, tries + +b.dataset.by); $('#tries').textContent = tries; }
+});
+function logClimb(sent) {
+  const style = $('#disc [aria-pressed="true"]').textContent.toLowerCase();
+  const chip = sent ? `<span class="chip good">${tries === 1 ? 'Flash' : 'Sent'}</span>` : '<span class="chip">Not sent</span>';
+  $('#climb-list').insertAdjacentHTML('afterbegin', `<li><span class="name">V${grade} ${style}<span class="note">${tries} attempt${tries > 1 ? 's' : ''}</span></span>${chip}</li>`);
+  tries = 1; $('#tries').textContent = 1;
+}
+$('#sent').onclick = () => logClimb(true); $('#notyet').onclick = () => logClimb(false);
+
+/* Hangboard: 7 on, 3 off, 6 reps */
+let hT;
+$('#hstart').onclick = () => {
+  clearInterval(hT); let rep = 0, on = true, left = 7; const dots = $$('#hreps i'); dots.forEach(d => d.classList.remove('done'));
+  const paint = () => { $('#hphase').textContent = on ? 'Hang' : 'Rest'; $('#hclock').textContent = left; };
+  paint(); $('#hstart').textContent = 'Restart set';
+  hT = setInterval(() => {
+    if (--left > 0) return paint();
+    if (on) { dots[rep++].classList.add('done'); if (rep === 6) { clearInterval(hT); $('#hphase').textContent = 'Set done. Rest 3 minutes.'; $('#hclock').textContent = '✓'; return; } }
+    on = !on; left = on ? 7 : 3; paint();
+  }, 1000);
+};
+
+/* Charts: small hand-rolled SVG so they take each direction's tokens */
+const css = v => getComputedStyle(root).getPropertyValue(v).trim();
+function bars(el, data, max, target) {
+  const W = 320, H = 110, bw = W / data.length;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Bar chart">
+    <line x1="0" x2="${W}" y1="${H - target / max * H}" y2="${H - target / max * H}" stroke="${css('--mute')}" stroke-dasharray="3 4"/>
+    ${data.map((v, i) => `<rect x="${i * bw + 4}" y="${H - v / max * H}" width="${bw - 8}" height="${v / max * H}" rx="3" fill="${v >= 4 ? css('--ink') : css('--line')}"/>`).join('')}
+    <text class="axis" x="0" y="${H + 14}">Sep</text><text class="axis" x="${W}" y="${H + 14}" text-anchor="end">Nov</text>
+    <text class="axis" x="${W}" y="${H - target / max * H - 5}" text-anchor="end">Goal 5</text></svg>`;
+}
+function line(el, data, lo, hi, labels, step) {
+  const W = 320, H = 100, x = i => i / (data.length - 1) * (W - 12) + 6, y = v => H - (v - lo) / (hi - lo) * (H - 12) - 6;
+  const d = data.map((v, i) => i === 0 ? `M${x(i)},${y(v)}` : step ? `H${x(i)}V${y(v)}` : `L${x(i)},${y(v)}`).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Line chart">
+    <path d="${d}" fill="none" stroke="${css('--accent')}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${x(data.length - 1)}" cy="${y(data.at(-1))}" r="4.5" fill="${css('--accent')}"/>
+    <text class="axis" x="6" y="${H + 14}">${labels[0]}</text><text class="axis" x="${W - 6}" y="${H + 14}" text-anchor="end">${labels[1]}</text></svg>`;
+}
+function scatter(el) {
+  const W = 320, H = 110, pts = [[18,.2],[24,.25],[28,.2],[31,0],[33,.4],[38,.6],[41,.8],[45,.7],[52,1],[55,.9],[58,1],[63,1],[66,.85],[71,1],[74,1],[78,1],[82,1],[88,1],[47,.5],[36,.3],[60,.75],[29,.5]];
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="Scatter chart">
+    <rect x="0" y="0" width="${W * .34}" height="${H}" fill="${css('--bad-tint')}" opacity=".6"/>
+    ${pts.map(([r, f]) => `<circle cx="${r / 100 * W}" cy="${H - f * (H - 14) - 7}" r="4.5" fill="${css('--ink')}" opacity=".75"/>`).join('')}
+    <text class="axis" x="0" y="${H + 14}">Recovery 0%</text><text class="axis" x="${W}" y="${H + 14}" text-anchor="end">100%</text></svg>`;
+}
+function drawCharts() {
+  bars($('#c-sessions'), [4, 5, 3, 4, 5, 4, 2, 5, 4, 3, 5, 4], 5.5, 5);
+  line($('#c-pull'), [5, 5, 10, 10, 10, 15, 15, 20, 20, 20, 25, 25], 0, 30, ['+5 lb', '+25 lb']);
+  line($('#c-grade'), [3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5], 2, 6, ['V3', 'V5'], true);
+  scatter($('#c-scatter'));
+}
+
+setDir('a');
+document.fonts && document.fonts.ready.then(drawCharts);
+</script>
+</body>
+</html>

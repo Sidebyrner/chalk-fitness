@@ -1,0 +1,122 @@
+# Design
+
+Chosen from `mock/chalk.html`: **Chalk & Slate in light mode, Night Shift in dark mode.** The mock's Field Notebook direction is not used. The app follows the system appearance; there is no in-app theme switch.
+
+The feeling to hit: trustworthy, dedicated, approachable. Not hype-fitness, not clinical. It should read like a coach's clipboard in daylight and like a quiet bar back-room at 1 am.
+
+## 1. Tokens
+
+Every colour is a named asset with a light and a dark value. Views use the names only.
+
+| Token | Light (Chalk & Slate) | Dark (Night Shift) | Use |
+|---|---|---|---|
+| `paper` | `#EEF1EF` | `#151B26` | Screen background |
+| `surface` | `#FBFCFB` | `#1E2634` | Cards, sheets |
+| `ink` | `#22292D` | `#ECE6D8` | Primary text, done states |
+| `mute` | `#5E6A6F` | `#97A0B2` | Secondary text |
+| `line` | `#CCD4D0` | `#2E3849` | Dividers, empty tracks |
+| `accent` | `#2F5F85` | `#E3A43C` | Primary button, current step, chart line |
+| `onAccent` | `#F4F8FB` | `#1A1408` | Text on accent |
+| `tint` | `#DCE7EF` | `#2B2A22` | Neutral chips, segmented track |
+| `good` / `goodTint` | `#3F7A58` / `#D8E9DD` | `#7FC29B` / `#1F3A30` | Sent, done, green recovery |
+| `warn` / `warnTint` | `#9A6A12` / `#F3E7CB` | `#E3A43C` / `#3A3020` | Shoulder caution, yellow recovery |
+| `bad` / `badTint` | `#A6432F` / `#F2DAD3` | `#EE8A72` / `#40282A` | Red recovery only |
+
+Rules:
+- One accent per mode. The accent changes hue between modes on purpose: blue chalk-bag in daylight, amber bar light at night.
+- `bad` is for red recovery and destructive actions. A missed session is shown in `mute`, never red.
+- In dark mode `warn` equals `accent`. A caution chip is told apart by its tint background and its word, not by hue. Never rely on colour alone.
+- Check contrast for every text and background pair at build time; body text must reach 4.5:1.
+
+## 2. Type
+
+- **Display:** Bricolage Grotesque (bundled, OFL), weight 650, tracking -2%. Screen titles, session names, the dial number. Scaled with `relativeTo:` so it follows Dynamic Type.
+- **Text:** SF Pro through the system text styles. All body, labels and buttons.
+- **Numbers:** SF Pro with `.monospacedDigit()` wherever a number can change in place: timers, sets, weights, scores.
+
+Night Shift used Manrope in the mock. The app uses one type system across both modes, so Manrope is dropped.
+
+| Role | Style |
+|---|---|
+| Screen title | Display 31, `relativeTo: .largeTitle` |
+| Session name | Display 25, `relativeTo: .title` |
+| Section heading | Display 19, `relativeTo: .title3` |
+| Body | `.body` |
+| Secondary | `.subheadline`, `mute` |
+| Timer | SF Pro 38 bold monospaced; hangboard 84 |
+
+Sentence case everywhere. No all-caps labels.
+
+## 3. Layout
+
+- Screen margin 18, card padding 16, 12 between cards, 26 above a section heading.
+- Corner radius: cards 22 light / 16 dark is a mock artefact; the app uses **20 for cards, 14 for buttons and inputs, full for chips** in both modes.
+- Cards are `surface` on `paper`. Light mode adds a very soft shadow; dark mode uses no shadow and no border.
+- Left-aligned text. Numbers that belong to a row sit right-aligned on the same baseline.
+- Minimum touch target 44 pt. Set ticks, steppers and the start button are deliberately larger: they are used with chalky or tired hands.
+- One primary button per screen. The minimum workout is always the secondary button directly beneath it.
+
+## 4. Motion
+
+- Answer actions; do not decorate. Ticking a set fills the tick and starts the rest bar. Switching recovery state cross-fades the changed lines.
+- Rest and hang timers move once a second. Nothing else animates on its own.
+- Respect Reduce Motion: replace movement with a fade.
+- Haptics: a light tap on set tick, a firmer one when a rest or hang ends.
+
+## 5. Components
+
+- **Recovery dial:** ring filled to the score in the band colour, number inside, source and the two inputs beside it. "Estimated" replaces "Whoop" when the score comes from Health.
+- **Session card (hero):** name, time, length, place; the change note; start button; minimum button.
+- **Change note:** a 3 pt bar in the band colour on the leading edge, a short bold line, one or two sentences with the number, and "Do it as planned".
+- **Caution chip:** "Shoulder" on `warnTint`, with the suggested substitute on the line beneath the exercise name.
+- **Set row:** set number, weight, reps, RPE, tick. Pre-filled from the target; tap a cell to change it.
+- **Stepper:** large minus and plus around a big value (grade, attempts).
+- **Hang timer:** phase word, very large seconds, one pill per rep.
+- **Week strip:** seven days, today on `surface`, session kind under each letter, rest days in `mute`.
+- **Stat tile:** large number, one-line label. Used only on the scorecard.
+- **Charts:** Swift Charts, `ink` bars, `accent` lines, one sentence of plain-language finding under each.
+
+## 6. Copy in the UI
+
+Voice: calm coach, the same in both modes. Second person, present tense. Describe, do not judge. No exclamation marks, no emoji, no medical claims, no guilt.
+
+Every automatic change follows one pattern: **what changed, then why, with the number.**
+
+| Situation | Copy |
+|---|---|
+| Title, Today | Here's today. |
+| Green | No changes today. Do it as written. |
+| Yellow | Eased back a little. Main lifts stop at RPE 7, not 8. Each accessory loses a set. Recovery is 52%. |
+| Red | Today is the short one. Recovery is 24% after 4 h 50 of sleep. Upper pull moves to Thursday. |
+| Override | Do it as planned |
+| Minimum button | Short on time? Do the 12 minute version |
+| Missed, moved | Monday's session moved to Wednesday. Wednesday was free. |
+| Dropped | Friday is off the list after two low mornings. It doesn't count against you. |
+| No recovery data | No recovery reading this morning. The plan stands. |
+| Shoulder caution | Hard on an AC joint. Try landmine press. |
+| Needs a time | Needs a time |
+| Scorecard title | Four of five |
+
+Buttons say what happens: "Start workout", "Log send", "Log, not sent", "Finish early and save". The same action keeps the same name everywhere.
+
+Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
+
+## 7. Widgets and Live Activity
+
+- **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.
+- **Medium widget:** the same plus the change note's first line and the first three exercises.
+- **Lock screen:** session name and time; circular: recovery dial.
+- **Live Activity:** exercise name, "Set 2 of 3", rest timer counting down. Dynamic Island compact: timer; expanded: exercise and set.
+
+Widgets use the same tokens and follow the system appearance.
+
+## 8. Mac
+
+Sidebar (Today, Plan, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right). Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
+
+## 9. Accessibility
+
+- Dynamic Type through accessibility sizes on every screen; set rows reflow to two lines.
+- VoiceOver: a set row reads as one element ("Set 2, 25 pounds added, 6 reps, RPE 7, not done"); the dial reads score, band and source.
+- Colour is never the only signal: bands carry a word, chips carry a label.
+- Timers announce the end of a rest or hang with a haptic and, if enabled, a sound.

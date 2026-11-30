@@ -1,0 +1,206 @@
+# CLAUDE.md: Chalk
+
+A personal iOS app (with a Mac companion) that keeps one person consistent with climbing and lifting around irregular work shifts, and holds the training plan Claude writes for him.
+
+---
+
+## 0. Read this first
+
+**The one-sentence product:** open the app, and within a few seconds know exactly what to do today, already adjusted for how recovered you are, with a 12 minute version one tap away.
+
+**What this is not**
+- Not a plan generator. Claude writes plans through the MCP server; the in-app builder is the fallback. No in-app AI in v1.
+- Not a wearable dashboard. Whoop and Apple Health own biometrics. Chalk reads them and acts.
+- Not a calendar. Planner owns the calendar. Claude books workout times there and writes them into Chalk.
+- Not a product. One user, no accounts, no onboarding, no App Store requirements. Hard-coding his setup is fine.
+
+**User context**
+- Shift work, irregular day and night shifts. Trains 5 days a week: climbing gym about twice, commercial gym for lifting.
+- Goals for the next 3 to 6 months: consistency first, then climbing progression, then strength and physique.
+- A shoulder that needs looking after. See §5.
+- Consistency breaks for three reasons, and each has a feature that answers it:
+  1. Fatigue and poor recovery → recovery-aware scaling (`docs/ADAPTATION.md`).
+  2. Walking in without a plan → the Today screen.
+  3. Competing projects → the minimum workout (10 to 15 minutes, always counts).
+
+**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). The step 1 mock is `mock/chalk.html`.
+
+---
+
+## 1. Build methodology
+
+Prototype-first, five files, then phases.
+
+1. Single-file HTML mock (`mock/chalk.html`). Done. Direction chosen: Chalk & Slate in light mode, Night Shift in dark mode.
+2. This package.
+3. SwiftUI build in the phases of §9. **Each phase must leave an app that is usable on its own.** Do not start a phase until the previous phase's checklist is ticked.
+
+---
+
+## 2. Stack and constraints
+
+- **App:** SwiftUI multiplatform (iOS first, macOS in Phase 6), SwiftData, WidgetKit, ActivityKit, HealthKit (read only), Swift Charts. Swift 6, strict concurrency complete. XcodeGen (`project.yml`), bundle prefix `co.connor`, bundle id `co.connor.chalk`, App Group `group.co.connor.chalk`.
+- **Logic:** `ChalkKit`, a local Swift package that imports only Foundation, never calls `Date()` (time is passed in), and carries the tests.
+- **Server:** `server/`, TypeScript on Node 22, Express, zod, SQLite through `node:sqlite`, `@modelcontextprotocol/sdk`. One operations layer behind both the sync API and the MCP tools. Modelled on `../planner`.
+- **Hosting:** a new Proxmox LXC on the home server, systemd service, reached over Tailscale.
+- **No third-party Swift packages** unless a phase checklist names one.
+- **Never write to Apple Health.**
+- **No push notifications.** Reminders are local (§6.6).
+
+---
+
+## 3. Integrations
+
+| Source | What | Where it runs |
+|---|---|---|
+| Apple Health | Workouts, heart rate, sleep, HRV, resting HR. Read only. Garmin data arrives here. | Phone |
+| Whoop API (v2) | Recovery, strain, sleep | Server (OAuth and polling) |
+| Strava | Activities: runs, rides, anything recorded there | Server (OAuth and polling) |
+| Planner MCP | Calendar blocks. Chalk never calls it; Claude does, then calls Chalk's `schedule_session` | Claude |
+
+Running, cycling, snowboarding and other sports are imported and count toward consistency. They are not programmed in v1.
+
+---
+
+## 4. Core domains
+
+- **Plan:** plan → weeks → sessions → blocks → exercises, with progression rules.
+- **Schedule:** a session on a date, optionally with a clock time from Planner.
+- **Logs:** lifting sets, climbs, hangboard sets, shoulder check-ins.
+- **Recovery:** one snapshot per day from Whoop, or an estimate from Health.
+- **Adaptation:** an overlay of logged, undoable adjustments. The base plan is never rewritten by the engine.
+- **Activities:** imported and deduplicated workouts from other sports.
+- **Consistency:** sessions per week, plan adherence, minutes per week, daily streak.
+
+---
+
+## 5. Shoulder
+
+Handled three ways, all required:
+
+1. **A dedicated prehab track** with its own stages and progression, attached to sessions and to the minimum workout. It never takes a training day and is never dropped.
+2. **Shoulder accessories inside lifting days** (face pulls, external rotation, scapular work) as a distinct block type.
+3. **Caution flags** on risky movements (heavy overhead pressing, dips, wide-grip work, anything behind the neck) with a suggested substitute. Advisory by default; a pain check-in of 3/10 or more makes substitution automatic for 7 days.
+
+Prehab is not physiotherapy. The app makes no medical claims and never tells the user to push through pain.
+
+---
+
+## 6. Features
+
+### 6.1 Today (home)
+Answers "what do I do today" before anything else: the scheduled session, recovery-adjusted, with what changed and why, one tap to start, and the minimum workout as the second button. Below: the exercise list and the week strip.
+
+### 6.2 Logging
+Two modes: live tap-through during a session, and quick entry or editing afterward.
+- **Lifting:** exercise, sets, reps, weight, RPE. Rest timer. Last-time values and PR hints inline.
+- **Climbing:** per climb: grade, style (boulder, top rope, lead, spray wall), attempts, sent. Hangboard: edge, grip, load, hang and rest seconds, reps, sets, with a running timer. Campus and weighted pull-up work log as sets.
+
+### 6.3 Training plan
+Created and edited two ways: by Claude through MCP (primary), and by the in-app builder (templates, weekly split, exercise selection, progression rules). Planning logic sits behind a `PlanAuthor` protocol so on-device inference can be added later without touching the views.
+
+### 6.4 Adaptation
+Rules-based, transparent, undoable. Full rules and test vectors in `docs/ADAPTATION.md`.
+
+### 6.5 Consistency
+All four measures are tracked. Surfaces: weekly scorecard (planned vs done), streaks, and trends (volume, grades, strength, adherence against recovery).
+
+### 6.6 Notifications
+Local only. Workout reminders fire from the scheduled times Claude writes; a weekly summary fires on Sunday evening. The app keeps the next 14 days scheduled and rebuilds them on every sync (foreground, background refresh, HealthKit background delivery).
+
+### 6.7 Widgets and Live Activity
+Today's session on the home and lock screen. A Live Activity during an active session: current exercise, set, rest timer (date-based, no push).
+
+### 6.8 Mac app
+Same code and sync. Focused on charts, history and plan editing. No HealthKit on the Mac; it reads recovery through sync.
+
+### 6.9 Export
+CSV and JSON for all data.
+
+---
+
+## 7. Screens
+
+Tabs: **Today, Plan, Week, Trends.** Live logging is a full-screen cover started from Today. History and Settings are reached from Today's toolbar. The mock is the reference for content and hierarchy.
+
+---
+
+## 8. Copy and tone
+
+Calm coach. Second person, present tense. Describe, do not judge. No exclamation marks, no emoji, no medical claims, no streak guilt. Every automatic change says what changed and why in one or two short sentences, with the number that caused it. Examples and rules in `docs/DESIGN.md` §6.
+
+---
+
+## 9. Build plan and definition of done
+
+### Phase 1: Daily driver (local only)
+- [x] XcodeGen project, `ChalkKit` package, SwiftData models with `VersionedSchema`, UUID ids and `updatedAt` on every record
+- [x] Seeded data: exercise library with shoulder flags and substitutes, a 5 day split, the prehab track, the minimum workout
+- [x] Today screen with start and minimum fallback
+- [x] Live lifting log with rest timer and last-time values
+- [x] Live climbing log and hangboard timer
+- [x] Quick entry and editing of past sessions; history list
+- [x] JSON export
+- [x] Works in airplane mode (no networking code exists yet); light, dark and large Dynamic Type checked
+- [ ] Bundle Bricolage Grotesque (see `docs/DECISIONS.md` §9)
+- [ ] Two weeks of real use on a device before Phase 2
+
+### Phase 2: Recovery and consistency
+- [ ] HealthKit read; estimated recovery from sleep, HRV and resting HR
+- [ ] Adaptation engine in `ChalkKit` passing every vector in `docs/ADAPTATION.md`
+- [ ] "What changed and why" on Today, with undo and "do it as planned"
+- [ ] Missed-session reshuffle
+- [ ] Shoulder check-in and prehab stage progression
+- [ ] Weekly scorecard, streak, PRs
+- [ ] Local reminders from manually set times; CSV export
+
+### Phase 3: Server, sync, MCP
+- [ ] `server/` with ops layer, SQLite store, sync API, bearer auth
+- [ ] App outbox and sync engine; two-writer test passes
+- [ ] MCP tools and prompts; OAuth for claude.ai; Tailscale Funnel on `/mcp`, `/oauth`, `/.well-known` only
+- [ ] Claude writes a week and its times; reminders fire from them
+- [ ] Nightly backup
+
+### Phase 4: Imports and trends
+- [ ] Whoop and Strava OAuth and polling on the server
+- [ ] Deduplication; imported sports count toward consistency
+- [ ] Trends with Swift Charts; adherence against recovery
+
+### Phase 5: Glanceable
+- [ ] Home and lock screen widgets
+- [ ] Live Activity for the active session
+- [ ] In-app plan builder
+
+### Phase 6: Mac
+- [ ] macOS target: charts, history, plan editing
+- [ ] Weekly summary notification and review polish
+
+---
+
+## 10. Out of scope for v1
+
+Nutrition, supplements, alcohol tracking, social or sharing, in-app AI, Apple Watch app, writing to Apple Health, programmed running or cycling plans, push notifications, EventKit access, Kilter/Moon/Tension board integration.
+
+---
+
+## 11. Decisions taken before build
+
+1. **Backend is the Planner pattern, not PocketBase.** One TypeScript service; one operations layer for the app and for Claude.
+2. **Whoop and Strava tokens live on the server.** Chalk gets its own Whoop app registration, separate from Nocturne's.
+3. **Adaptation runs on the phone only; deduplication on the server only; metrics on both,** checked against one shared set of test vectors.
+4. **Reminders are local only.** Revisit APNs only if stale reminders become a real problem.
+5. **No EventKit.** Planner owns the calendar.
+6. **Design:** Chalk & Slate (light) and Night Shift (dark), one voice across both.
+7. **Open:** whether Nocturne's training section is retired once Chalk reaches Phase 2.
+
+---
+
+## Build & visual QA
+
+- Use MobileBuildMCP tools instead of raw xcodebuild/xcrun/simctl. Project and scheme defaults go in `.mobilebuildmcp/config.yaml`. Run `xcodegen generate` if the project is stale.
+- After any UI change: build and run in the simulator, then screenshot (and `snapshot_ui`) every affected screen. Check spacing, alignment, type, color, Dark Mode and Dynamic Type before calling it done.
+- For single-view tweaks, use the Xcode MCP's SwiftUI preview rendering (needs Xcode open) instead of a full build.
+- For the macOS build, run it and use Peekaboo to screenshot the app window. Check it against macOS conventions, not just the iOS layout.
+- Check Apple's Human Interface Guidelines and current SwiftUI docs through Sosumi instead of relying on memory.
+- `ChalkKit` changes: run `swift test` in `ChalkKit/`. Server changes: run `npm test` in `server/`.
+- Commit messages are plain imperative sentences, no prefixes.

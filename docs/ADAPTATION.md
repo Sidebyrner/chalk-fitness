@@ -1,0 +1,125 @@
+# Adaptation
+
+How the plan adjusts itself. Rules-based, transparent, undoable. The engine lives in `ChalkKit/Sources/ChalkKit/Engine` and runs on the phone only, so it works offline.
+
+## 1. Principles
+
+1. **Overlay, never rewrite.** The engine writes `AdaptationEvent`s against scheduled sessions. The plan Claude or the user wrote is untouched.
+2. **Say what and why.** Every event carries the rule id, the input values, and a one or two sentence message with the number that caused it.
+3. **The user wins.** "Do it as planned" undoes today's events and stops the engine re-applying them that day.
+4. **Deterministic.** Same inputs, same output. `now` is a parameter. No randomness.
+5. **Conservative under doubt.** With missing data the plan stands; the engine never invents a reason to push harder.
+
+## 2. Inputs
+
+- Today's `RecoverySnapshot`: Whoop if present, otherwise the estimate from Health, otherwise none.
+- Sleep hours for the night just ended.
+- Yesterday's band.
+- This week's scheduled sessions with status, intensity, priority, `stressesShoulder`, `stressesFingers`.
+- Latest `ShoulderCheckIn`, and `Settings`.
+
+Bands: green is 67 and above, red is 33 and below, yellow is between. Thresholds are settings.
+
+## 3. When it runs
+
+- On app open and on each sync, for today (recovery rules) and for past days this week (missed-session rules).
+- Once per day per session for recovery rules. Re-running with the same inputs changes nothing.
+- A session that is in progress or done is never adjusted.
+
+## 4. Recovery rules
+
+**R1 Green.** Do the session as written. No event.
+
+**R2 Yellow.** Keep the session, lower the cost.
+- Lifting: each main lift's RPE target drops by 1. Each accessory and shoulder accessory with more than one set loses one set.
+- Climbing: limit boulder and project blocks become volume about two grades under the recent max. Max-hang blocks are removed today and moved by R2a.
+- Prehab is unchanged.
+
+**R2a Moving max hangs.** Attach the removed hangboard block to the next climbing session this week that is at least 48 hours after the last hard finger session. If none exists, drop the block for the week and say so.
+
+**R3 Red.** No hard training today.
+- If a session of lower intensity is scheduled later this week and swapping keeps the spacing rules in §6, swap the two.
+- Otherwise today becomes the minimum workout, and the original session is treated as missed and handed to §5.
+- If today's session is already easy, apply R2 instead.
+
+**R4 Second red day in a row.** Today is rest. The session is dropped and the week's target is reduced by one, so adherence is not penalised.
+
+**R5 Short sleep.** Under 5 hours of sleep, whatever the score: treat a green day as yellow, and remove max hangs, limit bouldering and any set planned at RPE 9 or above.
+
+**R6 No data.** The plan stands. Today shows "No recovery reading this morning. The plan stands."
+
+Order of evaluation: R6, R4, R3, R5, R2, R1. The first that applies wins, except R5, which can add to R2.
+
+## 5. Missed-session rules
+
+**M1 Mark.** A scheduled session with no log by the end of its day becomes missed. A session converted by R3 counts as missed for these rules.
+
+**M2 Move.** Place it on the earliest later day this week that has no session and passes §6. It gets no clock time; the app shows "Needs a time" until Claude books one.
+
+**M3 Merge.** If no day passes, fold its main lifts into the nearest later session of the same kind. That session sheds accessories, lowest priority first, until its estimate is within 10 minutes of its original length. Climbing sessions do not merge.
+
+**M4 Drop.** If neither works, drop the lowest-priority session among the missed one and those remaining, and say which. Protection order, highest first: climbing sessions, main lifts, accessories.
+
+**M5 Week boundary.** Nothing carries into next week. Unplaced sessions on the last day are dropped.
+
+**M6 Prehab.** Prehab is never dropped. When its host session is dropped or missed, it attaches to the next session, or to the minimum workout.
+
+Only one reshuffle is proposed per day. It is applied at once and can be undone.
+
+## 6. Spacing rules (used by R3, M2, M3)
+
+- At least 48 hours between sessions with `stressesFingers` and hard intensity.
+- No two `stressesShoulder` sessions on consecutive days.
+- No more than three training days in a row. A minimum workout does not count as a training day here.
+- Never move a session to a day in the past or to today after 9 pm.
+
+## 7. Shoulder rules
+
+**S1 Caution.** An exercise with `shoulderRisk` of caution or avoid shows the chip and its first substitute. In advisory mode nothing changes unless the user taps the swap.
+
+**S2 Pain check-in.** Pain of 3 or more sets `shoulderAutoUntil` to 7 days ahead. Until then every caution or avoid exercise is substituted automatically, and the prehab track drops one stage (not below the first).
+
+**S3 Avoid.** An exercise marked avoid is always substituted, whatever the mode.
+
+**S4 Prehab progression.** A clean prehab session is one where every target was hit and the check-in (if any) was 0 to 1. Two clean sessions in a row advance one stage. Any check-in of 3 or more resets the count.
+
+## 8. Progression rules (applied when the next session is prepared, not an adaptation event)
+
+**P1 Double progression (default).** All working sets at the top of the rep range at or under the RPE target: add the exercise's smallest increment next time and aim for the bottom of the range.
+
+**P2 Hold and deload.** A miss is any working set under the bottom of the range. Two sessions in a row with a miss: hold. Three: reduce by 10% and rebuild.
+
+**P3 Hang load.** All reps of all sets completed: add 5 lb next time. Any failed rep: repeat the load.
+
+**P4 Adjusted days do not count.** Sets done under R2, R3 or R5 are logged but are not used to trigger P1 or P2.
+
+## 9. Messages
+
+One template per rule, filled with the inputs. Wording follows `DESIGN.md` §6: what changed, then why, with the number. Example for R2: "Eased back a little. Main lifts stop at RPE 7, not 8. Each accessory loses a set. Recovery is 52%."
+
+## 10. Test vectors
+
+Stored as JSON in `shared/vectors/adaptation.json` and run by `ChalkKit` tests. The week used below, unless stated: Mon lift (upper pull, hard, shoulder), Tue climb (limit + max hangs, hard, fingers), Wed rest, Thu lift (lower, moderate), Fri climb (volume, moderate), Sat lift (upper push, hard, shoulder), Sun rest.
+
+| # | Given | Expect |
+|---|---|---|
+| 1 | Mon, recovery 78, sleep 7.2 h | No events (R1) |
+| 2 | Mon, recovery 52, sleep 6.2 h | R2: pull-up RPE 8→7, press RPE 8→7; row 3→2 sets, face pull 3→2, external rotation 3→2, curl 2→1 |
+| 3 | Tue, recovery 41 | R2: limit block → volume at max minus 2; hangboard removed; R2a attaches it to Fri |
+| 4 | Tue, recovery 41, Fri already has max hangs done Thu night (invalid spacing) | R2a drops the hangboard block for the week, message says so |
+| 5 | Mon, recovery 24, sleep 4.8 h | R3: swap Mon (hard) with Thu (moderate); Thu now upper pull |
+| 6 | Sat, recovery 24, no easier session left | R3: Sat becomes minimum; upper push is missed; M5 drops it on Sun |
+| 7 | Thu 28 (red), Fri 31 (red) | Thu by R3; Fri by R4: rest, session dropped, week target 5→4 |
+| 8 | Mon, recovery 81, sleep 4.5 h | R5: treated as yellow; R2 applied; no set at RPE 9+ |
+| 9 | Mon, no snapshot | R6: no events, "plan stands" note |
+| 10 | Mon missed, Wed free | M2: Mon session moves to Wed, no clock time |
+| 11 | Tue climb missed; Wed free but Thu would make 4 days in a row (Wed, Thu, Fri, Sat) | M2 rejects Wed; climbing does not merge; M4 drops the lowest-priority remaining session and names it |
+| 12 | Mon lift missed, no free day passes §6 | M3: main lifts fold into Thu; Thu sheds accessories to stay within 10 minutes |
+| 13 | Sat missed | M5: dropped at week close; prehab already attached elsewhere by M6 |
+| 14 | Check-in pain 4 on Mon | S2: `shoulderAutoUntil` = Mon + 7; Sat dips and overhead press substituted; prehab stage 2→1 |
+| 15 | Two clean prehab sessions at stage 2 | S4: stage 3 |
+| 16 | User taps "Do it as planned" after vector 2 | Events marked undone; engine re-run the same day creates no new events |
+| 17 | Vector 2 re-run with identical inputs | No duplicate events |
+| 18 | Pull-up 3×7 at RPE 7, range 5 to 7, on a green day | P1: +5 lb next time, target 5 reps |
+| 19 | Same sets logged on a yellow day | P4: no progression |
+| 20 | Session already in progress when recovery arrives | No events |

@@ -1,0 +1,10 @@
+.DS_Store
+*.xcodeproj/
+DerivedData/
+build/
+.build/
+.swiftpm/
+xcuserdata/
+node_modules/
+server/dist/
+*.env

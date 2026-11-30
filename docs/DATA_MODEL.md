@@ -1,0 +1,127 @@
+# Data model
+
+Conventions for every synced record: `id` (UUID, made on the client), `updatedAt`, `rev` (assigned by the server, nil until first sync), `deletedAt` (tombstone). Relationships are stored as ids so the same shape works in SwiftData and SQLite. Enums are stored as strings. Weights are stored in pounds, distances in metres, durations in seconds.
+
+Phase 1 added a few fields not listed below (`PlannedSession.dayOffset`, `detail`, `place`; `PlannedBlock.setRestSeconds`; `WorkoutLog.plannedSessionId`, `name`; `loggedAt` on set, climb and hang logs) and stores progression on `PlannedExercise` instead of a separate `ProgressionRule`. See `DECISIONS.md` Phase 1, items 2 to 4. `App/ChalkCore/Store/Schema.swift` is the source of truth.
+
+## 1. Settings
+
+`Settings` (singleton)
+- `weekStartsOn` (monday), `weeklySessionTarget` (5)
+- `units` (lb), `gradeSystems` (V-scale, YDS)
+- `recoveryGreenMin` (67), `recoveryRedMax` (33), `shortSleepHours` (5)
+- `reminderLeadMinutes` (30), `weeklySummaryTime`
+- `shoulderMode` (advisory / autoSubstitute), `shoulderAutoUntil` (date, set by a pain check-in)
+
+## 2. Library
+
+`Exercise`
+- `name`, `category` (lift / climbStrength / prehab / mobility)
+- `equipment`, `muscleGroups[]`
+- `shoulderRisk` (none / caution / avoid), `substitutionIds[]` (ordered), `cautionNote`
+- `isMainLiftEligible`, `defaultIncrement`
+
+`ProgressionRule`
+- `type` (doubleProgression / linear / rpeAutoregulated / hangLoadStep / prehabStage)
+- `repMin`, `repMax`, `increment`, `rpeTarget`, `missesBeforeDeload` (3), `deloadPercent` (10)
+
+## 3. Plan
+
+`Plan` 1→n `PlanWeek` 1→n `PlannedSession` 1→n `PlannedBlock` 1→n `PlannedExercise`
+
+`Plan`: `name`, `goal`, `startDate`, `isActive`, `author` (claude / user / seed), `notes`
+
+`PlanWeek`: `planId`, `index`, `startDate`, `focus`, `isDeload`
+
+`PlannedSession`
+- `weekId`, `order`, `name`, `kind` (lift / climb / prehab / minimum)
+- `intensity` (hard / moderate / easy), `priority` (1 highest), `estimatedMinutes`
+- `stressesShoulder`, `stressesFingers`
+- `notes`
+
+`PlannedBlock`: `sessionId`, `order`, `type` (warmup / mainLift / accessory / shoulderAccessory / limitBoulder / volume / routes / hangboard / board / campus / cooldown), `notes`. Climbing blocks carry `targetGrade`, `targetMinutes`; hangboard blocks carry `edgeMm`, `grip`, `loadLb`, `hangSeconds`, `restSeconds`, `reps`, `sets`.
+
+`PlannedExercise`: `blockId`, `order`, `exerciseId`, `sets`, `repMin`, `repMax`, `targetLoadLb` (optional), `rpeTarget`, `restSeconds`, `progressionRuleId`
+
+`PrehabTrack` 1→n `PrehabStage`
+- Track: `name`, `currentStageIndex`, `cleanSessionsInARow`
+- Stage: `index`, `name`, `exercises[]` (exercise, sets, reps or seconds, load), `advanceAfterCleanSessions` (2)
+
+## 4. Schedule
+
+`ScheduledSession`
+- `plannedSessionId`, `date`
+- `startAt`, `endAt` (nullable; owned by Claude), `plannerEventId`
+- `status` (planned / inProgress / done / partial / minimum / skipped / missed / dropped); owned by the phone
+- `origin` (plan / claude / user / engine)
+
+`AdaptationEvent` (overlay; the base plan is never changed by the engine)
+- `scheduledSessionId`, `createdAt`
+- `kind` (scale / swap / move / merge / drop / substitute / toMinimum)
+- `ruleId` (for example `R2`, see `ADAPTATION.md`)
+- `inputs` (JSON: recovery score, band, sleep hours, source, pain score, and so on)
+- `before`, `after` (JSON summaries used to render "what changed")
+- `message`, `undoneAt`
+
+The effective session for a day is the planned session with all its events that are not undone applied in order.
+
+## 5. Logs
+
+`WorkoutLog`
+- `scheduledSessionId` (optional), `kind`, `startedAt`, `endedAt`
+- `sessionRPE`, `notes`, `isMinimum`, `entryMode` (live / quick)
+- `activityId` (optional link to an imported activity covering the same time)
+
+`SetLog`: `workoutLogId`, `exerciseId`, `order`, `reps`, `weightLb`, `rpe`, `isWarmup`, `plannedExerciseId` (optional), `substitutedForExerciseId` (optional)
+
+`ClimbLog`: `workoutLogId`, `order`, `discipline` (boulder / topRope / lead / sprayWall), `gradeSystem` (v / yds), `gradeLabel` ("V4", "5.11a"), `gradeIndex` (number for charts), `attempts`, `sent`, `sendStyle` (flash / onsight / redpoint / none), `angle`, `name`
+
+`HangLog`: `workoutLogId`, `order`, `edgeMm`, `grip` (halfCrimp / openHand / threeFingerDrag / fullCrimp / sloper / jug), `loadLb` (negative for assisted), `hangSeconds`, `restSeconds`, `repsPlanned`, `repsDone`
+
+`ShoulderCheckIn`: `date`, `pain` (0 to 10), `note`, `workoutLogId` (optional)
+
+## 6. Recovery
+
+`RecoverySnapshot` (one per date and source)
+- `date`, `source` (whoop / estimate)
+- `score` (0 to 100), `band` (green / yellow / red)
+- `hrvMs`, `restingHR`, `sleepSeconds`, `sleepPerformance`, `priorDayStrain`
+
+## 7. Imported activities
+
+`Activity` (canonical, deduplicated)
+- `sport` (run / ride / snowboard / hike / climb / strength / other), `sportFamily`
+- `startAt`, `endAt`, `movingSeconds`, `distanceM`, `elevationM`, `avgHR`, `strain`, `calories`
+- `countsTowardConsistency` (true by default)
+
+`ActivitySource` n→1 `Activity`
+- `source` (health / whoop / strava), `externalId`, `healthSourceBundleId`
+- `raw` (JSON), `importedAt`
+
+## 8. Consistency
+
+`WeeklyReview` (frozen when the week closes)
+- `weekStart`, `plannedSessions`, `targetAfterAdjustments`, `doneSessions`, `minimumSessions`
+- `adherence`, `rawAdherence`, `minutes`, `streakAtClose`
+- `adaptationEventIds[]`, `prs` (JSON), `importedActivityIds[]`, `notes`
+
+## 9. Derived, never stored
+
+Computed in `ChalkKit` (and mirrored in `server/src/metrics.ts`, both checked against `shared/vectors/`):
+
+- **Sessions per week:** workout logs plus imported activities that count, one per calendar day per kind after dedup.
+- **Plan adherence:** done or minimum sessions divided by the week's target after adjustments. Raw adherence uses the original plan.
+- **Minutes per week:** logged minutes plus imported moving time.
+- **Daily streak:** consecutive days ending today or yesterday where the day's plan was met. A rest day or an engine-dropped day keeps the streak; a missed session breaks it. A minimum workout counts.
+- **PRs:** per exercise, best weight at each rep count and best estimated 1RM (Epley); per climbing discipline, hardest send and hardest flash; per hang setup, heaviest completed set.
+- **Last time:** the most recent sets for an exercise, shown inline while logging.
+
+## 10. Server-only and device-only
+
+Server: `IntegrationAccount` (provider, encrypted tokens, `expiresAt`, import cursor), `AccessToken` (hash, scope, label), `ChangeLog` (entity, id, rev, actor, at, losing payload on conflict), `AppliedMutation` (mutation id).
+
+Device: `OutboxItem` (ordered mutations), `SyncCursor`, HealthKit anchors.
+
+## 11. Migration posture
+
+`VersionedSchema` and a `SchemaMigrationPlan` from the first commit, because Phase 1 data has to survive into Phase 3 sync. Additive changes only between phases where possible. JSON export is the safety net before any migration that is not lightweight.

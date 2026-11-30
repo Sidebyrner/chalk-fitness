@@ -70,8 +70,10 @@ Reused from `../planner/src/server`: the store and migration approach, `auth.ts`
 
 - **Identity:** UUIDs made on the client. Every synced record has `updatedAt`, a server-assigned increasing `rev`, and `deletedAt`.
 - **Pull:** `GET /api/sync?since=<rev>` returns changed records and tombstones in `rev` order, paged.
-- **Push:** `POST /api/sync` with an ordered list of mutations `{mutationId, entity, id, op, baseRev, fields}`. The server applies each once (replays of a `mutationId` are no-ops) and returns the new `rev`s.
-- **Retry:** only network errors keep a mutation in the outbox. A rejection is surfaced and dropped.
+- **Push:** `POST /api/sync` with an ordered list of mutations `{mutationId, entity, id, baseRev, updatedAt, data}`. Every write is an upsert; a delete is an upsert with `deletedAt` set. The server applies each once (replays of a `mutationId` are no-ops) and returns each record as it now stands, which the phone writes back.
+- **Outbox:** derived. The phone hashes each record's fields and pushes any whose hash differs from the last one sent or received (`App/ChalkCore/Sync/SyncEngine.swift`). Nothing has to remember to enqueue, and a failed sync just runs again.
+- **Shared ids:** a template session's entry on a day has the same id on both sides (`StableId.scheduled`, `scheduledId`), so either may create it first.
+- **Storage:** the server keeps every record as JSON in one `records` table with a global revision (`server/src/store.ts`). See `server/README.md` for the full contract and setup.
 
 ### Conflict handling: by ownership
 

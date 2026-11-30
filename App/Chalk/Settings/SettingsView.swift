@@ -13,12 +13,57 @@ struct SettingsView: View {
     @State private var reminders = Reminders.enabled
     @State private var health = RecoveryRefresh.healthEnabled
     @State private var notice: String?
+    @State private var serverURL = SyncSettings.url?.absoluteString ?? ""
+    @State private var deviceToken = SyncSettings.token ?? ""
+    private let sync = SyncEngine.shared
 
     private var store: Store { Store(context: context) }
+
+    private func saveServer() {
+        let trimmed = serverURL.trimmingCharacters(in: .whitespaces)
+        guard let url = URL(string: trimmed), let scheme = url.scheme, ["https", "http"].contains(scheme), url.host != nil else {
+            notice = "That address doesn't look right. It starts with https:// and is your server's Tailscale name."
+            return
+        }
+        notice = nil
+        // A different server starts from scratch: send everything, pull everything.
+        if SyncSettings.url != url { sync.resetState() }
+        SyncSettings.url = url
+        SyncSettings.token = deviceToken.trimmingCharacters(in: .whitespaces)
+        Task {
+            await sync.sync()
+            Adapter(store: store).run()
+            await Reminders.rebuild(store: store)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    TextField("Server address", text: $serverURL)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textContentType(.URL)
+                    SecureField("Device token", text: $deviceToken)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button(sync.phase == .syncing ? "Syncing…" : "Save and sync now") { saveServer() }
+                        .disabled(sync.phase == .syncing || serverURL.isEmpty || deviceToken.isEmpty)
+                    if let error = sync.lastError {
+                        Text(error).foregroundStyle(Color.bad)
+                    } else if let at = sync.lastSyncAt {
+                        (Text("Synced ") + Text(at, style: .relative) + Text(" ago. ") + Text(sync.lastSummary ?? ""))
+                            .foregroundStyle(Color.mute)
+                    }
+                } header: {
+                    Text("Home server")
+                } footer: {
+                    Text("Your server on Tailscale, where Claude reads your training and writes plans and session times. The address looks like https://chalk.your-tailnet.ts.net:8443. The token is the server's DEVICE_TOKEN and stays in this iPhone's Keychain. Without a server, everything still works on this iPhone.")
+                }
+                .listRowBackground(Color.surface)
+
                 Section {
                     Toggle("Workout reminders", isOn: $reminders)
                     if reminders, let settings = settingsRows.first {
@@ -73,7 +118,7 @@ struct SettingsView: View {
 
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
-                    LabeledContent("Data", value: "On this iPhone")
+                    LabeledContent("Data", value: sync.isConfigured ? "This iPhone and your server" : "On this iPhone")
                 }
                 .listRowBackground(Color.surface)
             }

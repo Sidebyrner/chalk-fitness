@@ -156,11 +156,13 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] Local reminders from manually set times (built; delivery not yet seen on a device); CSV export
 
 ### Phase 3: Server, sync, MCP
-- [ ] `server/` with ops layer, SQLite store, sync API, bearer auth
-- [ ] App outbox and sync engine; two-writer test passes
-- [ ] MCP tools and prompts; OAuth for claude.ai; Tailscale Funnel on `/mcp`, `/oauth`, `/.well-known` only
-- [ ] Claude writes a week and its times; reminders fire from them
-- [ ] Nightly backup
+- [x] `server/` with ops layer, SQLite store, sync API, bearer auth
+- [x] App outbox and sync engine; two-writer test passes
+- [x] MCP tools and prompts; OAuth for claude.ai; Funnel guard so only `/mcp`, `/oauth`, `/.well-known` answer publicly
+- [x] Claude writes a plan and a session time; the phone pulls both (checked end to end against a local server)
+- [x] Nightly backup
+- [ ] Deploy to the Proxmox LXC and publish the Funnel paths (`server/README.md`); connect Claude
+- [ ] See a reminder fire from a time Claude set, on a device
 
 ### Phase 4: Imports and trends
 - [ ] Whoop and Strava OAuth and polling on the server

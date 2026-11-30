@@ -1,0 +1,27 @@
+# Chalk server. Install with:
+#   install -m 644 /opt/chalk/server/deploy/chalk.service /etc/systemd/system/chalk.service
+#   systemctl daemon-reload && systemctl enable --now chalk
+# Config and secrets live in /etc/chalk.env (mode 600, root-owned).
+[Unit]
+Description=Chalk server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=chalk
+Group=chalk
+WorkingDirectory=/opt/chalk/server
+EnvironmentFile=/etc/chalk.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning dist/index.js
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/chalk
+
+[Install]
+WantedBy=multi-user.target

@@ -2,6 +2,24 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Phase 3 (30 November 2026)
+
+1. **The server stores records generically.** One `records` table holds every app record as JSON with its entity, id, a global revision, `updated_at`, `deleted_at` and the last writer. Sync and MCP share it. The field names are the app's export names, so the phone, the server and the export speak one shape. `server/src/ops.ts` is the only code that interprets fields.
+
+2. **The phone's outbox is derived, not recorded.** Each record's encoded fields are hashed. A record whose hash differs from the one last sent or received is pushed, with a mutation id built from that hash. No write path needed changing, an edit can't slip past, and an interrupted sync simply runs again. Bookkeeping (cursor and hashes) lives in `chalk-sync-state.json` beside the store, not in SwiftData, so the schema stays at version 1. DATA_MODEL.md's `OutboxItem` and `SyncCursor` are this file.
+
+3. **Scheduled entries for template sessions have shared ids.** Both sides derive the id from the session and the local day (SHA-256, shaped as a v5-style UUID; `StableId.scheduled` and `scheduledId`), checked against `shared/vectors/ids.json`. Claude can schedule a day the phone hasn't opened yet without creating a duplicate. Older random-id entries are merged after each pull. An entry with the shared id anywhere (moved, or removed) stops the phone recreating it.
+
+4. **Changing the active plan retires the old plan's upcoming entries** that are still planned, on both server and phone. Done, missed and past entries stay as history.
+
+5. **ChalkKit uses CryptoKit** for the shared id hash. It is the one framework beyond Foundation: pure computation, no I/O.
+
+6. **Times and days on the server use `TIME_ZONE`.** Required; weeks run Monday to Sunday as on the phone.
+
+7. **Background refresh** (`co.connor.chalk.refresh`, about hourly, at iOS's discretion) pulls, runs the engine and rebuilds reminders. This addresses the stale-reminder risk without push notifications. It is not yet seen working on a device.
+
+8. **Sync runs** when the app opens, after the engine runs, when it goes to the background, and from Settings.
+
 ## Phase 2 (30 November 2026)
 
 1. **Recovery can be typed in.** Whoop arrives in Phase 4. Until then the score from the Whoop app is entered on Today (source `manual`), and it wins over the Health estimate. Order of preference: Whoop, typed, estimated.

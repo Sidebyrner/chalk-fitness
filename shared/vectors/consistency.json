@@ -1,0 +1,29 @@
+{
+  "about": "Consistency rules both ChalkKit (Swift) and the server (TypeScript) must agree on. DATA_MODEL.md section 9.",
+  "streak": [
+    { "states": ["open", "met", "rest", "met", "missed", "met"], "expect": 3 },
+    { "states": ["met", "met"], "expect": 2 },
+    { "states": ["open", "missed"], "expect": 0 },
+    { "states": ["met", "rest", "rest", "met", "met", "met"], "expect": 6 },
+    { "states": ["open", "open"], "expect": 0 },
+    { "states": [], "expect": 0 }
+  ],
+  "week": [
+    {
+      "input": { "planned": 5, "engineRested": 1, "done": 4, "minimum": 1, "minutes": 262, "trainingDays": 4 },
+      "expect": { "target": 4, "adherence": 1, "rawAdherence": 0.8 }
+    },
+    {
+      "input": { "planned": 5, "engineRested": 0, "done": 2, "minimum": 0, "minutes": 120, "trainingDays": 2 },
+      "expect": { "target": 5, "adherence": 0.4, "rawAdherence": 0.4 }
+    },
+    {
+      "input": { "planned": 0, "engineRested": 0, "done": 0, "minimum": 0, "minutes": 0, "trainingDays": 0 },
+      "expect": { "target": 0, "adherence": 0, "rawAdherence": 0 }
+    },
+    {
+      "input": { "planned": 4, "engineRested": 0, "done": 5, "minimum": 0, "minutes": 300, "trainingDays": 5 },
+      "expect": { "target": 4, "adherence": 1, "rawAdherence": 1 }
+    }
+  ]
+}

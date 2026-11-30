@@ -1,0 +1,199 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { streak, weekScore } from '../src/metrics.js';
+import { Ops } from '../src/ops.js';
+import { Store } from '../src/store.js';
+import { pull, push } from '../src/sync.js';
+import { Clock, scheduledId } from '../src/time.js';
+import { mutation, phoneSeed } from './fixture.js';
+
+const vectors = (name: string) => JSON.parse(readFileSync(new URL(`../../shared/vectors/${name}.json`, import.meta.url), 'utf8'));
+
+// Tuesday 24 November 2026, 10 am in New York.
+const clock = new Clock('America/New_York', () => new Date('2026-11-24T15:00:00Z'));
+
+function setup() {
+  const store = new Store(':memory:');
+  const seed = phoneSeed();
+  const results = push(store, seed.mutations);
+  expect(results.every((r) => r.status === 'applied')).toBe(true);
+  return { store, seed, ops: new Ops(store, clock) };
+}
+
+describe('shared vectors', () => {
+  test('streak', () => {
+    for (const v of vectors('consistency').streak) expect(streak(v.states)).toBe(v.expect);
+  });
+
+  test('week score', () => {
+    for (const v of vectors('consistency').week) {
+      const s = weekScore(v.input);
+      expect(s.target).toBe(v.expect.target);
+      expect(s.adherence).toBeCloseTo(v.expect.adherence);
+      expect(s.rawAdherence).toBeCloseTo(v.expect.rawAdherence);
+    }
+  });
+
+  test('scheduled ids match the app', () => {
+    for (const v of vectors('ids').scheduled) expect(scheduledId(v.plannedSessionId, v.day)).toBe(v.expect);
+  });
+});
+
+describe('sync', () => {
+  test('pull returns everything pushed, in pages', () => {
+    const { store, seed } = setup();
+    const first = pull(store, 0, 10);
+    expect(first.records).toHaveLength(10);
+    expect(first.more).toBe(true);
+    const rest = pull(store, first.cursor, 1000);
+    expect(first.records.length + rest.records.length).toBe(seed.mutations.length);
+    expect(rest.more).toBe(false);
+  });
+
+  test('a replayed mutation changes nothing', () => {
+    const { store, seed } = setup();
+    const rev = store.latestRev;
+    const again = push(store, [seed.mutations[0]]);
+    expect(again[0].status).toBe('duplicate');
+    expect(store.latestRev).toBe(rev);
+  });
+
+  test('logs: the later write wins, an older one is stale', () => {
+    const { store } = setup();
+    const logId = 'LOG-1';
+    push(store, [mutation('workoutLogs', logId, { name: 'Upper pull', notes: 'new' }, '2026-11-24T18:00:00Z')]);
+    const old = push(store, [mutation('workoutLogs', logId, { name: 'Upper pull', notes: 'old' }, '2026-11-24T17:00:00Z')]);
+    expect(old[0].status).toBe('stale');
+    expect(store.get('workoutLogs', logId)!.data.notes).toBe('new');
+  });
+
+  test('plan: the server copy wins when Claude changed it after the phone last looked', () => {
+    const { store, seed, ops } = setup();
+    const before = store.get('plannedSessions', seed.sessions.lower)!;
+    ops.upsertSession(seed.weekId, {
+      dayOffset: 3, name: 'Lower body, heavier', kind: 'lift', intensity: 'hard', estimatedMinutes: 60,
+      blocks: [{ type: 'mainLift', exercises: [{ exercise: 'Safety-bar squat', sets: 4, repMin: 4, repMax: 6, rpeTarget: 8 }] }],
+    }, seed.sessions.lower);
+    const result = push(store, [mutation('plannedSessions', seed.sessions.lower, { ...before.data, name: 'Lower body (phone edit)' }, '2026-11-24T19:00:00Z', before.rev)]);
+    expect(result[0].status).toBe('conflict');
+    expect(result[0].record!.data.name).toBe('Lower body, heavier');
+    const losing = store.db.prepare("SELECT losing FROM change_log WHERE note LIKE 'conflict%'").get() as { losing: string };
+    expect(JSON.parse(losing.losing).name).toBe('Lower body (phone edit)');
+  });
+
+  test('two writers: Claude sets the time, the phone marks it done, both survive', () => {
+    const { store, seed, ops } = setup();
+    // The phone created Tuesday's entry and synced it.
+    const entryId = scheduledId(seed.sessions.climb, '2026-11-24');
+    const [created] = push(store, [mutation('scheduledSessions', entryId, {
+      plannedSessionId: seed.sessions.climb, date: '2026-11-24T05:00:00Z', status: 'planned', origin: 'plan', startAt: null, endAt: null, plannerEventId: null,
+    }, '2026-11-24T12:00:00Z')]);
+    const baseRev = created.record!.rev;
+
+    // Claude books it at 6 pm.
+    const booked = ops.scheduleSession({ plannedSessionId: seed.sessions.climb, date: '2026-11-24', start: '18:00', plannerEventId: 'evt-1' });
+    expect(booked.scheduledSessionId).toBe(entryId);
+
+    // The phone, not having pulled yet, pushes the session as done with its old view.
+    const [result] = push(store, [mutation('scheduledSessions', entryId, {
+      plannedSessionId: seed.sessions.climb, date: '2026-11-24T05:00:00Z', status: 'done', origin: 'plan', startAt: null, endAt: null, plannerEventId: null,
+    }, '2026-11-24T21:00:00Z', baseRev)]);
+    expect(result.status).toBe('merged');
+    const merged = store.get('scheduledSessions', entryId)!.data;
+    expect(merged.status).toBe('done');
+    expect(merged.plannerEventId).toBe('evt-1');
+    expect(merged.startAt).toBe('2026-11-24T23:00:00Z');
+  });
+
+  test('the phone sets a time with nothing newer on the server: the phone\'s time stands', () => {
+    const { store, seed } = setup();
+    const entryId = scheduledId(seed.sessions.lower, '2026-11-26');
+    const [a] = push(store, [mutation('scheduledSessions', entryId, { plannedSessionId: seed.sessions.lower, date: '2026-11-26T05:00:00Z', status: 'planned', startAt: null }, '2026-11-24T12:00:00Z')]);
+    const [b] = push(store, [mutation('scheduledSessions', entryId, { plannedSessionId: seed.sessions.lower, date: '2026-11-26T05:00:00Z', status: 'planned', startAt: '2026-11-26T19:00:00Z' }, '2026-11-24T13:00:00Z', a.record!.rev)]);
+    expect(b.status).toBe('applied');
+    expect(store.get('scheduledSessions', entryId)!.data.startAt).toBe('2026-11-26T19:00:00Z');
+  });
+});
+
+describe('ops', () => {
+  test('today lists template sessions the phone has not scheduled yet', () => {
+    const { ops } = setup();
+    const today = ops.today();
+    expect(today.date).toBe('2026-11-24');
+    expect(today.sessions.map((s) => s.name)).toEqual(['Limit climbing']);
+    expect(today.sessions[0].scheduledSessionId).toBeNull();
+    expect(today.sessions[0].session!.blocks[0].hang!.edgeMm).toBe(20);
+  });
+
+  test('scheduling a template session creates the entry with the shared id, once', () => {
+    const { ops, seed, store } = setup();
+    const r = ops.scheduleSession({ sessionName: 'Lower body', date: '2026-11-26', start: '13:00' });
+    expect(r.scheduledSessionId).toBe(scheduledId(seed.sessions.lower, '2026-11-26'));
+    expect(r.end).toBe('2026-11-26T13:55:00.000-05:00');
+    ops.scheduleSession({ sessionName: 'Lower body', date: '2026-11-26', start: '14:00' });
+    expect(store.all('scheduledSessions')).toHaveLength(1);
+    const week = ops.week();
+    expect(week.days[3].sessions[0].startAt).toBe('2026-11-26T14:00:00.000-05:00');
+  });
+
+  test('a moved session does not reappear on its old day', () => {
+    const { ops, seed } = setup();
+    const r = ops.scheduleSession({ plannedSessionId: seed.sessions.lower, date: '2026-11-26', start: '13:00' });
+    ops.moveSession({ scheduledSessionId: r.scheduledSessionId, toDate: '2026-11-28', start: '10:00' });
+    const week = ops.week();
+    expect(week.days[3].sessions).toHaveLength(0);
+    expect(week.days[5].sessions[0].name).toBe('Lower body');
+  });
+
+  test('create_plan resolves exercises, deactivates the old plan and refuses unknown names', () => {
+    const { ops, seed, store } = setup();
+    expect(() =>
+      ops.createPlan({ name: 'Bad', startDate: '2026-11-30', weeks: [{ index: 0, sessions: [{ dayOffset: 0, name: 'X', kind: 'lift', intensity: 'hard', estimatedMinutes: 50, blocks: [{ type: 'mainLift', exercises: [{ exercise: 'Bench press', sets: 3, repMin: 5 }] }] }] }] }),
+    ).toThrow(/No single exercise/);
+    expect(store.all('plans')).toHaveLength(1);
+
+    const plan = ops.createPlan({
+      name: 'Strength block', startDate: '2026-12-02', weeks: [
+        { index: 0, sessions: [{ dayOffset: 0, name: 'Pull', kind: 'lift', intensity: 'hard', estimatedMinutes: 50, blocks: [{ type: 'mainLift', exercises: [{ exercise: 'weighted pull', sets: 4, repMin: 4, repMax: 6 }] }] }] },
+        { index: 1, isDeload: true, sessions: [] },
+      ],
+    });
+    expect(plan.startDate).toBe('2026-11-30');
+    expect(store.get('plans', seed.planId)!.data.isActive).toBe(false);
+    expect(ops.plan().name).toBe('Strength block');
+    expect(plan.weeks[0].sessions[0].blocks[0].exercises[0].exercise).toBe('Weighted pull-up');
+  });
+
+  test('a new active plan takes the old plan\'s upcoming entries off, and leaves history alone', () => {
+    const { ops, seed, store } = setup();
+    const done = ops.scheduleSession({ plannedSessionId: seed.sessions.upper, date: '2026-11-23', start: '14:00' });
+    store.patch('scheduledSessions', done.scheduledSessionId, { status: 'done' }, 'app');
+    const upcoming = ops.scheduleSession({ plannedSessionId: seed.sessions.lower, date: '2026-11-26', start: '13:00' });
+    const plan = ops.createPlan({ name: 'New', startDate: '2026-11-23', weeks: [{ index: 0, sessions: [] }] });
+    expect(plan.upcomingEntriesFromOldPlanRemoved).toBe(1);
+    expect(store.get('scheduledSessions', upcoming.scheduledSessionId)!.deletedAt).not.toBeNull();
+    expect(store.get('scheduledSessions', done.scheduledSessionId)!.deletedAt).toBeNull();
+  });
+
+  test('a shoulder-risk exercise needs a substitute', () => {
+    const { ops } = setup();
+    expect(() => ops.upsertExercise({ name: 'Behind-the-neck press', category: 'lift', shoulderRisk: 'avoid' })).toThrow(/substitute/);
+    const ok = ops.upsertExercise({ name: 'Behind-the-neck press', category: 'lift', shoulderRisk: 'avoid', substitutes: ['Landmine press'] });
+    expect(ok!.substitutes).toEqual(['Landmine press']);
+  });
+
+  test('log_workout links to the day\'s entry and counts toward the week', () => {
+    const { ops, seed } = setup();
+    ops.scheduleSession({ plannedSessionId: seed.sessions.upper, date: '2026-11-23', start: '14:00' });
+    const log = ops.logWorkout({
+      startedAt: '2026-11-23T14:05:00-05:00', minutes: 55, plannedSessionId: seed.sessions.upper,
+      sets: [{ exercise: 'Weighted pull-up', reps: 6, weightLb: 25, rpe: 7 }], climbs: [],
+    });
+    expect(log.exercises[0].sets[0]).toBe('6 × 25 lb @7');
+    const week = ops.week();
+    expect(week.score.done).toBe(1);
+    expect(week.score.planned).toBe(3);
+    expect(week.days[0].sessions[0].status).toBe('done');
+    expect(ops.prs().lifting[0].estimatedOneRepMax).toBe(30);
+  });
+});

@@ -4,6 +4,7 @@ import SwiftData
 @main
 struct ChalkApp: App {
     let container: ModelContainer
+    @Environment(\.scenePhase) private var scenePhase
 
     init() {
         do {
@@ -17,6 +18,7 @@ struct ChalkApp: App {
         #if DEBUG
         DemoHistory.runIfRequested(container.mainContext)
         #endif
+        SyncEngine.shared.configure(container)
     }
 
     var body: some Scene {
@@ -25,6 +27,15 @@ struct ChalkApp: App {
                 .tint(.accent)
         }
         .modelContainer(container)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                BackgroundRefresh.schedule()
+                Task { await SyncEngine.shared.sync() }
+            }
+        }
+        .backgroundTask(.appRefresh(BackgroundRefresh.identifier)) { [container] in
+            await BackgroundRefresh.run(container)
+        }
     }
 }
 

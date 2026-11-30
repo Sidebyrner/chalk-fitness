@@ -110,13 +110,32 @@ struct Store {
                 guard let offset = session.dayOffset,
                       let day = calendar.date(byAdding: .day, value: offset, to: start) else { continue }
                 let sessionId = session.id
-                if !existing.contains(where: { $0.plannedSessionId == sessionId && $0.date == day }) {
-                    context.insert(ScheduledSession(plannedSessionId: sessionId, date: day))
-                }
+                // The same id the server gives this entry, so Claude scheduling it first is no duplicate.
+                let id = StableId.scheduled(plannedSessionId: sessionId.uuidString, day: StableId.dayKey(day, calendar: calendar))
+                // An entry with that id anywhere (moved, or removed by Claude) means it was already made.
+                if scheduledSession(id) != nil || existing.contains(where: { $0.plannedSessionId == sessionId && $0.date == day }) { continue }
+                context.insert(ScheduledSession(id: id, plannedSessionId: sessionId, date: day))
             }
+            retireOtherPlansEntries(from: start, to: end, activePlanId: week.planId)
             save()
         }
         return scheduled(from: start, to: end)
+    }
+
+    /// After a plan change (usually Claude's), the old plan's upcoming entries that have not
+    /// happened come off. Done, missed and past entries stay. Mirrors the server.
+    private func retireOtherPlansEntries(from start: Date, to end: Date, activePlanId: UUID) {
+        let today = calendar.startOfDay(for: .now)
+        for entry in scheduled(from: max(start, today), to: end) where entry.status == .planned {
+            guard let planned = plannedSession(entry.plannedSessionId), planned.kind != .minimum else { continue }
+            let weekId = planned.weekId
+            var d = FetchDescriptor<PlanWeek>(predicate: #Predicate { $0.id == weekId })
+            d.fetchLimit = 1
+            if let week = try? context.fetch(d).first, week.planId != activePlanId {
+                entry.deletedAt = .now
+                entry.updatedAt = .now
+            }
+        }
     }
 
     func scheduled(from start: Date, to end: Date) -> [ScheduledSession] {

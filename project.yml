@@ -47,6 +47,12 @@ targets:
           estimate recovery when there is no Whoop score. It never writes to Health.
         NSHealthUpdateUsageDescription: >-
           Chalk does not write to Apple Health.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [co.connor.chalk.refresh]
+        # The server is normally https on the tailnet; this allows a plain-http server on
+        # the local network or this Mac while developing.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     entitlements:
       path: App/Chalk/Chalk.entitlements
       properties:

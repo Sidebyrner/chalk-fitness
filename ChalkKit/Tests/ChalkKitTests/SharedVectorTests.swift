@@ -1,0 +1,58 @@
+import Foundation
+import Testing
+@testable import ChalkKit
+
+/// shared/vectors: the same cases the server's tests run, so phone and server agree.
+struct SharedVectorTests {
+    static let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    func load(_ name: String) throws -> [String: Any] {
+        let data = try Data(contentsOf: Self.root.appendingPathComponent("shared/vectors/\(name).json"))
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func streak() throws {
+        let cases = try #require(try load("consistency")["streak"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let states = (c["states"] as? [String] ?? []).map { s -> Consistency.DayState in
+                switch s {
+                case "met": .met
+                case "rest": .rest
+                case "missed": .missed
+                default: .open
+                }
+            }
+            #expect(Consistency.streak(states) == c["expect"] as? Int, "\(states)")
+        }
+    }
+
+    @Test func weekScore() throws {
+        let cases = try #require(try load("consistency")["week"] as? [[String: Any]])
+        for c in cases {
+            let i = try #require(c["input"] as? [String: Int])
+            let e = try #require(c["expect"] as? [String: Double])
+            let s = Consistency.week(planned: i["planned"]!, engineRested: i["engineRested"]!, done: i["done"]!,
+                                     minimum: i["minimum"]!, minutes: i["minutes"]!, trainingDays: i["trainingDays"]!)
+            #expect(Double(s.target) == e["target"])
+            #expect(abs(s.adherence - e["adherence"]!) < 0.0001)
+            #expect(abs(s.rawAdherence - e["rawAdherence"]!) < 0.0001)
+        }
+    }
+
+    @Test func scheduledIds() throws {
+        let cases = try #require(try load("ids")["scheduled"] as? [[String: String]])
+        #expect(!cases.isEmpty)
+        for c in cases {
+            #expect(StableId.scheduled(plannedSessionId: c["plannedSessionId"]!, day: c["day"]!).uuidString == c["expect"])
+        }
+    }
+
+    @Test func dayKeyUsesTheCalendarZone() {
+        let cal = WeekMath.calendar(timeZone: TimeZone(identifier: "America/New_York")!)
+        // 03:30 UTC on 1 December is still 30 November in New York.
+        let date = Date(timeIntervalSince1970: 1_796_095_800)
+        #expect(StableId.dayKey(date, calendar: cal) == "2026-11-30")
+    }
+}

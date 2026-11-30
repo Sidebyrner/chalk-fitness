@@ -1,0 +1,20 @@
+{
+  "about": "Ids the app and server both derive for a template session on a day (Store.scheduledId / scheduledId in time.ts). Ids are upper-cased before hashing.",
+  "scheduled": [
+    {
+      "plannedSessionId": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+      "day": "2026-11-30",
+      "expect": "23F00CAA-CB3B-5529-9B09-BCEDCBC6AFA5"
+    },
+    {
+      "plannedSessionId": "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+      "day": "2026-11-30",
+      "expect": "23F00CAA-CB3B-5529-9B09-BCEDCBC6AFA5"
+    },
+    {
+      "plannedSessionId": "9C858901-8A57-4791-81FE-4C455B099BC9",
+      "day": "2027-01-04",
+      "expect": "57151AF4-A975-540D-9674-EECF21318E29"
+    }
+  ]
+}

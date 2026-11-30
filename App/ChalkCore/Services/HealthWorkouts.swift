@@ -15,8 +15,8 @@ struct HealthWorkout: Sendable {
     let movingSeconds: Int
     let distanceM: Double?
     let elevationM: Double?
-    let avgHR: Double?
-    let maxHR: Double?
+    var avgHR: Double?
+    var maxHR: Double?
     let calories: Double?
 }
 
@@ -33,7 +33,35 @@ extension HealthReader {
             }
             healthStore.execute(query)
         }
-        return samples?.map(Self.map)
+        guard var mapped = samples?.map(Self.map) else { return nil }
+        // Apps such as Whoop and Garmin Connect save the workout and its heart-rate
+        // samples separately, so the workout itself carries no heart-rate totals.
+        // Then the samples recorded during the workout give the average and max.
+        for i in mapped.indices where mapped[i].avgHR == nil {
+            guard let hr = await heartRate(from: mapped[i].startAt, to: mapped[i].endAt) else { continue }
+            mapped[i].avgHR = hr.avg
+            mapped[i].maxHR = mapped[i].maxHR ?? hr.max
+        }
+        return mapped
+    }
+
+    /// Average and max heart rate from every sample inside the window, or nil when there are none.
+    private func heartRate(from start: Date, to end: Date) async -> (avg: Double, max: Double)? {
+        guard end > start else { return nil }
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [.strictStartDate, .strictEndDate])
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        return await withCheckedContinuation { continuation in
+            let query = HKStatisticsQuery(quantityType: HKQuantityType(.heartRate), quantitySamplePredicate: predicate,
+                                          options: [.discreteAverage, .discreteMax]) { _, stats, _ in
+                guard let avg = stats?.averageQuantity()?.doubleValue(for: bpm),
+                      let max = stats?.maximumQuantity()?.doubleValue(for: bpm) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: (avg.rounded(), max.rounded()))
+            }
+            healthStore.execute(query)
+        }
     }
 
     private static func map(_ w: HKWorkout) -> HealthWorkout {

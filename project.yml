@@ -44,7 +44,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSHealthShareUsageDescription: >-
           Chalk reads sleep, heart rate variability and resting heart rate to
-          estimate recovery when there is no Whoop score. It never writes to Health.
+          estimate recovery when there is no Whoop score, and your workouts with their
+          heart rate, distance and energy so other sports count toward your week.
+          It never writes to Health.
         NSHealthUpdateUsageDescription: >-
           Chalk does not write to Apple Health.
         UIBackgroundModes: [fetch]

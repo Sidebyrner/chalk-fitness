@@ -76,6 +76,9 @@ enum HealthWorkoutImport {
     /// Health inside the window is marked deleted here too.
     static func run(context: ModelContext, now: Date = .now) async {
         guard RecoveryRefresh.healthEnabled, HealthReader.isAvailable else { return }
+        // Asks only for types not yet answered, such as heart rate for someone who
+        // switched Health on before Chalk read it. Otherwise it returns at once.
+        try? await HealthReader.shared.requestAccess()
         let since = now.addingTimeInterval(-Double(HealthReader.workoutWindowDays) * 86_400)
         guard let workouts = await HealthReader.shared.workouts(since: since) else { return }
         let existing = ((try? context.fetch(FetchDescriptor<ActivitySource>(predicate: #Predicate { $0.source == "health" }))) ?? [])

@@ -11,8 +11,14 @@ final class HealthReader: @unchecked Sendable {
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     private var readTypes: Set<HKObjectType> {
+        // Heart rate, energy and distance are what a workout's statistics are built
+        // from; without them a workout arrives with no heart rate or distance.
         [HKCategoryType(.sleepAnalysis), HKQuantityType(.restingHeartRate),
-         HKQuantityType(.heartRateVariabilitySDNN), HKObjectType.workoutType()]
+         HKQuantityType(.heartRateVariabilitySDNN), HKObjectType.workoutType(),
+         HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned),
+         HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling),
+         HKQuantityType(.distanceSwimming), HKQuantityType(.distanceDownhillSnowSports),
+         HKQuantityType(.distanceCrossCountrySkiing)]
     }
 
     func requestAccess() async throws {

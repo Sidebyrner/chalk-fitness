@@ -89,14 +89,18 @@ The effective session for a day is the planned session with all its events that 
 
 ## 7. Imported activities
 
+Schema version 2. Written by the server's deduplication; see DECISIONS.md, Phase 4.
+
 `Activity` (canonical, deduplicated)
-- `sport` (run / ride / snowboard / hike / climb / strength / other), `sportFamily`
+- `sport` (run / ride / walk / hike / swim / snowboard / ski / climb / strength / yoga / cardio / other), `sportFamily` (run / ride / foot / swim / snow / climb / gym / other), `name`
 - `startAt`, `endAt`, `movingSeconds`, `distanceM`, `elevationM`, `avgHR`, `strain`, `calories`
-- `countsTowardConsistency` (true by default)
+- `sources` (which providers saw it), `workoutLogId` (set when it is also a Chalk log; it then counts once, as the log)
+- `countsTowardConsistency` (true by default; the one field the phone may change)
 
 `ActivitySource` n→1 `Activity`
 - `source` (health / whoop / strava), `externalId`, `healthSourceBundleId`
-- `raw` (JSON), `importedAt`
+- the same workout fields as it recorded them, and `activityId` once grouped
+- No raw payload is kept; the mapped fields are enough to regroup.
 
 ## 8. Consistency
 
@@ -109,7 +113,7 @@ The effective session for a day is the planned session with all its events that 
 
 Computed in `ChalkKit` (and mirrored in `server/src/metrics.ts`, both checked against `shared/vectors/`):
 
-- **Sessions per week:** workout logs plus imported activities that count, one per calendar day per kind after dedup.
+- **Sessions per week:** workout logs plus imported activities that count, one per calendar day per sport family after dedup (`Consistency.importedSessions`). Imported activities never fill a planned session.
 - **Plan adherence:** done or minimum sessions divided by the week's target after adjustments. Raw adherence uses the original plan.
 - **Minutes per week:** logged minutes plus imported moving time.
 - **Daily streak:** consecutive days ending today or yesterday where the day's plan was met. A rest day or an engine-dropped day keeps the streak; a missed session breaks it. A minimum workout counts.

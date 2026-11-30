@@ -84,7 +84,8 @@ Reused from `../planner/src/server`: the store and migration approach, `auth.ts`
 | `ScheduledSession` | Both, different fields | Claude owns `startAt`, `endAt`, `plannerEventId`; the phone owns `status`. Merged by field |
 | `AdaptationEvent` | Phone only | No conflict |
 | `RecoverySnapshot` | Server (Whoop), phone (estimate) | Keyed by date and source; both kept, Whoop preferred |
-| `Activity`, `ActivitySource` | Server only | Phone uploads Health workouts as sources; server dedups |
+| `Activity` | Server (dedup) | The phone may change only `countsTowardConsistency`; it cannot create one |
+| `ActivitySource` | Server (Whoop, Strava), phone (Health) | Last write wins; the server keeps `activityId`, which it assigns |
 
 ## 7. Integrations
 
@@ -92,7 +93,9 @@ Reused from `../planner/src/server`: the store and migration approach, `auth.ts`
 
 **Estimated recovery (phone).** From Health sleep, HRV and resting HR against a 14 day baseline, ported from Nocturne's `ProxyRecovery`. It is a different `source`, always labelled "Estimated".
 
-**Whoop and Strava (server).** OAuth runs on the server: the client secret stays off the device, rotating refresh tokens have one holder, and Claude sees fresh data even when the phone is closed. The redirect URL is the tailnet HTTPS address, opened from a device on the tailnet. Tokens are encrypted at rest. Poll every 30 minutes; no webhooks in v1. Whoop uses v2 endpoints only (see Nocturne's `WhoopClient.swift`). Chalk has its own Whoop app registration.
+**Whoop and Strava (server, `server/src/integrations/`).** OAuth runs on the server: the client secret stays off the device, rotating refresh tokens have one holder, and Claude sees fresh data even when the phone is closed. The app asks `/api/integrations/<provider>/link` for a one-time sign-in link and opens it in Safari; the redirect URL is the tailnet HTTPS address. Tokens are encrypted at rest (AES-256-GCM, `INTEGRATION_KEY`). Poll every 30 minutes; no webhooks in v1. Whoop uses v2 endpoints only (recovery, sleep, cycles, workouts). Chalk has its own Whoop app registration. Setup is in `server/README.md`.
+
+**Health workouts (phone, `HealthWorkouts.swift`).** The last 60 days are read on each refresh and written as `ActivitySource` records (source health) with ids derived from the workout's UUID. They sync up; the server merges them.
 
 ## 8. Deduplication (server, `dedup.ts`)
 
@@ -108,7 +111,7 @@ Offline, the phone counts its own logs plus Health workouts and reconciles on th
 Stateless Streamable HTTP at `/mcp`: a fresh server and transport per POST, tools registered with zod schemas and `readOnlyHint`. A read-only token registers only the read tools.
 
 - **Read:** `get_today`, `get_week`, `get_plan`, `list_logs`, `get_exercise_history`, `get_prs`, `get_climbing_summary`, `get_recovery`, `list_activities`, `get_consistency`, `get_weekly_review`, `list_adaptations`, `list_exercises`, `get_shoulder_status`.
-- **Write:** `create_plan`, `update_plan`, `set_week`, `upsert_session`, `delete_session`, `schedule_session`, `unschedule_session`, `move_session`, `upsert_exercise`, `set_prehab_stage`, `log_workout`, `edit_log`, `update_settings`.
+- **Write:** `create_plan`, `update_plan`, `set_week`, `upsert_session`, `delete_session`, `schedule_session`, `unschedule_session`, `move_session`, `upsert_exercise`, `set_prehab_stage`, `log_workout`, `edit_log`, `set_activity_counts`, `update_settings`.
 - **Prompts:** `plan_next_week`, `weekly_review`, `reschedule_week`. Each tells Claude to book times through Planner first, then call `schedule_session` with the start, end and Planner event id.
 - `get_today` says whether the phone has run adaptation yet, because Claude may be looking at the unadjusted day.
 - The server `instructions` string states the shoulder constraints and the rule that the engine overlays the plan.

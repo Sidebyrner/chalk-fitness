@@ -1,5 +1,6 @@
 import type { DateTime } from 'luxon';
-import { gradeIndex, oneRepMax, streak, weekScore, type DayState } from './metrics.js';
+import { gradeIndex, importedSessions, oneRepMax, streak, weekScore, type DayState } from './metrics.js';
+import { SPORT_LABEL } from './sports.js';
 import type { Data, Entity, Rec, Store } from './store.js';
 import { Clock, newId, scheduledId, UserError } from './time.js';
 
@@ -470,20 +471,28 @@ export class Ops {
     const done = new Set(inWeek.filter((s) => COUNTS.has(s.data.status)).map((s) => s.data.plannedSessionId));
     const rested = new Set(inWeek.filter((s) => this.eventsFor(s.id).some((e) => e.kind === 'rest')).map((s) => s.data.plannedSessionId));
     const logs = this.logsBetween(start, end).filter((l) => l.data.endedAt);
+    const imported = this.countedActivities(start, end);
+    const days = new Set([
+      ...logs.map((l) => this.clock.dayKey(this.clock.instant(l.data.startedAt))),
+      ...imported.map((a) => this.clock.dayKey(this.clock.instant(a.data.startAt))),
+    ]);
     return weekScore({
       planned: planned.size,
       engineRested: rested.size,
       done: done.size,
+      imported: importedSessions(imported.map((a) => ({ day: this.clock.dayKey(this.clock.instant(a.data.startAt)), family: a.data.sportFamily }))),
       minimum: inWeek.filter((s) => s.data.status === 'minimum').length,
-      minutes: logs.reduce((m, l) => m + Math.round((Date.parse(l.data.endedAt) - Date.parse(l.data.startedAt)) / 60000), 0),
-      trainingDays: new Set(logs.map((l) => this.clock.dayKey(this.clock.instant(l.data.startedAt)))).size,
+      minutes:
+        logs.reduce((m, l) => m + Math.round((Date.parse(l.data.endedAt) - Date.parse(l.data.startedAt)) / 60000), 0) +
+        imported.reduce((m, a) => m + Math.round(Number(a.data.movingSeconds ?? 0) / 60), 0),
+      trainingDays: days.size,
     });
   }
 
   dayState(day: DateTime): DayState {
     const today = this.clock.day();
     const entries = this.scheduledOn(day).filter((s) => this.store.get('plannedSessions', s.data.plannedSessionId)?.data.kind !== 'minimum');
-    const logged = this.logsBetween(day, day.plus({ days: 1 })).some((l) => l.data.endedAt);
+    const logged = this.logsBetween(day, day.plus({ days: 1 })).some((l) => l.data.endedAt) || this.countedActivities(day, day.plus({ days: 1 })).length > 0;
     if (logged || entries.some((s) => COUNTS.has(s.data.status))) return 'met';
     if (day.toMillis() === today.toMillis()) {
       const open = entries.filter((s) => s.data.status === 'planned' || s.data.status === 'inProgress');
@@ -491,6 +500,48 @@ export class Ops {
     }
     if (entries.some((s) => s.data.status === 'missed' || s.data.status === 'planned')) return 'missed';
     return 'rest';
+  }
+
+  /** Imported activities that count on their own: switched on, and not a workout logged in Chalk. */
+  countedActivities(from: DateTime, to: DateTime): Rec[] {
+    return this.store.all('activities').filter((a) => {
+      const t = Date.parse(a.data.startAt);
+      return t >= from.toMillis() && t < to.toMillis() && a.data.countsTowardConsistency !== false && !a.data.workoutLogId;
+    });
+  }
+
+  activities(from?: string, to?: string) {
+    const start = from ? this.clock.day(from) : this.clock.day().minus({ days: 27 });
+    const end = (to ? this.clock.day(to) : this.clock.day()).plus({ days: 1 });
+    return this.store
+      .all('activities')
+      .filter((a) => {
+        const t = Date.parse(a.data.startAt);
+        return t >= start.toMillis() && t < end.toMillis();
+      })
+      .sort((a, b) => Date.parse(a.data.startAt) - Date.parse(b.data.startAt))
+      .map((a) => ({
+        id: a.id,
+        date: this.clock.dayKey(this.clock.instant(a.data.startAt)),
+        start: this.clock.instant(a.data.startAt).toFormat('HH:mm'),
+        sport: SPORT_LABEL[a.data.sport] ?? a.data.sport,
+        name: a.data.name,
+        minutes: Math.round(Number(a.data.movingSeconds ?? 0) / 60),
+        distanceKm: a.data.distanceM != null ? Math.round(a.data.distanceM / 100) / 10 : undefined,
+        elevationM: a.data.elevationM ?? undefined,
+        avgHR: a.data.avgHR ?? undefined,
+        strain: a.data.strain ?? undefined,
+        sources: a.data.sources,
+        counts: a.data.countsTowardConsistency !== false,
+        loggedInChalk: a.data.workoutLogId ? 'Also logged in Chalk; counted once, as the log.' : undefined,
+      }));
+  }
+
+  setActivityCounts(activityId: string, counts: boolean) {
+    const a = this.store.get('activities', activityId);
+    if (!a || a.deletedAt) throw new UserError(`No activity ${activityId}. list_activities gives the ids.`);
+    this.store.patch('activities', activityId, { countsTowardConsistency: counts }, 'mcp', counts ? 'counts again' : 'excluded from consistency');
+    return { id: activityId, counts };
   }
 
   currentStreak(): number {

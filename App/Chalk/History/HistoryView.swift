@@ -5,7 +5,10 @@ import ChalkKit
 /// Every workout, newest first, grouped by week. Add one after the fact with +.
 struct HistoryView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
     @Query(sort: \WorkoutLog.startedAt, order: .reverse) private var logs: [WorkoutLog]
+    /// Shown as a sheet from Today, it needs a way back.
+    var showsDone = false
 
     @State private var path: [UUID] = []
     @State private var showQuickEntry = false
@@ -32,7 +35,10 @@ struct HistoryView: View {
             .screenBackground()
             .navigationTitle("History")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                if showsDone {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+                ToolbarItem(placement: .topBarLeading) {
                     Button { showQuickEntry = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add a workout")
                 }

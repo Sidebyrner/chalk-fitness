@@ -320,9 +320,39 @@ struct SyncClient {
         return try await send(request)["results"] as? [[String: Any]] ?? []
     }
 
-    private func send(_ request: URLRequest) async throws -> [String: Any] {
+    // MARK: Whoop and Strava, connected on the server
+
+    func integrations() async throws -> [IntegrationStatus] {
+        try await IntegrationStatus.list(from: send(request("api/integrations")))
+    }
+
+    /// A one-time sign-in link to open in Safari.
+    func link(_ provider: String) async throws -> URL {
+        let json = try await send(request("api/integrations/\(provider)/link", method: "POST"))
+        guard let url = (json["url"] as? String).flatMap(URL.init(string:)) else { throw SyncError(message: "The server sent no sign-in link.") }
+        return url
+    }
+
+    func disconnect(_ provider: String) async throws -> [IntegrationStatus] {
+        try await IntegrationStatus.list(from: send(request("api/integrations/\(provider)", method: "DELETE")))
+    }
+
+    func importNow() async throws {
+        var r = request("api/integrations/poll", method: "POST")
+        r.timeoutInterval = 120
+        _ = try await send(r, timeout: 120)
+    }
+
+    private func request(_ path: String, method: String = "GET") -> URLRequest {
+        var request = URLRequest(url: base.appendingPathComponent(path))
+        request.httpMethod = method
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    private func send(_ request: URLRequest, timeout: TimeInterval = 20) async throws -> [String: Any] {
         var request = request
-        request.timeoutInterval = 20
+        request.timeoutInterval = timeout
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await URLSession.shared.data(for: request)
@@ -337,5 +367,27 @@ struct SyncClient {
             throw SyncError(message: status == 401 ? "The server didn't accept the device token." : (json["error"] as? String ?? "Server error \(status)."))
         }
         return json
+    }
+}
+
+/// Whoop or Strava as the server reports it.
+struct IntegrationStatus: Identifiable, Equatable {
+    let provider: String
+    let name: String
+    let configured: Bool
+    let connected: Bool
+    let athlete: String?
+    let lastSuccessAt: Date?
+    let lastError: String?
+    let redirectUri: String
+    var id: String { provider }
+
+    static func list(from json: [String: Any]) -> [IntegrationStatus] {
+        (json["integrations"] as? [[String: Any]] ?? []).map { i in
+            IntegrationStatus(provider: i["provider"] as? String ?? "", name: i["name"] as? String ?? "",
+                              configured: i["configured"] as? Bool ?? false, connected: i["connected"] as? Bool ?? false,
+                              athlete: i["athlete"] as? String, lastSuccessAt: (i["lastSuccessAt"] as? String).flatMap(Wire.date),
+                              lastError: i["lastError"] as? String, redirectUri: i["redirectUri"] as? String ?? "")
+        }
     }
 }

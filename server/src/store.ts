@@ -23,10 +23,12 @@ export const ENTITIES = [
   'hangLogs',
   'shoulderCheckIns',
   'recoverySnapshots',
+  'activities',
+  'activitySources',
 ] as const;
 
 export type Entity = (typeof ENTITIES)[number];
-export type Actor = 'app' | 'mcp' | 'server';
+export type Actor = 'app' | 'mcp' | 'server' | 'import';
 export type Data = Record<string, any>;
 
 export interface Rec {
@@ -66,6 +68,20 @@ CREATE TABLE IF NOT EXISTS applied_mutations (
   mutation_id TEXT PRIMARY KEY,
   rev INTEGER NOT NULL,
   at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS integrations (
+  provider TEXT PRIMARY KEY,
+  tokens TEXT NOT NULL,
+  athlete TEXT,
+  last_poll_at TEXT,
+  last_success_at TEXT,
+  last_error TEXT,
+  connected_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS integration_links (
+  state TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  expires_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS tokens (
   id TEXT PRIMARY KEY,

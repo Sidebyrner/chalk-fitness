@@ -33,6 +33,9 @@ public enum Consistency {
         /// Planned less sessions the engine took off.
         public var target: Int
         public var done: Int
+        /// Imported activities that count on their own (not also logged in Chalk), one per
+        /// day per sport family. They add to the week; they never fill a planned session.
+        public var imported: Int
         public var minimum: Int
         public var minutes: Int
         public var trainingDays: Int
@@ -47,8 +50,14 @@ public enum Consistency {
     ///   - planned: distinct planned sessions in the week.
     ///   - engineRested: sessions R4 took off the target.
     ///   - done: planned sessions completed in any way that counts, including minimum.
-    public static func week(planned: Int, engineRested: Int, done: Int, minimum: Int, minutes: Int, trainingDays: Int) -> WeekScore {
-        WeekScore(planned: planned, target: max(0, planned - engineRested), done: done, minimum: minimum,
-                  minutes: minutes, trainingDays: trainingDays)
+    public static func week(planned: Int, engineRested: Int, done: Int, imported: Int = 0, minimum: Int,
+                            minutes: Int, trainingDays: Int) -> WeekScore {
+        WeekScore(planned: planned, target: max(0, planned - engineRested), done: done, imported: imported,
+                  minimum: minimum, minutes: minutes, trainingDays: trainingDays)
+    }
+
+    /// Imported activities count once per local day per sport family.
+    public static func importedSessions(_ items: [(day: String, family: String)]) -> Int {
+        Set(items.map { "\($0.day)|\($0.family)" }).count
     }
 }

@@ -8,7 +8,12 @@ import CryptoKit
 public enum StableId {
     /// The scheduled entry of a template session on a local day, "yyyy-MM-dd".
     public static func scheduled(plannedSessionId: String, day: String) -> UUID {
-        let digest = Array(SHA256.hash(data: Data("scheduled|\(plannedSessionId.uppercased())|\(day)".utf8)))
+        named("scheduled|\(plannedSessionId.uppercased())|\(day)")
+    }
+
+    /// A UUID derived from a key, e.g. "source|health|<workout uuid>". Mirrors `stableId`.
+    public static func named(_ key: String) -> UUID {
+        let digest = Array(SHA256.hash(data: Data(key.utf8)))
         var b = Array(digest.prefix(16))
         b[6] = (b[6] & 0x0f) | 0x50
         b[8] = (b[8] & 0x3f) | 0x80

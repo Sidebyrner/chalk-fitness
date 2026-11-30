@@ -1,0 +1,422 @@
+import SwiftUI
+import SwiftData
+import Charts
+import ChalkKit
+
+/// Trends (CLAUDE.md §6.5): sessions, adherence against recovery, minutes, climbing
+/// grades and strength, week by week. Each chart carries one plain sentence saying what
+/// it shows (DESIGN.md §5).
+struct TrendsView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var logs: [WorkoutLog]
+    @Query private var activities: [Activity]
+    @Query private var recovery: [RecoverySnapshot]
+    @Query private var scheduled: [ScheduledSession]
+    @State private var span: Span = .quarter
+    @State private var exerciseId: UUID?
+
+    enum Span: Int, CaseIterable, Identifiable {
+        case quarter = 12, half = 26
+        var id: Int { rawValue }
+        var label: String { self == .quarter ? "3 months" : "6 months" }
+    }
+
+    private var store: Store { Store(context: context) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                let data = TrendsData(store: store, weeks: span.rawValue, now: .now)
+                VStack(alignment: .leading, spacing: 0) {
+                    Picker("Range", selection: $span) {
+                        ForEach(Span.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.bottom, 4)
+
+                    SectionTitle(text: "Sessions each week")
+                    SessionsChart(data: data)
+                    SectionTitle(text: "Adherence and recovery")
+                    AdherenceChart(data: data)
+                    SectionTitle(text: "Minutes each week")
+                    MinutesChart(data: data)
+                    SectionTitle(text: "Climbing")
+                    ClimbingChart(data: data)
+                    SectionTitle(text: "Strength")
+                    StrengthChart(data: data, selection: $exerciseId)
+                }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.vertical, 12)
+                // Reads the queries so the screen redraws when anything they cover changes.
+                .id(logs.count &+ activities.count &+ recovery.count &+ scheduled.count)
+            }
+            .screenBackground()
+            .navigationTitle("Trends")
+        }
+    }
+}
+
+// MARK: - Data
+
+@MainActor
+struct TrendsData {
+    struct Week: Identifiable {
+        let start: Date
+        let score: Consistency.WeekScore
+        let averageRecovery: Double?
+        let liftMinutes: Int
+        let climbMinutes: Int
+        let otherMinutes: Int
+        var id: Date { start }
+    }
+
+    struct GradePoint: Identifiable {
+        let week: Date
+        let series: String
+        let index: Int
+        var id: String { "\(series)\(week.timeIntervalSince1970)" }
+    }
+
+    struct StrengthPoint: Identifiable {
+        let week: Date
+        let oneRepMax: Double
+        var id: Date { week }
+    }
+
+    let weeks: [Week]
+    let greenMin: Int
+    let gradeSystem: GradeSystem
+    let grades: [GradePoint]
+    let lifts: [(exercise: Exercise, points: [StrengthPoint])]
+
+    init(store: Store, weeks count: Int, now: Date) {
+        let calendar = store.calendar
+        let stats = Stats(store: store)
+        let thisWeek = WeekMath.weekStart(for: now, calendar: calendar)
+        let starts = (0..<count).reversed().compactMap { calendar.date(byAdding: .day, value: -7 * $0, to: thisWeek) }
+        let logs = store.workoutLogs().filter { $0.endedAt != nil }
+        greenMin = store.all(AppSettings.self).first?.recoveryGreenMin ?? 67
+
+        weeks = starts.map { start in
+            let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
+            let inWeek = logs.filter { $0.startedAt >= start && $0.startedAt < end }
+            let readings = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+                .filter { $0 <= now }
+                .compactMap { store.recovery(on: $0).map { Double($0.score) } }
+            return Week(start: start, score: stats.week(containing: start), averageRecovery: TrendMath.mean(readings),
+                        liftMinutes: inWeek.filter { $0.kind != .climb }.reduce(0) { $0 + $1.minutes },
+                        climbMinutes: inWeek.filter { $0.kind == .climb }.reduce(0) { $0 + $1.minutes },
+                        otherMinutes: stats.imported(from: start, to: end).reduce(0) { $0 + $1.minutes })
+        }
+
+        // Climbing: hardest send and hardest flash each week, in whichever system has more climbs.
+        let first = starts.first ?? thisWeek
+        let weekOf: (Date) -> Date = { WeekMath.weekStart(for: $0, calendar: calendar) }
+        let climbs = store.all(ClimbLog.self).filter { $0.deletedAt == nil && $0.sent && $0.loggedAt >= first }
+        let v = climbs.filter { $0.gradeSystemRaw == GradeSystem.vScale.rawValue }
+        let yds = climbs.filter { $0.gradeSystemRaw != GradeSystem.vScale.rawValue }
+        gradeSystem = yds.count > v.count ? .yds : .vScale
+        let chosen = gradeSystem == .vScale ? v : yds
+        var points: [GradePoint] = []
+        for (week, group) in Dictionary(grouping: chosen, by: { weekOf($0.loggedAt) }) {
+            if let top = group.map(\.gradeIndex).max() { points.append(GradePoint(week: week, series: "Hardest send", index: top)) }
+            if let flash = group.filter({ $0.attempts == 1 }).map(\.gradeIndex).max() {
+                points.append(GradePoint(week: week, series: "Hardest flash", index: flash))
+            }
+        }
+        grades = points.sorted { $0.week < $1.week }
+
+        // Strength: best estimated one-rep max each week, for lifts logged in at least two weeks.
+        let liveLogIds = Set(logs.map(\.id))
+        let sets = store.all(SetLog.self).filter { $0.deletedAt == nil && !$0.isWarmup && $0.weightLb > 0 && $0.loggedAt >= first && liveLogIds.contains($0.workoutLogId) }
+        let exercises = Dictionary(store.all(Exercise.self).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        lifts = Dictionary(grouping: sets, by: \.exerciseId).compactMap { id, sets -> (Exercise, [StrengthPoint])? in
+            guard let exercise = exercises[id] else { return nil }
+            let byWeek = Dictionary(grouping: sets) { weekOf($0.loggedAt) }
+            guard byWeek.count >= 2 else { return nil }
+            let points = byWeek.map { week, sets in
+                StrengthPoint(week: week, oneRepMax: sets.map { Records.estimatedOneRepMax(weight: $0.weightLb, reps: $0.reps) }.max() ?? 0)
+            }.sorted { $0.week < $1.week }
+            return (exercise, points)
+        }
+        // Main lifts first (prehab and mobility last), then the heaviest.
+        .sorted { a, b in
+            let rank = { (e: Exercise) in e.category == .lift || e.category == .climbStrength ? 0 : 1 }
+            if rank(a.0) != rank(b.0) { return rank(a.0) < rank(b.0) }
+            return (a.1.map(\.oneRepMax).max() ?? 0) > (b.1.map(\.oneRepMax).max() ?? 0)
+        }
+        .map { (exercise: $0.0, points: $0.1) }
+    }
+
+    /// Every chart covers the same weeks, so they line up down the screen.
+    var xDomain: ClosedRange<Date> {
+        let first = weeks.first?.start ?? .now
+        let last = weeks.last?.start ?? .now
+        return first...last.addingTimeInterval(7 * 86_400 - 1)
+    }
+}
+
+// MARK: - Charts
+
+@MainActor @AxisContentBuilder private var axisDates: some AxisContent {
+    AxisMarks(values: .stride(by: .weekOfYear, count: 4)) { _ in
+        AxisGridLine().foregroundStyle(Color.line)
+        AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+    }
+}
+
+private struct Finding: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(Color.mute)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 12)
+    }
+}
+
+struct SessionsChart: View {
+    let data: TrendsData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Chart {
+                ForEach(data.weeks) { w in
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.done))
+                        .foregroundStyle(by: .value("Kind", "From the plan"))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.imported))
+                        .foregroundStyle(by: .value("Kind", "Other sports"))
+                    if w.score.target > 0 {
+                        RuleMark(xStart: .value("Week", w.start), xEnd: .value("Week", w.start.addingTimeInterval(6 * 86_400)),
+                                 y: .value("Target", w.score.target))
+                            .foregroundStyle(Color.accent)
+                            .lineStyle(StrokeStyle(lineWidth: 2))
+                    }
+                }
+            }
+            .chartForegroundStyleScale(["From the plan": Color.ink, "Other sports": Color.mute.opacity(0.55)])
+            .chartXScale(domain: data.xDomain)
+            .chartXAxis { axisDates }
+            .chartLegend(position: .bottom, alignment: .leading)
+            .frame(height: 190)
+            .accessibilityLabel("Sessions each week against the target")
+            Finding(text: finding)
+        }
+        .card()
+    }
+
+    private var finding: String {
+        let past = data.weeks.dropLast().filter { $0.score.target > 0 || $0.score.done + $0.score.imported > 0 }
+        guard past.count >= 2 else { return "The line is each week's target. A few weeks in, this shows how often you hit it." }
+        let hit = past.filter { $0.score.target > 0 && $0.score.done >= $0.score.target }.count
+        let days = past.map { Double($0.score.trainingDays) }
+        let avg = (TrendMath.mean(days) ?? 0).formatted(.number.precision(.fractionLength(1)))
+        return "You met the target in \(Words.number(hit).lowercased()) of the last \(Words.number(past.count).lowercased()) weeks, training \(avg) days a week on average."
+    }
+}
+
+struct AdherenceChart: View {
+    let data: TrendsData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Chart {
+                ForEach(data.weeks.filter { $0.score.target > 0 }) { w in
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", (w.score.adherence * 100).rounded()))
+                        .foregroundStyle(by: .value("Series", "Plan done"))
+                }
+                ForEach(data.weeks.filter { $0.averageRecovery != nil }) { w in
+                    LineMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", w.averageRecovery!.rounded()))
+                        .foregroundStyle(by: .value("Series", "Average recovery"))
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", w.averageRecovery!.rounded()))
+                        .foregroundStyle(by: .value("Series", "Average recovery"))
+                        .symbolSize(24)
+                }
+            }
+            .chartForegroundStyleScale(["Plan done": Color.ink, "Average recovery": Color.accent])
+            .chartXScale(domain: data.xDomain)
+            .chartYScale(domain: 0...100)
+            .chartYAxis { AxisMarks(values: [0, 50, 100]) { v in
+                AxisGridLine().foregroundStyle(Color.line)
+                AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%") }
+            } }
+            .chartXAxis { axisDates }
+            .chartLegend(position: .bottom, alignment: .leading)
+            .frame(height: 190)
+            .accessibilityLabel("Share of the plan done each week, with average recovery")
+            Finding(text: finding)
+        }
+        .card()
+    }
+
+    private var finding: String {
+        let split = TrendMath.adherenceByRecovery(
+            data.weeks.dropLast().map { .init(adherence: $0.score.adherence, target: $0.score.target, averageRecovery: $0.averageRecovery) },
+            threshold: data.greenMin)
+        guard split.isComparable, let above = split.above, let below = split.below else {
+            return "Once there are a few weeks on each side of \(data.greenMin)% recovery, this compares how much of the plan you do in each."
+        }
+        let a = Int((above * 100).rounded()), b = Int((below * 100).rounded())
+        if abs(a - b) < 5 {
+            return "You do about the same share of the plan whatever your recovery: \(a)% in weeks averaging \(data.greenMin) or more, \(b)% below."
+        }
+        return "In weeks your recovery averaged \(data.greenMin) or more you did \(a)% of the plan. Below that, \(b)%."
+    }
+}
+
+struct MinutesChart: View {
+    let data: TrendsData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Chart {
+                ForEach(data.weeks) { w in
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.liftMinutes))
+                        .foregroundStyle(by: .value("Kind", "Lifting"))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.climbMinutes))
+                        .foregroundStyle(by: .value("Kind", "Climbing"))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.otherMinutes))
+                        .foregroundStyle(by: .value("Kind", "Other sports"))
+                }
+            }
+            .chartForegroundStyleScale(["Lifting": Color.ink, "Climbing": Color.ink.opacity(0.55), "Other sports": Color.mute.opacity(0.4)])
+            .chartXScale(domain: data.xDomain)
+            .chartXAxis { axisDates }
+            .chartLegend(position: .bottom, alignment: .leading)
+            .frame(height: 190)
+            .accessibilityLabel("Minutes trained each week, by kind")
+            Finding(text: finding)
+        }
+        .card()
+    }
+
+    private var finding: String {
+        let total = { (w: TrendsData.Week) in w.liftMinutes + w.climbMinutes + w.otherMinutes }
+        let past = data.weeks.dropLast().map(total).filter { $0 > 0 }
+        guard let last = data.weeks.dropLast().last.map(total), !past.isEmpty else {
+            return "Logged workouts and other sports, stacked. Other sports come from Whoop, Strava and Apple Health."
+        }
+        let avg = Int(TrendMath.mean(past.map(Double.init)) ?? 0)
+        return "Last week: \(Format.minutes(last)). Your average across weeks you trained: \(Format.minutes(avg))."
+    }
+}
+
+struct ClimbingChart: View {
+    let data: TrendsData
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if data.grades.isEmpty {
+                Text("Sends you log show here, hardest each week.")
+                    .font(.subheadline).foregroundStyle(Color.mute)
+            } else {
+                Chart(data.grades) { p in
+                    if p.series == "Hardest send" {
+                        LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
+                            .foregroundStyle(by: .value("Series", p.series))
+                        PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
+                            .foregroundStyle(by: .value("Series", p.series))
+                            .symbolSize(30)
+                    } else {
+                        // Flashes as rings, so they read on top of a send at the same grade.
+                        PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
+                            .foregroundStyle(by: .value("Series", p.series))
+                            .symbol(.circle.strokeBorder(lineWidth: 2))
+                            .symbolSize(110)
+                    }
+                }
+                .chartForegroundStyleScale(["Hardest send": Color.accent, "Hardest flash": Color.ink])
+                .chartYScale(domain: yDomain)
+                .chartYAxis { AxisMarks(values: .stride(by: 1)) { v in
+                    AxisGridLine().foregroundStyle(Color.line)
+                    AxisValueLabel { Text(Grades.label(at: v.as(Int.self) ?? 0, in: data.gradeSystem)) }
+                } }
+                .chartXScale(domain: data.xDomain)
+                .chartXAxis { axisDates }
+                .chartLegend(position: .bottom, alignment: .leading)
+                .frame(height: 190)
+                .accessibilityLabel("Hardest send and hardest flash each week")
+                Finding(text: finding)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private var yDomain: ClosedRange<Int> {
+        let values = data.grades.map(\.index)
+        return max(0, (values.min() ?? 0) - 1)...((values.max() ?? 1) + 1)
+    }
+
+    private var finding: String {
+        let sends = data.grades.filter { $0.series == "Hardest send" }
+        guard let best = sends.map(\.index).max() else { return "" }
+        let label = Grades.label(at: best, in: data.gradeSystem)
+        let recent = sends.suffix(4).map(\.index).max()
+        if let recent, recent == best {
+            return "Your hardest send in this range is \(label), and it's recent."
+        }
+        return "Your hardest send in this range is \(label). The last four climbing weeks topped out at \(Grades.label(at: recent ?? best, in: data.gradeSystem))."
+    }
+}
+
+struct StrengthChart: View {
+    let data: TrendsData
+    @Binding var selection: UUID?
+
+    private var current: (exercise: Exercise, points: [TrendsData.StrengthPoint])? {
+        data.lifts.first { $0.exercise.id == selection } ?? data.lifts.first
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let current {
+                Menu {
+                    Picker("Exercise", selection: Binding(get: { current.exercise.id }, set: { selection = $0 })) {
+                        ForEach(data.lifts, id: \.exercise.id) { Text($0.exercise.name).tag($0.exercise.id) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(current.exercise.name).font(.headline)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityLabel("Exercise, \(current.exercise.name)")
+                Chart(current.points) { p in
+                    LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
+                        .foregroundStyle(Color.accent)
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
+                        .foregroundStyle(Color.accent)
+                        .symbolSize(28)
+                }
+                .chartYScale(domain: .automatic(includesZero: false))
+                .chartYAxis { AxisMarks { v in
+                    AxisGridLine().foregroundStyle(Color.line)
+                    AxisValueLabel { Text("\(Int(v.as(Double.self) ?? 0)) lb") }
+                } }
+                .chartXScale(domain: data.xDomain)
+                .chartXAxis { axisDates }
+                .frame(height: 170)
+                .accessibilityLabel("Estimated one-rep max each week for \(current.exercise.name)")
+                Finding(text: finding(current.points))
+            } else {
+                Text("Lifts you log in two or more weeks show here, as an estimated one-rep max.")
+                    .font(.subheadline).foregroundStyle(Color.mute)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func finding(_ points: [TrendsData.StrengthPoint]) -> String {
+        guard let change = TrendMath.change(points.map(\.oneRepMax)), let first = points.first else { return "" }
+        let weeks = max(1, Int((points.last!.week.timeIntervalSince(first.week) / (7 * 86_400)).rounded()))
+        let amount = Int(abs(change).rounded())
+        if amount < 3 { return "Estimated max is steady across \(weeks) weeks." }
+        return "Estimated max is \(change > 0 ? "up" : "down") \(amount) lb across \(weeks) weeks, from the best set each week."
+    }
+}

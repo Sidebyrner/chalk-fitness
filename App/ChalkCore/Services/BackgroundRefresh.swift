@@ -19,6 +19,7 @@ enum BackgroundRefresh {
         schedule()
         let store = Store(context: container.mainContext)
         await SyncEngine.shared.sync()
+        await RecoveryRefresh.refreshEstimate(store: store)
         Adapter(store: store).run()
         await Reminders.rebuild(store: store)
         await SyncEngine.shared.sync()

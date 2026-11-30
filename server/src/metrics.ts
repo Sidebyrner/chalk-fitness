@@ -18,6 +18,8 @@ export function streak(states: DayState[]): number {
 
 export interface WeekInput {
   planned: number;
+  /** Imported activities that count: one per day per sport family, not already a log. */
+  imported?: number;
   engineRested: number;
   done: number;
   minimum: number;
@@ -35,10 +37,16 @@ export function weekScore(i: WeekInput): WeekScore {
   const target = Math.max(0, i.planned - i.engineRested);
   return {
     ...i,
+    imported: i.imported ?? 0,
     target,
     adherence: target === 0 ? 0 : Math.min(1, i.done / target),
     rawAdherence: i.planned === 0 ? 0 : Math.min(1, i.done / i.planned),
   };
+}
+
+/** Imported activities count once per local day per sport family. */
+export function importedSessions(items: { day: string; family: string }[]): number {
+  return new Set(items.map((i) => `${i.day}|${i.family}`)).size;
 }
 
 /** Epley. A single is its own one-rep max. */

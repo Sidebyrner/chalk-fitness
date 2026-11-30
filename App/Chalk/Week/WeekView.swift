@@ -9,6 +9,8 @@ struct WeekView: View {
     @Query(sort: \WorkoutLog.startedAt, order: .reverse) private var logs: [WorkoutLog]
     @Query(sort: \ScheduledSession.date) private var scheduledAll: [ScheduledSession]
     @Query(sort: \AdaptationEvent.createdAt) private var events: [AdaptationEvent]
+    @Query(sort: \Activity.startAt) private var activities: [Activity]
+    @Query private var sources: [ActivitySource]
 
     @State private var offset = 0
 
@@ -27,6 +29,7 @@ struct WeekView: View {
                     tiles.padding(.top, 16)
                     SectionTitle(text: "Planned and done")
                     plannedAndDone
+                    otherSports
                     changes
                     records
                 }
@@ -40,7 +43,8 @@ struct WeekView: View {
     // MARK: Header
 
     private var score: Consistency.WeekScore {
-        _ = logs.count + events.count + scheduledAll.count
+        _ = logs.count + events.count + scheduledAll.count + activities.count + sources.count
+        _ = activities.map(\.countsTowardConsistency)
         return Stats(store: store).week(containing: anchor)
     }
 
@@ -82,6 +86,9 @@ struct WeekView: View {
         if s.minimum > 0 {
             parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it" : "they") count.")
         }
+        if s.imported > 0 {
+            parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which count toward your days and minutes.")
+        }
         if isCurrent, s.target > s.done {
             parts.append("\(s.target - s.done) to go.")
         } else if !isCurrent, s.target > s.done {
@@ -117,6 +124,7 @@ struct WeekView: View {
                 if i > 0 { Divider().overlay(Color.line) }
                 let planned = scheduledAll.filter { $0.date == day && $0.deletedAt == nil }
                 let done = logs.filter { $0.deletedAt == nil && $0.endedAt != nil && calendar.isDate($0.startedAt, inSameDayAs: day) }
+                let other = weekImported.filter { calendar.isDate($0.startAt, inSameDayAs: day) }
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(day.formatted(.dateTime.weekday(.abbreviated)))
                         .font(.subheadline.weight(.bold))
@@ -124,9 +132,9 @@ struct WeekView: View {
                     Text(plannedText(planned))
                         .font(.subheadline).foregroundStyle(Color.mute)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(doneText(done, planned: planned, isFuture: day > today))
-                        .font(.subheadline.weight(done.isEmpty ? .regular : .semibold))
-                        .foregroundStyle(done.isEmpty ? Color.mute : Color.good)
+                    Text(doneText(done, other: other, planned: planned, isFuture: day > today))
+                        .font(.subheadline.weight(done.isEmpty && other.isEmpty ? .regular : .semibold))
+                        .foregroundStyle(done.isEmpty && other.isEmpty ? Color.mute : Color.good)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 10)
@@ -144,17 +152,59 @@ struct WeekView: View {
         return names.isEmpty ? "Rest" : names.joined(separator: ", ")
     }
 
-    private func doneText(_ done: [WorkoutLog], planned: [ScheduledSession], isFuture: Bool) -> String {
-        if !done.isEmpty {
+    private var weekImported: [Stats.Imported] {
+        _ = activities.count + sources.count
+        return Stats(store: store).imported(from: start, to: end)
+    }
+
+    private func doneText(_ done: [WorkoutLog], other: [Stats.Imported], planned: [ScheduledSession], isFuture: Bool) -> String {
+        if !done.isEmpty || !other.isEmpty {
             let plannedNames = Set(planned.compactMap { store.plannedSession($0.plannedSessionId)?.name })
-            return done.map { log in
+            let logged = done.map { log in
                 let what = log.isMinimum ? "Minimum" : (plannedNames.contains(log.name) ? "Done" : log.name)
                 return "\(what), \(Format.minutes(log.minutes))"
-            }.joined(separator: "; ")
+            }
+            let imported = other.map { "\(Sports.label($0.sport)), \(Format.minutes($0.minutes))" }
+            var text = (logged + imported).joined(separator: "; ")
+            if done.isEmpty, planned.contains(where: { $0.status == .missed }) { text = "Missed. " + text }
+            return text
         }
         if planned.contains(where: { $0.status == .dropped }) { return "Off the list" }
         if planned.contains(where: { $0.status == .missed }) { return "Missed" }
         return isFuture || planned.isEmpty ? "" : "Not yet"
+    }
+
+    // MARK: Other sports
+
+    /// Workouts from Whoop, Strava and Health this week. Each can be left out of the count.
+    @ViewBuilder private var otherSports: some View {
+        let week = activities.filter { $0.deletedAt == nil && $0.startAt >= start && $0.startAt < end }
+        let pending = weekImported.filter(\.provisional)
+        if !week.isEmpty || !pending.isEmpty {
+            SectionTitle(text: "Other sports")
+            VStack(spacing: 0) {
+                ForEach(Array(week.enumerated()), id: \.element.id) { i, activity in
+                    if i > 0 { Divider().overlay(Color.line) }
+                    ActivityRow(activity: activity)
+                }
+                ForEach(Array(pending.enumerated()), id: \.element.id) { i, item in
+                    if i > 0 || !week.isEmpty { Divider().overlay(Color.line) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(item.name), \(Format.minutes(item.minutes))").font(.subheadline.weight(.semibold))
+                        Text("\(item.startAt.formatted(.dateTime.weekday(.wide))), from Apple Health. Merges with Strava and Whoop on the next sync.")
+                            .font(.caption).foregroundStyle(Color.mute)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 10)
+                }
+            }
+            .card()
+            if !week.isEmpty {
+                Text("These count toward your days, minutes and streak. Switch one off to leave it out.")
+                    .font(.footnote).foregroundStyle(Color.mute)
+                    .padding(.top, 8)
+            }
+        }
     }
 
     // MARK: Changes
@@ -261,5 +311,57 @@ struct StatTile: View {
         }
         .card(padding: 14)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// One imported activity, with a switch for whether it counts.
+struct ActivityRow: View {
+    @Environment(\.modelContext) private var context
+    @Bindable var activity: Activity
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { activity.countsTowardConsistency }, set: { counts in
+                activity.countsTowardConsistency = counts
+                activity.updatedAt = .now
+                try? context.save()
+            })) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline.weight(.semibold))
+                    Text(detail).font(.caption).foregroundStyle(Color.mute)
+                }
+            }
+            .disabled(activity.workoutLogId != nil)
+            if activity.workoutLogId != nil {
+                Text("Also logged in Chalk, so it counts once, as the log.")
+                    .font(.caption).foregroundStyle(Color.mute)
+            }
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var title: String {
+        let label = Sports.label(activity.sport)
+        let name = activity.name.isEmpty || activity.name == label ? label : "\(label): \(activity.name)"
+        return "\(name), \(Format.minutes(activity.minutes))"
+    }
+
+    private var detail: String {
+        var parts = [activity.startAt.formatted(.dateTime.weekday(.wide).hour().minute())]
+        if let d = activity.distanceM, d > 0 { parts.append(Measurement(value: d / 1000, unit: UnitLength.kilometers).formatted(.measurement(width: .abbreviated, usage: .road))) }
+        if let s = activity.strain { parts.append("strain \(s.formatted(.number.precision(.fractionLength(1))))") }
+        let from = activity.sources.map(Self.sourceName).formatted(.list(type: .and))
+        if !from.isEmpty { parts.append("from \(from)") }
+        return parts.joined(separator: ", ")
+    }
+
+    static func sourceName(_ s: String) -> String {
+        switch s {
+        case "health": "Apple Health"
+        case "strava": "Strava"
+        case "whoop": "Whoop"
+        default: s
+        }
     }
 }

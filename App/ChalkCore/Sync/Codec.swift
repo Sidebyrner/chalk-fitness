@@ -20,7 +20,8 @@ enum SyncTypes {
     static let all: [any Syncable.Type] = [
         AppSettings.self, Exercise.self, Plan.self, PlanWeek.self, PlannedSession.self, PlannedBlock.self,
         PlannedExercise.self, PrehabTrack.self, PrehabStage.self, ScheduledSession.self, AdaptationEvent.self,
-        WorkoutLog.self, SetLog.self, ClimbLog.self, HangLog.self, ShoulderCheckIn.self, RecoverySnapshot.self
+        WorkoutLog.self, SetLog.self, ClimbLog.self, HangLog.self, ShoulderCheckIn.self, RecoverySnapshot.self,
+        ActivitySource.self, Activity.self
     ]
 
     static func type(named entity: String) -> (any Syncable.Type)? {
@@ -474,5 +475,65 @@ extension RecoverySnapshot: Syncable {
         d.setOptional("sleepSeconds", d.double) { sleepSeconds = $0 }
         d.setOptional("sleepPerformance", d.double) { sleepPerformance = $0 }
         d.setOptional("priorDayStrain", d.double) { priorDayStrain = $0 }
+    }
+}
+
+// MARK: - Imported activities
+
+extension Activity: Syncable {
+    static var entity: String { "activities" }
+    static func make(id: UUID) -> Activity { Activity(id: id, sport: "other", startAt: .now, endAt: .now) }
+
+    func encode() -> [String: Any] {
+        ["sport": sport, "sportFamily": sportFamily, "name": name, "startAt": Wire.string(startAt), "endAt": Wire.string(endAt),
+         "movingSeconds": movingSeconds, "distanceM": Wire.any(distanceM), "elevationM": Wire.any(elevationM),
+         "avgHR": Wire.any(avgHR), "strain": Wire.any(strain), "calories": Wire.any(calories), "sources": sources,
+         "countsTowardConsistency": countsTowardConsistency, "workoutLogId": Wire.any(workoutLogId)]
+    }
+
+    func apply(_ d: Fields) {
+        d.set("sport", d.string) { sport = $0 }
+        d.set("sportFamily", d.string) { sportFamily = $0 }
+        d.set("name", d.string) { name = $0 }
+        d.set("startAt", d.date) { startAt = $0 }
+        d.set("endAt", d.date) { endAt = $0 }
+        d.set("movingSeconds", d.int) { movingSeconds = $0 }
+        d.setOptional("distanceM", d.double) { distanceM = $0 }
+        d.setOptional("elevationM", d.double) { elevationM = $0 }
+        d.setOptional("avgHR", d.double) { avgHR = $0 }
+        d.setOptional("strain", d.double) { strain = $0 }
+        d.setOptional("calories", d.double) { calories = $0 }
+        d.set("sources", d.strings) { sources = $0 }
+        d.set("countsTowardConsistency", d.bool) { countsTowardConsistency = $0 }
+        d.setOptional("workoutLogId", d.uuid) { workoutLogId = $0 }
+    }
+}
+
+extension ActivitySource: Syncable {
+    static var entity: String { "activitySources" }
+    static func make(id: UUID) -> ActivitySource { ActivitySource(id: id, source: "health", externalId: "", sport: "other", startAt: .now, endAt: .now) }
+
+    func encode() -> [String: Any] {
+        ["source": source, "externalId": externalId, "healthSourceBundleId": Wire.any(healthSourceBundleId), "sport": sport,
+         "name": Wire.any(name), "startAt": Wire.string(startAt), "endAt": Wire.string(endAt), "movingSeconds": movingSeconds,
+         "distanceM": Wire.any(distanceM), "elevationM": Wire.any(elevationM), "avgHR": Wire.any(avgHR),
+         "strain": Wire.any(strain), "calories": Wire.any(calories), "activityId": Wire.any(activityId)]
+    }
+
+    func apply(_ d: Fields) {
+        d.set("source", d.string) { source = $0 }
+        d.set("externalId", d.string) { externalId = $0 }
+        d.setOptional("healthSourceBundleId", d.string) { healthSourceBundleId = $0 }
+        d.set("sport", d.string) { sport = $0 }
+        d.setOptional("name", d.string) { name = $0 }
+        d.set("startAt", d.date) { startAt = $0 }
+        d.set("endAt", d.date) { endAt = $0 }
+        d.set("movingSeconds", d.int) { movingSeconds = $0 }
+        d.setOptional("distanceM", d.double) { distanceM = $0 }
+        d.setOptional("elevationM", d.double) { elevationM = $0 }
+        d.setOptional("avgHR", d.double) { avgHR = $0 }
+        d.setOptional("strain", d.double) { strain = $0 }
+        d.setOptional("calories", d.double) { calories = $0 }
+        d.setOptional("activityId", d.uuid) { activityId = $0 }
     }
 }

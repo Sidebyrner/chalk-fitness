@@ -9,7 +9,7 @@ struct ChalkApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: ChalkSchemaV1.self),
+                for: Schema(versionedSchema: ChalkSchemaV2.self),
                 migrationPlan: ChalkMigrationPlan.self)
         } catch {
             fatalError("Could not open the Chalk store: \(error)")
@@ -45,7 +45,7 @@ struct RootView: View {
             Tab("Today", systemImage: "sun.max") { TodayView() }
             Tab("Plan", systemImage: "list.bullet.rectangle") { PlanView() }
             Tab("Week", systemImage: "checkmark.seal") { WeekView() }
-            Tab("History", systemImage: "clock.arrow.circlepath") { HistoryView() }
+            Tab("Trends", systemImage: "chart.xyaxis.line") { TrendsView() }
         }
     }
 }

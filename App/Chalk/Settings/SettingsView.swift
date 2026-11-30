@@ -64,6 +64,8 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.surface)
 
+                ConnectedServicesSection()
+
                 Section {
                     Toggle("Workout reminders", isOn: $reminders)
                     if reminders, let settings = settingsRows.first {
@@ -80,11 +82,11 @@ struct SettingsView: View {
                 .listRowBackground(Color.surface)
 
                 Section {
-                    Toggle("Estimate recovery from Apple Health", isOn: $health)
+                    Toggle("Read Apple Health", isOn: $health)
                 } header: {
-                    Text("Recovery")
+                    Text("Apple Health")
                 } footer: {
-                    Text("Reads sleep, HRV and resting heart rate. Needs a week of HRV history. A score you type in wins over the estimate. Chalk never writes to Health.")
+                    Text("Reads sleep, HRV and resting heart rate to estimate recovery when there's no Whoop score, and workouts from your watch and other apps so they count toward your week. The estimate needs a week of HRV history. Chalk never writes to Health.")
                 }
                 .listRowBackground(Color.surface)
 
@@ -146,6 +148,7 @@ struct SettingsView: View {
                         try await HealthReader.shared.requestAccess()
                         await RecoveryRefresh.refreshEstimate(store: store)
                         Adapter(store: store).run()
+                        await sync.sync()
                     } catch {
                         notice = "Apple Health didn't respond: \(error.localizedDescription)"
                     }

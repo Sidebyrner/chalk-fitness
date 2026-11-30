@@ -17,6 +17,7 @@ struct TodayView: View {
     @State private var now = Date.now
     @State private var live: LiveSessionModel?
     @State private var showSettings = false
+    @State private var showHistory = false
     @State private var showRecovery = false
     @State private var timing: ScheduledSession?
 
@@ -62,11 +63,16 @@ struct TodayView: View {
             .screenBackground()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { showHistory = true } label: { Image(systemName: "clock.arrow.circlepath") }
+                        .accessibilityLabel("History")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showHistory, onDismiss: refresh) { HistoryView(showsDone: true) }
             .sheet(isPresented: $showRecovery, onDismiss: refresh) { RecoverySheet(day: now) }
             .sheet(item: $timing, onDismiss: refresh) { TimeSheet(scheduled: $0) }
             .fullScreenCover(item: $live, onDismiss: refresh) { model in

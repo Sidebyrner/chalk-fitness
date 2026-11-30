@@ -3,7 +3,8 @@ import Foundation
 import SwiftData
 import ChalkKit
 
-/// Two weeks of made-up history for screenshots and manual testing. Debug builds
+/// Eight weeks of made-up history for screenshots and manual testing: logs, Whoop-style
+/// recovery and a few other sports. Debug builds
 /// only, and only when asked for:
 ///
 ///   xcrun simctl spawn booted defaults write co.connor.chalk ChalkDemoHistory -bool YES
@@ -17,26 +18,57 @@ enum DemoHistory {
         guard store.workoutLogs().isEmpty else { return }
         let calendar = store.calendar
 
-        // Last week and the days of this week before today.
         let thisWeek = WeekMath.weekStart(for: now, calendar: calendar)
-        guard let lastWeek = calendar.date(byAdding: .day, value: -7, to: thisWeek) else { return }
-        var entries = store.ensureWeekScheduled(containing: lastWeek)
-        entries += store.ensureWeekScheduled(containing: now)
         let today = calendar.startOfDay(for: now)
-
-        for (n, entry) in entries.enumerated() where entry.date < today {
-            guard let planned = store.plannedSession(entry.plannedSessionId) else { continue }
-            if n == 3 { entry.status = .missed; continue }
-            let start = calendar.date(bySettingHour: 14, minute: 30, second: 0, of: entry.date) ?? entry.date
-            let log = WorkoutLog(scheduledSessionId: entry.id, plannedSessionId: planned.id, name: planned.name,
-                                 kind: planned.kind, startedAt: start, entryMode: .live)
-            log.endedAt = start.addingTimeInterval(TimeInterval(planned.estimatedMinutes * 60))
-            log.sessionRPE = 7
-            context.insert(log)
-            entry.status = .done
-            fill(log, planned: planned, store: store, week: entry.date < thisWeek ? 0 : 1)
+        let weeksBack = 8
+        var n = 0
+        for back in stride(from: weeksBack - 1, through: 0, by: -1) {
+            guard let weekStart = calendar.date(byAdding: .day, value: -7 * back, to: thisWeek) else { continue }
+            let progress = weeksBack - 1 - back
+            // Recovery dips every third week, and fewer sessions get done in those weeks.
+            let lowWeek = back % 3 == 1
+            for entry in store.ensureWeekScheduled(containing: weekStart) where entry.date < today {
+                n += 1
+                guard let planned = store.plannedSession(entry.plannedSessionId) else { continue }
+                if n % 5 == 3 || (lowWeek && n % 3 == 0) { entry.status = .missed; continue }
+                let start = calendar.date(bySettingHour: 14, minute: 30, second: 0, of: entry.date) ?? entry.date
+                let log = WorkoutLog(scheduledSessionId: entry.id, plannedSessionId: planned.id, name: planned.name,
+                                     kind: planned.kind, startedAt: start, entryMode: .live)
+                log.endedAt = start.addingTimeInterval(TimeInterval(planned.estimatedMinutes * 60))
+                log.sessionRPE = 7
+                context.insert(log)
+                entry.status = .done
+                fill(log, planned: planned, store: store, week: progress)
+            }
+            for d in 0..<7 {
+                guard let day = calendar.date(byAdding: .day, value: d, to: weekStart), day <= today else { continue }
+                let score = (lowWeek ? 42 : 70) + (d * 7 + back * 3) % 20 - 8
+                let band = score >= 67 ? "green" : score <= 33 ? "red" : "yellow"
+                let snap = RecoverySnapshot(id: StableId.named("demo|recovery|\(StableId.dayKey(day, calendar: calendar))"),
+                                            date: day, source: "whoop", score: score, band: band)
+                snap.sleepSeconds = Double(6 * 3600 + (d * 1700) % 7200)
+                context.insert(snap)
+            }
+            // A Sunday run most weeks, and one day snowboarding.
+            if back % 4 != 2, let sunday = calendar.date(byAdding: DateComponents(day: 6, hour: 10), to: weekStart), sunday < now {
+                demoActivity(context, sport: "run", name: "Sunday run", start: sunday, minutes: 35 + back * 2, distanceM: 6500, sources: ["health", "strava"])
+            }
+            if back == 2, let saturday = calendar.date(byAdding: DateComponents(day: 5, hour: 9), to: weekStart) {
+                demoActivity(context, sport: "snowboard", name: "Laps at the hill", start: saturday, minutes: 190, distanceM: nil, sources: ["strava", "whoop"])
+            }
         }
         store.save()
+    }
+
+    private static func demoActivity(_ context: ModelContext, sport: String, name: String, start: Date, minutes: Int, distanceM: Double?, sources: [String]) {
+        let a = Activity(id: StableId.named("demo|activity|\(start.timeIntervalSince1970)"), sport: sport, startAt: start,
+                         endAt: start.addingTimeInterval(TimeInterval(minutes * 60)))
+        a.sportFamily = Sports.family(sport)
+        a.name = name
+        a.distanceM = distanceM
+        a.sources = sources
+        a.strain = sources.contains("whoop") ? 12.4 : nil
+        context.insert(a)
     }
 
     /// Runs the missed-session rules as if it were a later day this week, so moves,
@@ -64,8 +96,8 @@ enum DemoHistory {
                 let base: Double = exercise.isBodyweight ? 20 : 40
                 for _ in 0..<p.sets {
                     store.context.insert(SetLog(workoutLogId: log.id, exerciseId: exercise.id, order: order,
-                                                reps: week == 0 ? p.repMin + 1 : p.repMax,
-                                                weightLb: exercise.defaultIncrement == 0 ? 0 : base + Double(week) * 5,
+                                                reps: week % 2 == 0 ? p.repMin + 1 : p.repMax,
+                                                weightLb: exercise.defaultIncrement == 0 ? 0 : base + Double(week / 2) * exercise.defaultIncrement,
                                                 rpe: p.rpeTarget, plannedExerciseId: p.id,
                                                 loggedAt: log.startedAt.addingTimeInterval(TimeInterval(order * 120))))
                     order += 1
@@ -73,7 +105,7 @@ enum DemoHistory {
             case .climb(let block):
                 let system: GradeSystem = block.type == .routes ? .yds : .vScale
                 let discipline: ClimbDiscipline = block.type == .routes ? .topRope : .boulder
-                let top = block.targetGrade ?? Grades.defaultLabel(system)
+                let top = Grades.step(block.targetGrade ?? Grades.defaultLabel(system), by: week / 3 - 2, in: system)
                 for i in 0..<5 {
                     let grade = Grades.step(top, by: -(i % 3), in: system)
                     store.context.insert(ClimbLog(workoutLogId: log.id, order: order, discipline: discipline, grade: grade,

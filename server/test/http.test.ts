@@ -67,6 +67,13 @@ describe('http', () => {
     const funnel = { 'tailscale-funnel-request': '1', authorization: 'Bearer dev-token' };
     expect((await fetch(`${base}/api/sync?since=0`, { headers: funnel })).status).toBe(404);
     expect((await fetch(`${base}/healthz`, { headers: funnel })).status).toBe(200);
+    expect((await fetch(`${base}/integrations/strava/callback?code=x&state=y`, { headers: funnel })).status).toBe(404);
+    expect((await fetch(`${base}/api/integrations`)).status).toBe(401);
+    const status = await fetch(`${base}/api/integrations`, { headers: { authorization: 'Bearer dev-token' } });
+    expect(((await status.json()) as any).integrations.map((i: any) => i.provider)).toEqual(['whoop', 'strava']);
+    const callback = await fetch(`${base}/integrations/strava/callback?code=x&state=y`);
+    expect(callback.status).toBe(400);
+    expect(await callback.text()).toContain('expired or was already used');
     expect((await fetch(`${base}/.well-known/oauth-protected-resource`, { headers: funnel })).status).toBe(200);
     expect((await rpc(base, null, 'initialize', initialize)).status).toBe(401);
   });
@@ -79,7 +86,7 @@ describe('http', () => {
     expect(names(full)).toContain('schedule_session');
     expect(names(read)).toContain('get_today');
     expect(names(read)).not.toContain('schedule_session');
-    expect(names(full).length).toBe(26);
+    expect(names(full).length).toBe(28);
   });
 
   test('Claude plans a time end to end and the phone pulls it', async () => {

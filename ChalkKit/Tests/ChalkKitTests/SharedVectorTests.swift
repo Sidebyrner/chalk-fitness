@@ -34,11 +34,33 @@ struct SharedVectorTests {
             let i = try #require(c["input"] as? [String: Int])
             let e = try #require(c["expect"] as? [String: Double])
             let s = Consistency.week(planned: i["planned"]!, engineRested: i["engineRested"]!, done: i["done"]!,
-                                     minimum: i["minimum"]!, minutes: i["minutes"]!, trainingDays: i["trainingDays"]!)
+                                     imported: i["imported"] ?? 0, minimum: i["minimum"]!, minutes: i["minutes"]!, trainingDays: i["trainingDays"]!)
             #expect(Double(s.target) == e["target"])
             #expect(abs(s.adherence - e["adherence"]!) < 0.0001)
             #expect(abs(s.rawAdherence - e["rawAdherence"]!) < 0.0001)
         }
+    }
+
+    @Test func importedSessions() throws {
+        let cases = try #require(try load("consistency")["imported"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let items = (c["items"] as? [[String: String]] ?? []).map { (day: $0["day"]!, family: $0["family"]!) }
+            #expect(Consistency.importedSessions(items) == c["expect"] as? Int)
+        }
+    }
+
+    @Test func sportFamilies() {
+        #expect(Sports.family("hike") == "foot")
+        #expect(Sports.family("snowboard") == Sports.family("ski"))
+        #expect(Sports.family("strength") == "gym")
+        #expect(Sports.family("made up") == "other")
+    }
+
+    @Test func namedIds() throws {
+        let cases = try #require(try load("ids")["named"] as? [[String: String]])
+        #expect(!cases.isEmpty)
+        for c in cases { #expect(StableId.named(c["key"]!).uuidString == c["expect"]) }
     }
 
     @Test func scheduledIds() throws {

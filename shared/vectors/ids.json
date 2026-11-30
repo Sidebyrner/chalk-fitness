@@ -1,5 +1,5 @@
 {
-  "about": "Ids the app and server both derive for a template session on a day (Store.scheduledId / scheduledId in time.ts). Ids are upper-cased before hashing.",
+  "about": "Ids the app and server both derive. scheduled: a template session's entry on a day (ids upper-cased before hashing). named: StableId.named / stableId(key), SHA-256 of the key shaped as a v5 UUID.",
   "scheduled": [
     {
       "plannedSessionId": "3F2504E0-4F89-11D3-9A0C-0305E82C3301",
@@ -15,6 +15,20 @@
       "plannedSessionId": "9C858901-8A57-4791-81FE-4C455B099BC9",
       "day": "2027-01-04",
       "expect": "57151AF4-A975-540D-9674-EECF21318E29"
+    }
+  ],
+  "named": [
+    {
+      "key": "source|health|3F2504E0-4F89-11D3-9A0C-0305E82C3301",
+      "expect": "93894FEB-989E-5F31-BF37-2FEE49DD74CA"
+    },
+    {
+      "key": "source|strava|12345678901",
+      "expect": "18C821C3-343E-5F92-B4D1-FFF182C7BF4E"
+    },
+    {
+      "key": "recovery|whoop|2026-11-30",
+      "expect": "B4B511E5-24E8-52F9-92F6-9F46EDF42F58"
     }
   ]
 }

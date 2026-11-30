@@ -573,8 +573,9 @@ enum ChalkSchemaV1: VersionedSchema {
 }
 
 enum ChalkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self] }
-    static var stages: [MigrationStage] { [] }
+    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self] }
+    /// Version 2 only adds the imported-activity models: a lightweight migration.
+    static var stages: [MigrationStage] { [.lightweight(fromVersion: ChalkSchemaV1.self, toVersion: ChalkSchemaV2.self)] }
 }
 
 // The app always works with the current version through these names.
@@ -596,3 +597,5 @@ typealias ClimbLog = ChalkSchemaV1.ClimbLog
 typealias HangLog = ChalkSchemaV1.HangLog
 typealias ShoulderCheckIn = ChalkSchemaV1.ShoulderCheckIn
 typealias RecoverySnapshot = ChalkSchemaV1.RecoverySnapshot
+typealias Activity = ChalkSchemaV2.Activity
+typealias ActivitySource = ChalkSchemaV2.ActivitySource

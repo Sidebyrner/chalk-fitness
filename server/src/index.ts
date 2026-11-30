@@ -12,6 +12,11 @@ import { backupIfDue } from './backup.js';
  *   DATABASE_PATH    SQLite file (default ./chalk.db)
  *   BACKUP_DIR       Nightly copies go here; BACKUP_KEEP how many (default 14)
  *   HOST, PORT       Default 127.0.0.1:8787; Tailscale serve proxies to it
+ *   TAILNET_URL      Tailnet address Whoop and Strava send the browser back to,
+ *                    e.g. https://chalk.tail1234.ts.net:8443
+ *   INTEGRATION_KEY  32 bytes (openssl rand -base64 32); encrypts provider tokens
+ *   WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
+ *   POLL_MINUTES     How often to import (default 30)
  */
 const env = process.env;
 const timeZone = env.TIME_ZONE;
@@ -30,10 +35,18 @@ const port = Number(env.PORT ?? 8787);
 const host = env.HOST ?? '127.0.0.1';
 const backup = env.BACKUP_DIR ? { dir: env.BACKUP_DIR, keep: Number(env.BACKUP_KEEP ?? 14) } : undefined;
 
-const { app, store } = createApp({
+const provider = (id?: string, secret?: string) => (id && secret ? { clientId: id, clientSecret: secret } : undefined);
+
+const { app, store, integrations } = createApp({
   dbPath: env.DATABASE_PATH ?? './chalk.db',
   timeZone,
   backup,
+  integrations: {
+    baseUrl: env.TAILNET_URL ?? `http://localhost:${port}`,
+    key: env.INTEGRATION_KEY,
+    whoop: provider(env.WHOOP_CLIENT_ID, env.WHOOP_CLIENT_SECRET),
+    strava: provider(env.STRAVA_CLIENT_ID, env.STRAVA_CLIENT_SECRET),
+  },
   auth: {
     deviceToken: env.DEVICE_TOKEN,
     mcpToken: env.MCP_TOKEN,
@@ -56,6 +69,17 @@ if (backup) {
   tick();
   setInterval(tick, 3600_000).unref();
 }
+
+const pollEvery = Math.max(5, Number(env.POLL_MINUTES ?? 30)) * 60_000;
+const poll = () =>
+  integrations
+    .pollAll()
+    .then((results) => {
+      for (const r of results) console.log(`import ${r.provider}: ${r.workouts} workouts, ${r.recovery} recovery${r.error ? `, error: ${r.error}` : ''}`);
+    })
+    .catch((err) => console.error('import failed:', err));
+setTimeout(poll, 10_000).unref();
+setInterval(poll, pollEvery).unref();
 
 app.listen(port, host, () => {
   console.log(`chalk-server on http://${host}:${port}${open ? ' (open: no tokens set, development only)' : ''}`);

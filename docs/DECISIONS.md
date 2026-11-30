@@ -2,6 +2,30 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Phase 4 (30 November 2026)
+
+1. **Schema version 2 adds `Activity` and `ActivitySource`.** It reuses every version 1 model and adds the two, so the migration is lightweight. Checked on a simulator holding version 1 data: plans, exercises and scheduled sessions came through unchanged.
+
+2. **Activities are the server's; the phone may only say whether one counts.** Activity sources from Health are the phone's, except which activity the server grouped them into. The server rejects an activity created on the phone. Grouping keeps a source's own `updatedAt`, so a later edit from the phone still wins.
+
+3. **Grouping is incremental.** A source already in a live activity stays there; new sources join an existing activity or start one. Activity ids stay stable, so the phone sees few changes. ARCHITECTURE.md section 8's rules are unchanged, plus one: a Health workout written by the Strava or Whoop app matches that provider's record when they start within 10 minutes, whatever the sports say.
+
+4. **What imported activities count for.** They add to sessions (one per day per sport family), minutes, training days and the streak. They never fill a planned session, so adherence is unchanged by them. An activity that overlaps a workout logged in Chalk links to it and counts once, as the log. `shared/vectors/consistency.json` carries the counting rule for both sides.
+
+5. **Offline, the phone counts Health workouts the server hasn't merged yet** when they don't overlap an activity or a log, by the same time rule as the server. They show as "from Apple Health" until the next sync.
+
+6. **Every sport counts by default, walks included.** Any single activity can be switched off from the Week screen or by Claude (`set_activity_counts`). A later setting could exclude a sport outright if walks turn out to be noise.
+
+7. **Health workouts are read on each refresh**, for the last 60 days, through the same Apple Health switch as the recovery estimate (now "Read Apple Health"). Ids are `StableId.named("source|health|<workout uuid>")`, so re-reading never duplicates. A workout deleted from Health inside the window is marked deleted.
+
+8. **Whoop recovery belongs to the day you wake up:** the local date the sleep ended, or the cycle's start. Prior-day strain is the cycle before. Unscored recoveries are skipped. The band uses the thresholds in settings.
+
+9. **Sign-in starts from the app.** It asks `/api/integrations/<provider>/link` for a one-time link (10 minutes) and opens it in Safari; the provider sends the browser to the server's tailnet address, which Funnel never serves. Tokens are encrypted with AES-256-GCM under `INTEGRATION_KEY`. Polls write only records that changed, so a quiet poll leaves no revisions. First import reaches back 60 days; later ones overlap the last by three days, since Whoop scores arrive late.
+
+10. **Trends replaces History as the fourth tab**, as DESIGN.md planned. History opens from Today's toolbar. Trends shows sessions against the target, adherence against average recovery, minutes by kind, hardest send and flash each week, and an estimated one-rep max per lift, over 3 or 6 months, each with one plain sentence. The comparison of adherence by recovery needs two weeks on each side of the green threshold before it says anything (`TrendMath`).
+
+11. **Demo history now covers eight weeks**, with Whoop-style recovery and a few other sports, for checking Trends. Debug builds only, as before.
+
 ## Phase 3 (30 November 2026)
 
 1. **The server stores records generically.** One `records` table holds every app record as JSON with its entity, id, a global revision, `updated_at`, `deleted_at` and the last writer. Sync and MCP share it. The field names are the app's export names, so the phone, the server and the export speak one shape. `server/src/ops.ts` is the only code that interprets fields.

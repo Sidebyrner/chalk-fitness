@@ -71,7 +71,15 @@ export const newId = () => randomUUID().toUpperCase();
  * `Store.scheduledId(planned:day:)` in the app.
  */
 export function scheduledId(plannedSessionId: string, dayKey: string): string {
-  const b = createHash('sha256').update(`scheduled|${plannedSessionId.toUpperCase()}|${dayKey}`).digest();
+  return stableId(`scheduled|${plannedSessionId.toUpperCase()}|${dayKey}`);
+}
+
+/**
+ * A UUID derived from a key (SHA-256, shaped as version 5). Mirrors `StableId.named` in
+ * ChalkKit; both are checked against shared/vectors/ids.json.
+ */
+export function stableId(key: string): string {
+  const b = createHash('sha256').update(key).digest();
   b[6] = (b[6] & 0x0f) | 0x50;
   b[8] = (b[8] & 0x3f) | 0x80;
   const h = b.subarray(0, 16).toString('hex').toUpperCase();

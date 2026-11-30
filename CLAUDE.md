@@ -165,9 +165,12 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [ ] See a reminder fire from a time Claude set, on a device
 
 ### Phase 4: Imports and trends
-- [ ] Whoop and Strava OAuth and polling on the server
-- [ ] Deduplication; imported sports count toward consistency
-- [ ] Trends with Swift Charts; adherence against recovery
+- [x] Whoop and Strava OAuth and polling on the server (built and tested against stand-in providers; not yet connected to the real accounts)
+- [x] Deduplication; imported sports count toward consistency
+- [x] Trends with Swift Charts; adherence against recovery
+- [x] Health workouts upload as activity sources; schema version 2 with a lightweight migration
+- [ ] Register Chalk's Whoop and Strava apps, deploy, and connect both (`server/README.md`)
+- [ ] See one real workout recorded by the watch, Strava and Whoop arrive as one activity
 
 ### Phase 5: Glanceable
 - [ ] Home and lock screen widgets

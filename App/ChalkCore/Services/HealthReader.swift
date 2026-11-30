@@ -6,7 +6,7 @@ import ChalkKit
 /// exists. Read only: Chalk never writes to Health (CLAUDE.md §2).
 final class HealthReader: @unchecked Sendable {
     static let shared = HealthReader()
-    private let store = HKHealthStore()
+    let healthStore = HKHealthStore()
 
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
@@ -16,7 +16,7 @@ final class HealthReader: @unchecked Sendable {
     }
 
     func requestAccess() async throws {
-        try await store.requestAuthorization(toShare: [], read: readTypes)
+        try await healthStore.requestAuthorization(toShare: [], read: readTypes)
     }
 
     /// Today's HRV and resting HR against the two weeks before, and last night's sleep.
@@ -53,7 +53,7 @@ final class HealthReader: @unchecked Sendable {
                 }
                 continuation.resume(returning: out)
             }
-            store.execute(query)
+            healthStore.execute(query)
         }
     }
 
@@ -85,7 +85,7 @@ final class HealthReader: @unchecked Sendable {
                 total += current.1.timeIntervalSince(current.0)
                 continuation.resume(returning: total / 3600)
             }
-            store.execute(query)
+            healthStore.execute(query)
         }
     }
 }
@@ -100,8 +100,10 @@ enum RecoveryRefresh {
         set { UserDefaults.standard.set(newValue, forKey: healthKey) }
     }
 
+    /// Also brings in Health workouts, so they count before the server has merged them.
     static func refreshEstimate(store: Store, now: Date = .now) async {
         guard healthEnabled, HealthReader.isAvailable else { return }
+        await HealthWorkoutImport.run(context: store.context, now: now)
         let inputs = await HealthReader.shared.estimateInputs(for: now, calendar: store.calendar)
         guard let score = RecoveryEstimate.score(inputs) else { return }
         store.saveRecovery(score: score, sleepHours: inputs.sleepHours, source: .estimate, on: now,

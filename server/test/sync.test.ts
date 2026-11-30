@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { streak, weekScore } from '../src/metrics.js';
+import { importedSessions, streak, weekScore } from '../src/metrics.js';
 import { Ops } from '../src/ops.js';
 import { Store } from '../src/store.js';
 import { pull, push } from '../src/sync.js';
-import { Clock, scheduledId } from '../src/time.js';
+import { Clock, scheduledId, stableId } from '../src/time.js';
 import { mutation, phoneSeed } from './fixture.js';
 
 const vectors = (name: string) => JSON.parse(readFileSync(new URL(`../../shared/vectors/${name}.json`, import.meta.url), 'utf8'));
@@ -34,8 +34,13 @@ describe('shared vectors', () => {
     }
   });
 
+  test('imported sessions', () => {
+    for (const v of vectors('consistency').imported) expect(importedSessions(v.items)).toBe(v.expect);
+  });
+
   test('scheduled ids match the app', () => {
     for (const v of vectors('ids').scheduled) expect(scheduledId(v.plannedSessionId, v.day)).toBe(v.expect);
+    for (const v of vectors('ids').named) expect(stableId(v.key)).toBe(v.expect);
   });
 });
 

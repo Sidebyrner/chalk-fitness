@@ -160,9 +160,16 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
     annotations: read,
   }, tool(({ days }) => ops.recovery(days)));
 
+  register('list_activities', {
+    title: 'Other activities',
+    description: 'Workouts imported from Whoop, Strava and Apple Health (runs, rides, snowboarding and so on), merged so each is listed once, with sources. These are not programmed; they count toward consistency unless switched off. Defaults to the last four weeks.',
+    inputSchema: { from: date.optional(), to: date.optional() },
+    annotations: read,
+  }, tool(({ from, to }) => ops.activities(from, to)));
+
   register('get_consistency', {
     title: 'Consistency',
-    description: 'Per week: planned sessions, target after adjustments, done, adherence, minutes, days trained; and the current streak.',
+    description: 'Per week: planned sessions, target after adjustments, done, imported activities that count (one per day per sport), adherence, minutes (logged plus imported), days trained; and the current streak. Imported activities never fill a planned session.',
     inputSchema: { weeks: z.number().int().min(1).max(52).optional() },
     annotations: read,
   }, tool(({ weeks }) => ops.consistency(weeks)));
@@ -330,6 +337,13 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
     },
     annotations: write,
   }, tool((args) => ops.editLog(args)));
+
+  register('set_activity_counts', {
+    title: 'Count an activity or not',
+    description: 'Say whether an imported activity counts toward consistency, e.g. leave out a walk the watch picked up.',
+    inputSchema: { activityId: z.string(), counts: z.boolean() },
+    annotations: write,
+  }, tool(({ activityId, counts }) => ops.setActivityCounts(activityId, counts)));
 
   register('update_settings', {
     title: 'Update settings',

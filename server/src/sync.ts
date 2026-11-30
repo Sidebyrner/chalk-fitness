@@ -13,6 +13,9 @@ import { isEntity, type Data, type Entity, type Rec, type Store } from './store.
  *   revision, the server copy wins and the device's version goes to the change log.
  * - Scheduled sessions are split by field: Claude owns the clock time and Planner link,
  *   the phone owns status and day. Both survive.
+ * - Activities belong to the server's deduplication; the phone may only say whether one
+ *   counts toward consistency. Activity sources from Health belong to the phone, except
+ *   which activity they were grouped into.
  */
 
 const LAST_WRITE_WINS = new Set<Entity>([
@@ -61,15 +64,28 @@ export function applyMutation(store: Store, m: Mutation): MutationResult {
 
   const current = store.get(entity, m.id);
   const base = m.baseRev ?? 0;
-  const incoming = { ...m.data, updatedAt: m.updatedAt };
+  const incoming: Data = { ...m.data, updatedAt: m.updatedAt };
   let status: MutationResult['status'] = 'applied';
   let written: Rec;
 
-  if (!current) {
+  if (!current && entity === 'activities') {
+    return { mutationId: m.mutationId, status: 'rejected', error: 'Activities are made by the server from their sources.' };
+  } else if (!current) {
     written = store.put(entity, m.id, incoming, { actor: 'app' });
   } else if (LAST_WRITE_WINS.has(entity)) {
     if (time(m.updatedAt) >= time(current.updatedAt)) {
       written = store.put(entity, m.id, incoming, { actor: 'app' });
+    } else {
+      status = 'stale';
+      written = current;
+    }
+  } else if (entity === 'activities') {
+    const merged: Data = { ...current.data, countsTowardConsistency: incoming.countsTowardConsistency ?? current.data.countsTowardConsistency, updatedAt: m.updatedAt };
+    status = 'merged';
+    written = store.put(entity, m.id, merged, { actor: 'app', note: 'phone set countsTowardConsistency' });
+  } else if (entity === 'activitySources') {
+    if (time(m.updatedAt) >= time(current.updatedAt)) {
+      written = store.put(entity, m.id, { ...incoming, activityId: current.data.activityId ?? null }, { actor: 'app' });
     } else {
       status = 'stale';
       written = current;

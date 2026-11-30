@@ -11,7 +11,10 @@ src/auth.ts      device, MCP and OAuth-issued bearer tokens; rate limits
 src/oauth.ts     OAuth 2.1 for claude.ai connectors (ported from Planner)
 src/backup.ts    nightly VACUUM INTO copies with rotation
 src/metrics.ts   consistency arithmetic, mirrored in ChalkKit and checked by shared/vectors
-src/time.ts      days and weeks in the athlete's time zone; shared scheduled ids
+src/time.ts      days and weeks in the athlete's time zone; shared ids
+src/sports.ts    sport names and families, and each provider's names mapped to them
+src/dedup.ts     groups workouts from Health, Strava and Whoop into one activity each
+src/integrations/  Whoop and Strava: sign-in, encrypted tokens, polling
 ```
 
 ## Develop
@@ -69,6 +72,18 @@ These steps follow Planner's setup, in a container of its own so it has its own 
 
 Update later with `/opt/chalk/server/deploy/update.sh` (pull, test, build, restart).
 
+## Whoop and Strava
+
+The server signs in to both, keeps the tokens (encrypted with `INTEGRATION_KEY`) and imports every `POLL_MINUTES` (30): the last 60 days the first time, then from three days before the last good import. Whoop recovery becomes the day's recovery (source `whoop`, preferred over a typed score and the Health estimate); workouts from both become activity sources, merged with Health workouts by `dedup.ts`.
+
+1. **Register the apps** (once):
+   - Whoop: [developer.whoop.com](https://developer.whoop.com), a new app for Chalk (not Nocturne's, so neither rotates the other's tokens). Scopes: `offline`, `read:recovery`, `read:sleep`, `read:workout`, `read:cycles`. Redirect URL `https://chalk.<tailnet>.ts.net:8443/integrations/whoop/callback`.
+   - Strava: [strava.com/settings/api](https://www.strava.com/settings/api). Authorization Callback Domain `chalk.<tailnet>.ts.net`.
+2. **Add to `/etc/chalk.env`:** `TAILNET_URL`, `INTEGRATION_KEY`, and each client id and secret (see `deploy/chalk.env.example`). `systemctl restart chalk`.
+3. **Connect from the phone:** Settings › Whoop and Strava › Connect. Safari opens the provider's sign-in; it sends you back to the server on the tailnet, which says when it's connected. Tailscale must be on.
+
+The callback answers only on the tailnet (Funnel returns 404) and only for a one-time link the app asked for in the last 10 minutes. `GET /api/integrations` shows status; `POST /api/integrations/poll` imports now.
+
 ## Connect Claude
 
 - **Claude Code:** `claude mcp add --transport http chalk https://chalk.<tailnet>.ts.net/mcp --header "Authorization: Bearer <MCP_TOKEN>"`.
@@ -78,9 +93,9 @@ Claude also needs your Planner connector to book times: the prompts (`plan_next_
 
 ## Tools
 
-Read: `get_today`, `get_week`, `get_plan`, `list_logs`, `get_exercise_history`, `get_prs`, `get_climbing_summary`, `get_recovery`, `get_consistency`, `get_weekly_review`, `list_adaptations`, `list_exercises`, `get_shoulder_status`.
+Read: `get_today`, `get_week`, `get_plan`, `list_logs`, `get_exercise_history`, `get_prs`, `get_climbing_summary`, `get_recovery`, `list_activities`, `get_consistency`, `get_weekly_review`, `list_adaptations`, `list_exercises`, `get_shoulder_status`.
 
-Write: `create_plan`, `update_plan`, `set_week`, `upsert_session`, `delete_session`, `schedule_session`, `unschedule_session`, `move_session`, `upsert_exercise`, `set_prehab_stage`, `log_workout`, `edit_log`, `update_settings`.
+Write: `create_plan`, `update_plan`, `set_week`, `upsert_session`, `delete_session`, `schedule_session`, `unschedule_session`, `move_session`, `upsert_exercise`, `set_prehab_stage`, `log_workout`, `edit_log`, `set_activity_counts`, `update_settings`.
 
 A read-only token (`MCP_READ_TOKEN`, or a connector approved as read only) sees only the read tools.
 
@@ -88,4 +103,4 @@ A read-only token (`MCP_READ_TOKEN`, or a connector approved as read only) sees 
 
 - `GET /api/sync?since=<rev>&limit=500` returns `{records, cursor, more}`: changed records and tombstones in revision order.
 - `POST /api/sync` takes `{mutations: [{mutationId, entity, id, baseRev, updatedAt, data}]}` and returns a result per mutation with the record as it now stands. A replayed `mutationId` changes nothing.
-- Conflicts by ownership: logs, adaptation events, recovery and settings are last-write-wins; the plan keeps the server's copy when Claude changed it after the phone's `baseRev` (the phone's version goes to `change_log`); scheduled sessions merge by field, Claude's time and Planner link with the phone's status.
+- Conflicts by ownership: logs, adaptation events, recovery and settings are last-write-wins; the plan keeps the server's copy when Claude changed it after the phone's `baseRev` (the phone's version goes to `change_log`); scheduled sessions merge by field, Claude's time and Planner link with the phone's status; activities are the server's, and the phone may only change `countsTowardConsistency`; activity sources from Health are the phone's, except which activity the server grouped them into. A push that touches activity sources or workouts runs deduplication.

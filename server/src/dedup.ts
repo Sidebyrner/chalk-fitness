@@ -16,8 +16,13 @@ import { newId } from './time.js';
  * 4. An activity that overlaps a workout logged in Chalk links to it and is counted once,
  *    as the log.
  *
+ * Two Health workouts written by different apps (Garmin Connect and the Whoop app
+ * both saving the same session) are different recorders, so they can match like any
+ * other pair. Only two records from the same recorder never match.
+ *
  * Grouping is incremental: a source already in a live activity stays there, so
- * activity ids are stable and the phone sees few changes.
+ * activity ids are stable and the phone sees few changes. Two activities that turn out
+ * to be one (say, before the rule above) are merged into the one that started first.
  */
 
 const MIN = 60_000;
@@ -45,8 +50,12 @@ const copyOf = (d: Data): string | null => {
   return null;
 };
 
+/** Who recorded it: the provider, or for Health the app that wrote the workout. */
+export const recorder = (d: Data): string =>
+  d.source === 'health' ? `health:${String(d.healthSourceBundleId ?? '').toLowerCase()}` : String(d.source);
+
 export function sameActivity(a: Data, b: Data): boolean {
-  if (a.source === b.source) return false;
+  if (recorder(a) === recorder(b)) return false;
   const sa = span(a), sb = span(b);
   if ((copyOf(a) === b.source || copyOf(b) === a.source) && Math.abs(sa.start - sb.start) <= 10 * MIN) return true;
   const fa = family(a.sport), fb = family(b.sport);
@@ -125,7 +134,7 @@ function run(store: Store): DedupResult {
   for (const s of unplaced) {
     let target: string | null = null;
     for (const [id, members] of groups) {
-      if (members.some((m) => m.data.source === s.data.source)) continue;
+      if (members.some((m) => recorder(m.data) === recorder(s.data))) continue;
       if (members.some((m) => sameActivity(m.data, s.data))) {
         target = id;
         break;
@@ -137,6 +146,32 @@ function run(store: Store): DedupResult {
     }
     groups.get(target)!.push(s);
     assign.push({ source: s, activityId: target });
+  }
+
+  // Activities that are one workout merge into the earliest. Each pass joins one pair;
+  // groups are few, so this stays cheap.
+  const canJoin = (a: Rec[], b: Rec[]) =>
+    !a.some((m) => b.some((n) => recorder(m.data) === recorder(n.data))) && a.some((m) => b.some((n) => sameActivity(m.data, n.data)));
+  const first = (members: Rec[]) => Math.min(...members.map((m) => Date.parse(m.data.startAt)));
+  for (let joined = true; joined; ) {
+    joined = false;
+    const ordered = [...groups].sort((a, b) => first(a[1]) - first(b[1]));
+    outer: for (let i = 0; i < ordered.length; i++) {
+      for (let j = i + 1; j < ordered.length; j++) {
+        if (!canJoin(ordered[i][1], ordered[j][1])) continue;
+        const [keep, members] = ordered[i];
+        const [drop, moving] = ordered[j];
+        members.push(...moving);
+        groups.delete(drop);
+        for (const m of moving) {
+          const pending = assign.find((x) => x.source.id === m.id);
+          if (pending) pending.activityId = keep;
+          else assign.push({ source: m, activityId: keep });
+        }
+        joined = true;
+        break outer;
+      }
+    }
   }
 
   for (const { source, activityId } of assign) {

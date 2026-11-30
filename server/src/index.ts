@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { backupIfDue } from './backup.js';
+import { dedup } from './dedup.js';
 
 /**
  * Configuration, from the environment (/etc/chalk.env on the server):
@@ -56,6 +57,10 @@ const { app, store, integrations } = createApp({
     open,
   },
 });
+
+// Grouping rules can change between versions; apply them to what is already stored.
+const regrouped = dedup(store);
+if (regrouped.created || regrouped.updated || regrouped.removed) console.log('dedup on start', regrouped);
 
 if (backup) {
   const tick = () => {

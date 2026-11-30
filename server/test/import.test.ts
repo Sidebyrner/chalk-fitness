@@ -37,6 +37,31 @@ describe('deduplication', () => {
     expect(store.all('activitySources').every((s) => s.data.activityId === a.id)).toBe(true);
   });
 
+  test('Garmin and the Whoop app each saving one session to Health make one activity', () => {
+    const store = new Store(':memory:');
+    put(store, source('health', 'g1', 'strength', '2026-11-04T15:00:00Z', 28, { healthSourceBundleId: 'com.garmin.connect.mobile', avgHR: 99 }));
+    put(store, source('health', 'w1', 'strength', '2026-11-04T15:01:00Z', 27, { healthSourceBundleId: 'com.whoop.iphone', avgHR: 99, calories: 113 }));
+    put(store, source('health', 'g2', 'strength', '2026-11-04T15:20:00Z', 10, { healthSourceBundleId: 'com.garmin.connect.mobile' }));
+    dedup(store);
+    const activities = store.all('activities');
+    // The second Garmin workout overlaps the first pair but comes from the same app, so it stays apart.
+    expect(activities).toHaveLength(2);
+    const pair = activities.find((a) => a.data.startAt === '2026-11-04T15:00:00Z')!;
+    expect(pair.data).toMatchObject({ movingSeconds: 28 * 60, calories: 113, sources: ['health'] });
+    expect(store.get('activitySources', stableId('source|health|w1'))!.data.activityId).toBe(pair.id);
+  });
+
+  test('two activities that are one workout merge into the earlier one', () => {
+    const store = new Store(':memory:');
+    store.put('activities', 'A', { sport: 'strength', startAt: '2026-11-04T15:00:00Z', endAt: '2026-11-04T15:28:00Z', countsTowardConsistency: true }, { actor: 'import' });
+    store.put('activities', 'B', { sport: 'strength', startAt: '2026-11-04T15:01:00Z', endAt: '2026-11-04T15:28:00Z', countsTowardConsistency: true }, { actor: 'import' });
+    put(store, source('health', 'g1', 'strength', '2026-11-04T15:00:00Z', 28, { healthSourceBundleId: 'com.garmin.connect.mobile', activityId: 'A' }));
+    put(store, source('health', 'w1', 'strength', '2026-11-04T15:01:00Z', 27, { healthSourceBundleId: 'com.whoop.iphone', activityId: 'B' }));
+    expect(dedup(store)).toMatchObject({ removed: 1 });
+    expect(store.all('activities').map((a) => a.id)).toEqual(['A']);
+    expect(store.all('activitySources').every((s) => s.data.activityId === 'A')).toBe(true);
+  });
+
   test("Strava's own copy in Health matches even when the times drift", () => {
     const strava = source('strava', 's1', 'ride', '2026-11-22T14:00:00Z', 90);
     const copy = source('health', 'h1', 'cardio', '2026-11-22T14:08:00Z', 30, { healthSourceBundleId: 'com.strava.stravaride' });

@@ -34,8 +34,12 @@ struct SessionEditorView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle(session.name.isEmpty ? "Session" : session.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { EditButton() }
+        .inlineTitle()
+        .toolbar {
+            #if os(iOS)
+            EditButton()
+            #endif
+        }
         .confirmationDialog("Delete \(session.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete session", role: .destructive) {
                 store.delete(session)

@@ -1,5 +1,7 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#endif
 
 // Colour tokens live in App/Shared/Palette.swift, shared with the widgets.
 
@@ -314,5 +316,25 @@ extension Exercise {
     /// Exercises whose load is added to bodyweight.
     var isBodyweight: Bool {
         category == .climbStrength || equipment.isEmpty || equipment.contains("Pull-up bar") || equipment.contains("Dip bars")
+    }
+}
+
+extension View {
+    /// The inline navigation title on iOS; the Mac has no such mode.
+    /// The decimal keypad on iOS; the Mac types numbers from the keyboard.
+    @ViewBuilder func decimalKeyboard() -> some View {
+        #if os(iOS)
+        keyboardType(.decimalPad)
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder func inlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
     }
 }

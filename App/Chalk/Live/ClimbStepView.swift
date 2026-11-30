@@ -98,21 +98,3 @@ struct ClimbStepView: View {
         logged += 1
     }
 }
-
-struct ClimbRow: View {
-    let climb: ClimbLog
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(climb.gradeLabel) \(climb.discipline.label.lowercased())")
-                    .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                Text("\(climb.attempts) attempt\(climb.attempts == 1 ? "" : "s")")
-                    .font(.footnote).foregroundStyle(Color.mute)
-            }
-            Spacer()
-            Chip(text: climb.sendStyle.label, tone: climb.sent ? .good : .neutral)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}

@@ -68,7 +68,36 @@ struct WeekView: View {
             Text(subtitle(s))
                 .font(.subheadline).foregroundStyle(Color.mute)
                 .padding(.top, 6)
+            if let line = comparison(s) {
+                Text(line)
+                    .font(.subheadline).foregroundStyle(Color.mute)
+                    .padding(.top, 4)
+            }
         }
+    }
+
+    /// The week against the one before, in plain numbers: part of the review a finished
+    /// week reads as. Says nothing when there is no week before to compare.
+    private func comparison(_ s: Consistency.WeekScore) -> String? {
+        guard let before = calendar.date(byAdding: .day, value: -7, to: anchor) else { return nil }
+        let p = Stats(store: store).week(containing: before)
+        guard p.target > 0 || p.minutes > 0 else { return nil }
+        let diff = s.minutes - p.minutes
+        let minutes: String
+        if abs(diff) < 10 {
+            minutes = "About the same time as the week before"
+        } else {
+            minutes = "\(Format.minutes(abs(diff))) \(diff > 0 ? "more" : "less") than the week before"
+        }
+        let sessions = s.done - p.done
+        let tail: String
+        switch sessions {
+        case 0: tail = ", with the same number of planned sessions."
+        case 1: tail = ", and one more planned session."
+        case -1: tail = ", and one fewer planned session."
+        default: tail = sessions > 0 ? ", and \(sessions) more planned sessions." : ", and \(-sessions) fewer planned sessions."
+        }
+        return (isCurrent ? "So far: " + minutes.prefix(1).lowercased() + minutes.dropFirst() : minutes) + tail
     }
 
     private func title(_ s: Consistency.WeekScore) -> String {

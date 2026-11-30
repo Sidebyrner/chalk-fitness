@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 struct ChalkApp: App {
@@ -19,6 +20,7 @@ struct ChalkApp: App {
         DemoHistory.runIfRequested(container.mainContext)
         #endif
         SyncEngine.shared.configure(container)
+        UNUserNotificationCenter.current().delegate = NotificationRouter.shared
     }
 
     var body: some Scene {
@@ -40,12 +42,15 @@ struct ChalkApp: App {
 }
 
 struct RootView: View {
+    /// Also set by `NotificationRouter`, so the weekly summary opens Week.
+    @AppStorage(NotificationRouter.tabKey) private var tab = "today"
+
     var body: some View {
-        TabView {
-            Tab("Today", systemImage: "sun.max") { TodayView() }
-            Tab("Plan", systemImage: "list.bullet.rectangle") { PlanView() }
-            Tab("Week", systemImage: "checkmark.seal") { WeekView() }
-            Tab("Trends", systemImage: "chart.xyaxis.line") { TrendsView() }
+        TabView(selection: $tab) {
+            Tab("Today", systemImage: "sun.max", value: "today") { TodayView() }
+            Tab("Plan", systemImage: "list.bullet.rectangle", value: "plan") { PlanView() }
+            Tab("Week", systemImage: "checkmark.seal", value: "week") { WeekView() }
+            Tab("Trends", systemImage: "chart.xyaxis.line", value: "trends") { TrendsView() }
         }
     }
 }

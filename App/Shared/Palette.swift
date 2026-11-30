@@ -1,5 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // docs/DESIGN.md section 1. Chalk & Slate in light mode, Night Shift in dark mode.
 // Views use these names only, never raw colours.
@@ -21,12 +25,20 @@ extension Color {
     static let badTint = Color(light: 0xF2DAD3, dark: 0x40282A)
 
     init(light: UInt32, dark: UInt32) {
+        #if canImport(UIKit)
         self.init(uiColor: UIColor { traits in
             UIColor(hex: traits.userInterfaceStyle == .dark ? dark : light)
         })
+        #else
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(hex: isDark ? dark : light)
+        })
+        #endif
     }
 }
 
+#if canImport(UIKit)
 extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xFF) / 255,
@@ -35,3 +47,13 @@ extension UIColor {
                   alpha: 1)
     }
 }
+#else
+extension NSColor {
+    convenience init(hex: UInt32) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+                  green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255,
+                  alpha: 1)
+    }
+}
+#endif

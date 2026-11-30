@@ -2,6 +2,17 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Phase 6 (30 November 2026)
+
+1. **A separate macOS target, not Catalyst.** `ChalkMac` compiles ChalkCore without the iOS-only services (HealthKit, ActivityKit, background refresh, the widget publisher). It reuses the phone's History, Week, Trends and plan editor views, plus `TodayParts` and `TodayComponents`, through small `#if os(iOS)` guards (`inlineTitle()`, `decimalKeyboard()`, the Edit buttons). It adds its own shell in `App/ChalkMac`. The colour tokens build an `NSColor` on the Mac.
+2. **The Mac reads and edits; the phone logs.** The Mac never runs the adaptation engine (adaptation stays on the phone, §11.3), never reads Health and never schedules reminders. Today on the Mac is read only and shows the phone's adjustments as they sync. Live logging is not on the Mac.
+3. **Layout (DESIGN.md §8).** A sidebar with Today, Plan, History, Week and Trends. ⌘1 to ⌘5 switch sections and ⌘R syncs. The server is set in a Settings window (⌘,). Plan editing is two columns: the plan and its week on the left, and the chosen session's editor on the right, with its blocks and exercises pushed there. The plan editor takes an `open` closure so it can open sessions beside itself.
+4. **Sync on the Mac:** on open, every five minutes while the window is up, when it becomes active, and on ⌘R. Same server and device token; the token stays in the Mac's Keychain. A fresh Mac store starts from the seed and drops it on the first sync, as the phone does.
+5. **Shared rows moved out of Live.** `SetDraft`, `ClimbRow` and `SetEditorSheet` moved to `History/LogRows.swift`, and `RecoveryDial` and `ChangeNote` to `Today/TodayComponents.swift`, so the Mac compiles History and Today without the live logger.
+6. **Weekly summary.** The Sunday 8 pm notification now gives planned sessions, other sessions, time and days trained, and opens the Week tab when tapped (`NotificationRouter`; the tab is kept in `ChalkTab`). Its numbers are the week as of the last time Chalk refreshed.
+7. **Week in review.** The Week header adds a plain comparison with the week before: time and planned sessions, more or fewer, without judging. A finished week reads as its review; the Mac's Week view shows the same.
+8. **Not yet:** hover values on the Trends charts, a Mac app icon, and a signed Release build in /Applications.
+
 ## Phase 5 (30 November 2026)
 
 1. **Widgets read a snapshot, not the store.** ARCHITECTURE.md section 11 had the widgets reading the shared SwiftData container. Instead the app writes `widget.json` to the App Group (`App/Shared/WidgetSnapshot.swift`, written by `WidgetPublisher`): today as Today shows it (recovery-adjusted, the adjustment's first sentence, the first three exercises), then the next six days as planned, and today's recovery. The phone's store stays where it is (no move into the group container, no migration), ChalkCore stays compiled into the app, and the extension shares only `App/Shared` (colour tokens, the snapshot, the activity attributes). The snapshot is rewritten when Today refreshes, after background refresh and when a workout starts; widgets reload only when it changed. Because it covers a week, the widget rolls over at midnight without the app.

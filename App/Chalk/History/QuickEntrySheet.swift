@@ -49,7 +49,7 @@ struct QuickEntrySheet: View {
             .scrollContentBackground(.hidden)
             .screenBackground()
             .navigationTitle("Add a workout")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { onDone(nil) } }
             }

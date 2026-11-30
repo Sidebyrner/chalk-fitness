@@ -178,8 +178,8 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] In-app plan builder
 
 ### Phase 6: Mac
-- [ ] macOS target: charts, history, plan editing
-- [ ] Weekly summary notification and review polish
+- [x] macOS target: charts, history, plan editing (built; window not yet checked on screen)
+- [x] Weekly summary notification and review polish (tap-to-open not yet seen on a device)
 
 ---
 

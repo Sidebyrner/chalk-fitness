@@ -10,6 +10,8 @@ struct PlanEditorView: View {
     @Query private var plans: [Plan]
 
     @Binding var path: NavigationPath
+    /// On the Mac, sessions open in the column beside the plan instead of being pushed.
+    var open: ((UUID) -> Void)? = nil
     @State private var pendingDelete: PlannedSession?
 
     private var store: Store { Store(context: context) }
@@ -22,7 +24,7 @@ struct PlanEditorView: View {
                 sessionsSection(week)
                 if let minimum = store.minimumSession() {
                     Section {
-                        NavigationLink(value: EditSession(id: minimum.id)) {
+                        sessionLink(minimum.id) {
                             SessionRow(session: minimum, day: nil, isMinimum: true)
                         }
                     } header: {
@@ -41,7 +43,7 @@ struct PlanEditorView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Edit the plan")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .confirmationDialog(pendingDelete.map { "Delete \($0.name)?" } ?? "",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible) {
@@ -87,7 +89,7 @@ struct PlanEditorView: View {
     private func sessionsSection(_ week: PlanWeek) -> some View {
         Section {
             ForEach(training(week)) { session in
-                NavigationLink(value: EditSession(id: session.id)) {
+                sessionLink(session.id) {
                     SessionRow(session: session, day: session.dayOffset, isMinimum: false)
                 }
                 .swipeActions {
@@ -96,7 +98,7 @@ struct PlanEditorView: View {
             }
             Button("Add a session") {
                 let session = store.addSession(toWeek: week.id, day: nil)
-                path.append(EditSession(id: session.id))
+                if let open { open(session.id) } else { path.append(EditSession(id: session.id)) }
             }
             .frame(minHeight: 44)
         } header: {
@@ -108,6 +110,15 @@ struct PlanEditorView: View {
     }
 
     // MARK: Helpers
+
+    @ViewBuilder private func sessionLink<Label: View>(_ id: UUID, @ViewBuilder label: () -> Label) -> some View {
+        if let open {
+            Button { open(id) } label: { label().frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+        } else {
+            NavigationLink(value: EditSession(id: id), label: label)
+        }
+    }
 
     private func training(_ week: PlanWeek) -> [PlannedSession] {
         _ = allSessions.count // re-render when sessions change
@@ -127,9 +138,12 @@ struct PlanEditorView: View {
             })
     }
 
+    /// Reminders belong to the phone; the Mac only edits.
     private func rebuildReminders() {
+        #if os(iOS)
         let store = store
         Task { await Reminders.rebuild(store: store) }
+        #endif
     }
 }
 

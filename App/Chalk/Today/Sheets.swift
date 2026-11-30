@@ -50,7 +50,7 @@ struct RecoverySheet: View {
             .padding(Metrics.margin)
             .screenBackground()
             .navigationTitle("Today's recovery")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
                 guard !ready else { return }
@@ -111,7 +111,7 @@ struct TimeSheet: View {
             .padding(Metrics.margin)
             .screenBackground()
             .navigationTitle("Set a time")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
                 guard !ready else { return }

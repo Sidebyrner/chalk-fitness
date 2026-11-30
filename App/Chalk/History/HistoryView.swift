@@ -38,7 +38,7 @@ struct HistoryView: View {
                 if showsDone {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 }
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) {
                     Button { showQuickEntry = true } label: { Image(systemName: "plus") }
                         .accessibilityLabel("Add a workout")
                 }

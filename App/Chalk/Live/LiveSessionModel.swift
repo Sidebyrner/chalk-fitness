@@ -2,13 +2,6 @@ import Foundation
 import Observation
 import ChalkKit
 
-/// A pending set in the live logger, prefilled from progression.
-struct SetDraft: Equatable {
-    var weight: Double
-    var reps: Int
-    var rpe: Double?
-}
-
 /// Everything a live session needs: which step you are on, the sets not yet
 /// ticked, the rest timer, swaps, and the hangboard timer. Writes go straight to
 /// SwiftData through Store, so a killed app resumes where it stopped.

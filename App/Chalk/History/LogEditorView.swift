@@ -88,7 +88,7 @@ struct LogEditorView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle(log.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .onDisappear { log.updatedAt = .now; store.save() }
         .sheet(item: $editingSet) { set in
             if let exercise = store.exercise(set.exerciseId) {
@@ -233,7 +233,7 @@ struct ClimbEditorSheet: View {
             .padding(Metrics.margin)
             .screenBackground()
             .navigationTitle(climb == nil ? "Add a climb" : "Edit climb")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear {
                 guard !ready else { return }
@@ -277,7 +277,7 @@ struct ExercisePicker: View {
             .screenBackground()
             .searchable(text: $search, prompt: "Find an exercise")
             .navigationTitle("Add an exercise")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }

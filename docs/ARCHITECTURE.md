@@ -34,6 +34,7 @@ App/
   Chalk/         SwiftUI views, one folder per tab plus Live/
   ChalkCore/     Store/ Services/ Sync/ Design/ Seed/
   ChalkWidgets/  widgets and the Live Activity
+  ChalkMac/      the Mac app's shell (sidebar, Today, two-column Plan, Settings); the rest is shared
   Shared/        compiled into both the app and the widgets: colour tokens, the widget snapshot, the Live Activity attributes
 ChalkKit/        Sources/ChalkKit/{Domain,Engine}  Tests/
 server/

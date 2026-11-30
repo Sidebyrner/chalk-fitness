@@ -7,6 +7,7 @@ options:
   bundleIdPrefix: co.connor
   deploymentTarget:
     iOS: "18.0"
+    macOS: "15.0"
   createIntermediateGroups: true
 
 packages:
@@ -88,3 +89,50 @@ targets:
       path: App/ChalkWidgets/ChalkWidgets.entitlements
       properties:
         com.apple.security.application-groups: [group.co.connor.chalk]
+
+  # Phase 6: the Mac app. Same store schema and sync; no HealthKit, widgets, Live
+  # Activity or background refresh, so those services are left out. See DECISIONS.md.
+  ChalkMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: App/ChalkCore
+        excludes:
+          - Services/HealthReader.swift
+          - Services/HealthWorkouts.swift
+          - Services/SessionLiveActivity.swift
+          - Services/BackgroundRefresh.swift
+          - Services/WidgetPublisher.swift
+      - path: App/Shared
+        excludes:
+          - SessionActivityAttributes.swift
+          - WidgetSnapshot.swift
+      - App/ChalkMac
+      - App/Chalk/History
+      - App/Chalk/Trends
+      - App/Chalk/Week
+      - path: App/Chalk/Plan
+        excludes:
+          - PlanView.swift
+      - App/Chalk/Today/TodayParts.swift
+      - App/Chalk/Today/TodayComponents.swift
+    dependencies:
+      - package: ChalkKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk.mac
+        PRODUCT_NAME: Chalk
+        MACOSX_DEPLOYMENT_TARGET: "15.0"
+    info:
+      path: App/ChalkMac/Info.plist
+      properties:
+        CFBundleDisplayName: Chalk
+        LSApplicationCategoryType: public.app-category.healthcare-fitness
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    entitlements:
+      path: App/ChalkMac/ChalkMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.files.user-selected.read-write: true

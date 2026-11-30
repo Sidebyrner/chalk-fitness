@@ -279,7 +279,7 @@ struct PlannedSessionDetail: View {
             .padding(.vertical, 12)
         }
         .screenBackground()
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .fullScreenCover(item: $live) { model in
             LiveSessionView(model: model) { live = nil }
         }

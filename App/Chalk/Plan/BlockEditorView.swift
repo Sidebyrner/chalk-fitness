@@ -34,9 +34,11 @@ struct BlockEditorView: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle(block.type.label)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar {
+            #if os(iOS)
             if !block.type.isClimbing && block.type != .hangboard { EditButton() }
+            #endif
         }
         .sheet(isPresented: $picking) {
             ExercisePicker { exercise in
@@ -227,7 +229,7 @@ struct PlannedExerciseEditor: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle(exercise?.name ?? "Exercise")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 
     private func amount(_ value: Int, _ seconds: Bool) -> String {

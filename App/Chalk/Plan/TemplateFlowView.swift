@@ -42,7 +42,7 @@ struct TemplateFlowView: View {
             }
             .screenBackground()
             .navigationTitle("Start from a template")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .navigationDestination(for: Step.self) { step in
                 switch step {
@@ -108,7 +108,7 @@ private struct DaysStep: View {
         }
         .screenBackground()
         .navigationTitle(template.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .onAppear {
             guard !ready else { return }
             ready = true
@@ -153,7 +153,7 @@ private struct PreviewStep: View {
         }
         .screenBackground()
         .navigationTitle("Preview")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .task {
             guard draft == nil else { return }
             let context = PlanContext(weekdays: days, libraryNames: Set(store.exercises().map(\.name)))

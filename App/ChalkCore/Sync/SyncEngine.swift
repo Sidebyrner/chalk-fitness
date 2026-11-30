@@ -47,6 +47,7 @@ final class SyncEngine {
         cache = [:]
         defer { cache = [:] }
         do {
+            try await joinIfFirstSync(context, client)
             let pushed = try await push(context, client)
             let pulled = try await pull(context, client)
             dedupeScheduled(context)
@@ -69,6 +70,35 @@ final class SyncEngine {
         state = SyncState()
         state.save()
         lastSyncAt = nil
+    }
+
+    // MARK: First sync
+
+    /// A fresh install seeds its own plan and library. When it first meets a server that
+    /// already has a plan, and nothing has been logged on this device, the seed is thrown
+    /// away and the server's data is pulled instead, so a second device joins rather than
+    /// duplicating everything.
+    private func joinIfFirstSync(_ context: ModelContext, _ client: SyncClient) async throws {
+        guard state.cursor == 0, state.hashes.isEmpty else { return }
+        let hasHistory = ((try? context.fetchCount(FetchDescriptor<WorkoutLog>())) ?? 0) > 0
+        guard !hasHistory else { return }
+        var since = 0
+        var serverHasPlan = false
+        repeat {
+            let page = try await client.pull(since: since)
+            serverHasPlan = page.records.contains { ($0["entity"] as? String) == Plan.entity && $0["deletedAt"] is NSNull }
+            if serverHasPlan || !page.more || page.records.isEmpty { break }
+            since = page.cursor
+        } while true
+        guard serverHasPlan else { return }
+        for type in SyncTypes.all { discardUnsynced(type, context: context) }
+        try context.save()
+    }
+
+    private func discardUnsynced<T: Syncable>(_ type: T.Type, context: ModelContext) {
+        for record in (try? context.fetch(FetchDescriptor<T>())) ?? [] where record.rev == nil {
+            context.delete(record)
+        }
     }
 
     // MARK: Push

@@ -21,12 +21,12 @@ final class LiveSessionModel: Identifiable {
     let planned: PlannedSession
     let steps: [SessionStep]
 
-    var index = 0
+    var index = 0 { didSet { if index != oldValue { publishActivity() } } }
     /// Bumped after every write so views re-read logged sets.
-    private(set) var revision = 0
+    private(set) var revision = 0 { didSet { publishActivity() } }
 
     // Rest timer
-    private(set) var restEndsAt: Date?
+    private(set) var restEndsAt: Date? { didSet { if restEndsAt != oldValue { publishActivity() } } }
     private(set) var restLength: TimeInterval = 0
     private(set) var restFinished = 0
 
@@ -51,6 +51,8 @@ final class LiveSessionModel: Identifiable {
         self.steps = steps
         restoreSwaps()
         index = firstUntouchedIndex()
+        publishActivity()
+        WidgetPublisher.publish(store: store)
     }
 
     var current: SessionStep? { steps.indices.contains(index) ? steps[index] : nil }
@@ -235,8 +237,9 @@ final class LiveSessionModel: Identifiable {
     func startRest(seconds: Int, now: Date = .now) {
         guard seconds > 0 else { return }
         let end = now.addingTimeInterval(TimeInterval(seconds))
-        restEndsAt = end
+        // Length first: setting the end publishes the Live Activity, which reads both.
         restLength = TimeInterval(seconds)
+        restEndsAt = end
         restTask?.cancel()
         restTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -366,6 +369,7 @@ final class LiveSessionModel: Identifiable {
         let now = Date.now
         store.finish(log, complete: isComplete, sessionRPE: sessionRPE, notes: notes, now: now)
         updateShoulder(pain: shoulderPain, now: now)
+        SessionLiveActivity.end(logId: log.id, finished: true)
     }
 
     /// S2 and S4: the check-in, then prehab progression from this session's shoulder work.
@@ -403,5 +407,39 @@ final class LiveSessionModel: Identifiable {
         hangTask?.cancel()
         restTask?.cancel()
         store.delete(log, now: .now)
+        SessionLiveActivity.end(logId: log.id, finished: false)
+    }
+
+    // MARK: Live Activity
+
+    /// What the Lock Screen and Dynamic Island show for the current step.
+    var activityState: SessionActivityAttributes.ContentState {
+        let step = current
+        var title = planned.name
+        var progress = ""
+        if let step {
+            switch step.kind {
+            case .exercise:
+                title = exercise(for: step)?.name ?? step.title
+                let done = loggedSets(step).count
+                let total = done + pending(step).count
+                progress = total == 0 ? "" : done >= total ? "All \(total) sets done" : "Set \(done + 1) of \(total)"
+            case .climb:
+                title = step.title
+                let n = climbs().count
+                progress = n == 1 ? "1 climb logged" : "\(n) climbs logged"
+            case .hang:
+                title = step.title
+                let n = hangs().count
+                progress = n == 1 ? "1 hang set logged" : "\(n) hang sets logged"
+            }
+        }
+        return .init(title: title, progress: progress, step: min(index + 1, steps.count), stepCount: steps.count,
+                     restStartedAt: restEndsAt.map { $0.addingTimeInterval(-restLength) }, restEndsAt: restEndsAt)
+    }
+
+    private func publishActivity() {
+        guard log.isOpen else { return }
+        SessionLiveActivity.show(logId: log.id, sessionName: planned.name, startedAt: log.startedAt, state: activityState)
     }
 }

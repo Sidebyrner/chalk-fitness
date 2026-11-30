@@ -87,12 +87,14 @@ struct TodayView: View {
     private func refresh() {
         now = .now
         adapter.run(now: now)
+        WidgetPublisher.publish(store: store, now: now)
         Task {
             // Pull first, so times and plan changes from Claude are in before the engine runs.
             await SyncEngine.shared.sync()
             await RecoveryRefresh.refreshEstimate(store: store, now: now)
             adapter.run(now: now)
             await Reminders.rebuild(store: store, now: now)
+            WidgetPublisher.publish(store: store, now: now)
             await SyncEngine.shared.sync()
         }
     }

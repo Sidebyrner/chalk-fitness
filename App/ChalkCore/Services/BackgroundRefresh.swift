@@ -22,6 +22,7 @@ enum BackgroundRefresh {
         await RecoveryRefresh.refreshEstimate(store: store)
         Adapter(store: store).run()
         await Reminders.rebuild(store: store)
+        WidgetPublisher.publish(store: store)
         await SyncEngine.shared.sync()
     }
 }

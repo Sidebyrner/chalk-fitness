@@ -3,23 +3,31 @@ import SwiftData
 import ChalkKit
 
 /// The plan as written: the weekly split, the minimum workout and the prehab track.
-/// Read-only in Phase 1; Claude edits through MCP from Phase 3, the builder arrives in Phase 5.
+/// Claude writes and edits the plan through MCP; the toolbar opens the in-app builder.
 struct PlanView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \PlannedSession.order) private var sessions: [PlannedSession]
     @Query(sort: \ScheduledSession.date) private var scheduled: [ScheduledSession]
     @Query private var tracks: [PrehabTrack]
+    @Query private var plans: [Plan]
+
+    @State private var path = NavigationPath()
+    @State private var choosingTemplate = false
 
     private var store: Store { Store(context: context) }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let plan = store.activePlan() {
                         content(plan)
                     } else {
-                        Text("No active plan.").foregroundStyle(Color.mute)
+                        Text("No active plan. Start one from a template, or ask Claude to write one.")
+                            .foregroundStyle(Color.mute)
+                        Button("Start from a template") { choosingTemplate = true }
+                            .buttonStyle(.primary)
+                            .padding(.top, 16)
                     }
                 }
                 .padding(.horizontal, Metrics.margin)
@@ -31,7 +39,44 @@ struct PlanView: View {
                     PlannedSessionDetail(session: session)
                 }
             }
+            // Every editor screen is registered here, at the root, and pushed by value through
+            // `path`. Mixing an isPresented destination with value links popped the editor.
+            .navigationDestination(for: EditPlan.self) { _ in PlanEditorView(path: $path) }
+            .navigationDestination(for: EditSession.self) { target in
+                if let session = store.plannedSession(target.id) { SessionEditorView(session: session) }
+            }
+            .navigationDestination(for: EditBlock.self) { target in
+                if let block = block(target.id) { BlockEditorView(block: block) }
+            }
+            .navigationDestination(for: EditExercise.self) { target in
+                if let item = plannedExercise(target.id) { PlannedExerciseEditor(planned: item) }
+            }
+            .sheet(isPresented: $choosingTemplate) { TemplateFlowView() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Edit the plan", systemImage: "square.and.pencil") { path.append(EditPlan()) }
+                            .disabled(store.activePlan() == nil)
+                        Button("Start from a template", systemImage: "square.stack") { choosingTemplate = true }
+                    } label: {
+                        Label("Change the plan", systemImage: "slider.horizontal.3")
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                }
+            }
         }
+    }
+
+    private func block(_ id: UUID) -> PlannedBlock? {
+        var d = FetchDescriptor<PlannedBlock>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? context.fetch(d).first
+    }
+
+    private func plannedExercise(_ id: UUID) -> PlannedExercise? {
+        var d = FetchDescriptor<PlannedExercise>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? context.fetch(d).first
     }
 
     @ViewBuilder private func content(_ plan: Plan) -> some View {
@@ -83,7 +128,7 @@ struct PlanView: View {
             PrehabCard(track: track, stages: store.prehabStages(of: track), store: store)
         }
 
-        Text("This is the starting block. Once the home server is connected, Claude writes and adjusts the plan, and changes show up here.")
+        Text("Claude usually writes and adjusts the plan, and its changes show up here. You can also edit it yourself or start again from a template, from the button at the top.")
             .font(.footnote).foregroundStyle(Color.mute)
             .padding(.top, 20)
     }
@@ -278,3 +323,5 @@ struct PlannedSessionDetail: View {
         }
     }
 }
+
+struct EditPlan: Hashable {}

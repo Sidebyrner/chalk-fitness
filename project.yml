@@ -24,14 +24,16 @@ targets:
   Chalk:
     type: application
     platform: iOS
-    # ChalkCore compiles into the app until the widget extension needs to share
-    # it (Phase 5). See docs/DECISIONS.md.
+    # ChalkCore compiles into the app. The widgets share only App/Shared: they read a
+    # snapshot file from the App Group, never the store. See docs/DECISIONS.md, Phase 5.
     sources:
       - App/Chalk
       - App/ChalkCore
+      - App/Shared
     dependencies:
       - package: ChalkKit
       - sdk: HealthKit.framework
+      - target: ChalkWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk
@@ -50,6 +52,7 @@ targets:
         NSHealthUpdateUsageDescription: >-
           Chalk does not write to Apple Health.
         UIBackgroundModes: [fetch]
+        NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [co.connor.chalk.refresh]
         # The server is normally https on the tailnet; this allows a plain-http server on
         # the local network or this Mac while developing.
@@ -60,3 +63,28 @@ targets:
       properties:
         com.apple.developer.healthkit: true
         com.apple.developer.healthkit.access: []
+        com.apple.security.application-groups: [group.co.connor.chalk]
+
+  ChalkWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - App/ChalkWidgets
+      - App/Shared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: App/ChalkWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Chalk
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: App/ChalkWidgets/ChalkWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.co.connor.chalk]

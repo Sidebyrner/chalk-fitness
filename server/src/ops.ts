@@ -339,7 +339,10 @@ export class Ops {
   plan(planId?: string) {
     const plan = planId ? this.store.get('plans', planId) : this.activePlan();
     if (!plan || plan.deletedAt) throw new UserError(planId ? `No plan ${planId}.` : 'There is no active plan.');
-    const minimum = this.store.where('plannedSessions', 'kind', 'minimum')[0];
+    // Each plan can carry its own 12 minute workout (the app's templates do); prefer this plan's.
+    const weekIds = new Set(this.weeks(plan.id).map((w) => w.id));
+    const minimums = this.store.where('plannedSessions', 'kind', 'minimum');
+    const minimum = minimums.find((s) => weekIds.has(s.data.weekId)) ?? minimums[0];
     return {
       id: plan.id,
       name: plan.data.name,

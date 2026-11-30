@@ -173,9 +173,9 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [ ] See one real workout recorded by the watch, Strava and Whoop arrive as one activity
 
 ### Phase 5: Glanceable
-- [ ] Home and lock screen widgets
-- [ ] Live Activity for the active session
-- [ ] In-app plan builder
+- [x] Home and lock screen widgets (Lock Screen sizes built; not yet seen on a device)
+- [x] Live Activity for the active session
+- [x] In-app plan builder
 
 ### Phase 6: Mac
 - [ ] macOS target: charts, history, plan editing

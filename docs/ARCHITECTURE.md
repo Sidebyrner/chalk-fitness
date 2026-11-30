@@ -34,6 +34,7 @@ App/
   Chalk/         SwiftUI views, one folder per tab plus Live/
   ChalkCore/     Store/ Services/ Sync/ Design/ Seed/
   ChalkWidgets/  widgets and the Live Activity
+  Shared/        compiled into both the app and the widgets: colour tokens, the widget snapshot, the Live Activity attributes
 ChalkKit/        Sources/ChalkKit/{Domain,Engine}  Tests/
 server/
   src/           store.ts ops.ts api.ts mcp.ts auth.ts oauth.ts backup.ts
@@ -126,7 +127,7 @@ Local only. `NotificationScheduler` rebuilds from `ScheduledSession` on every sy
 
 ## 11. Widgets and Live Activity
 
-Widgets read the shared SwiftData container and are reloaded when today's session or its adjustment changes. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`.
+Widgets read a snapshot the app writes to the App Group (`App/Shared/WidgetSnapshot.swift`; see DECISIONS.md, Phase 5), covering today as adjusted and the next six days, and are reloaded when it changes. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`.
 
 ## 12. Privacy and backup
 

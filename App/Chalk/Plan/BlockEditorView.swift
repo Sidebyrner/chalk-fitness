@@ -1,0 +1,236 @@
+import SwiftUI
+import SwiftData
+import ChalkKit
+
+/// One block of a session. Climbing blocks carry a grade and minutes, hangboard blocks
+/// the hang protocol, and the rest an ordered list of exercises.
+struct BlockEditorView: View {
+    @Environment(\.modelContext) private var context
+    @Query(sort: \PlannedExercise.order) private var allPlanned: [PlannedExercise]
+    let block: PlannedBlock
+
+    @State private var picking = false
+
+    private var store: Store { Store(context: context) }
+    private var planned: [PlannedExercise] {
+        allPlanned.filter { $0.blockId == block.id && $0.deletedAt == nil }
+    }
+
+    var body: some View {
+        Form {
+            Section("Notes") {
+                TextField("What to do and how it should feel", text: store.binding(block, \.notes), axis: .vertical)
+            }
+            .listRowBackground(Color.surface)
+
+            if block.type == .hangboard {
+                hangboardSection
+            } else if block.type.isClimbing {
+                climbingSection
+            } else {
+                exercisesSection
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle(block.type.label)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !block.type.isClimbing && block.type != .hangboard { EditButton() }
+        }
+        .sheet(isPresented: $picking) {
+            ExercisePicker { exercise in
+                picking = false
+                store.add(exercise, to: block)
+            }
+        }
+    }
+
+    // MARK: Exercises
+
+    private var exercisesSection: some View {
+        Section {
+            ForEach(planned) { item in
+                let exercise = store.exercise(item.exerciseId)
+                NavigationLink(value: EditExercise(id: item.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 8) {
+                            Text(exercise?.name ?? "Unknown exercise").foregroundStyle(Color.ink)
+                            if let exercise, exercise.shoulderRisk != .none { ShoulderChip() }
+                        }
+                        Text(PlanText.prescription(item, exercise)).font(.footnote.monospacedDigit()).foregroundStyle(Color.mute)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .onMove { from, to in
+                var ordered = planned
+                ordered.move(fromOffsets: from, toOffset: to)
+                store.reorder(ordered)
+            }
+            .onDelete { offsets in
+                for i in offsets { store.delete(planned[i]) }
+            }
+            Button("Add an exercise") { picking = true }
+                .frame(minHeight: 44)
+        } header: {
+            Text("Exercises")
+        } footer: {
+            Text("Tap Edit to reorder. Swipe an exercise to remove it.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Climbing
+
+    private var gradeSystem: GradeSystem { block.type == .routes ? .yds : .vScale }
+
+    private var climbingSection: some View {
+        Section("Target") {
+            Picker("Grade", selection: store.binding(block, \.targetGrade)) {
+                Text("None").tag(String?.none)
+                ForEach(Grades.labels(gradeSystem), id: \.self) { label in
+                    Text(label).tag(String?.some(label))
+                }
+            }
+            .frame(minHeight: 44)
+            intStepper("Minutes", \.targetMinutes, default: 30, range: 5...180, step: 5) {
+                Format.minutes($0)
+            }
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Hangboard
+
+    private var hangboardSection: some View {
+        Section("Protocol") {
+            intStepper("Edge", \.edgeMm, default: 20, range: 6...45, step: 1) { "\($0) mm" }
+            Picker("Grip", selection: Binding(
+                get: { block.grip },
+                set: { grip in
+                    block.gripRaw = grip.rawValue
+                    store.touch(block)
+                })) {
+                ForEach(Grip.allCases, id: \.self) { grip in
+                    Text(grip.label.prefix(1).uppercased() + grip.label.dropFirst()).tag(grip)
+                }
+            }
+            .frame(minHeight: 44)
+            Stepper(value: Binding(
+                get: { block.loadLb ?? 0 },
+                set: { block.loadLb = $0; store.touch(block) }), in: -60...120, step: 2.5) {
+                LabeledContent("Load", value: Format.load(block.loadLb ?? 0, bodyweight: true))
+            }
+            intStepper("Hang", \.hangSeconds, default: 7, range: 3...30, step: 1) { "\($0) sec" }
+            intStepper("Rest between hangs", \.restSeconds, default: 3, range: 0...60, step: 1) { "\($0) sec" }
+            intStepper("Hangs per set", \.reps, default: 6, range: 1...12, step: 1) { "\($0)" }
+            intStepper("Sets", \.sets, default: 4, range: 1...10, step: 1) { "\($0)" }
+            intStepper("Rest between sets", \.setRestSeconds, default: 180, range: 30...600, step: 15) {
+                Format.duration(seconds: $0)
+            }
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    private func intStepper(_ title: String, _ keyPath: ReferenceWritableKeyPath<PlannedBlock, Int?>, default value: Int,
+                            range: ClosedRange<Int>, step: Int, format: @escaping (Int) -> String) -> some View {
+        Stepper(value: Binding(
+            get: { block[keyPath: keyPath] ?? value },
+            set: { block[keyPath: keyPath] = $0; store.touch(block) }), in: range, step: step) {
+            LabeledContent(title, value: format(block[keyPath: keyPath] ?? value))
+        }
+    }
+}
+
+struct EditExercise: Hashable {
+    let id: UUID
+}
+
+/// Sets, reps, effort, rest and progression for one exercise in a block.
+struct PlannedExerciseEditor: View {
+    @Environment(\.modelContext) private var context
+    let planned: PlannedExercise
+
+    private var store: Store { Store(context: context) }
+
+    var body: some View {
+        let exercise = store.exercise(planned.exerciseId)
+        let seconds = exercise?.measure == .seconds
+        Form {
+            if let exercise, exercise.shoulderRisk != .none {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ShoulderChip()
+                        Text(exercise.cautionNote.isEmpty ? "Hard on an AC joint." : exercise.cautionNote)
+                            .font(.subheadline).foregroundStyle(Color.ink)
+                        Text("A pain check-in of 3 or more swaps it for a substitute for 7 days.")
+                            .font(.footnote).foregroundStyle(Color.mute)
+                    }
+                    .padding(.vertical, 4)
+                }
+                .listRowBackground(Color.surface)
+            }
+
+            Section("Prescription") {
+                Stepper(value: store.binding(planned, \.sets), in: 1...10) {
+                    LabeledContent("Sets", value: "\(planned.sets)")
+                }
+                Stepper(value: Binding(
+                    get: { planned.repMin },
+                    set: { value in
+                        planned.repMin = value
+                        if planned.repMax < value { planned.repMax = value }
+                        store.touch(planned)
+                    }), in: 1...600, step: seconds ? 5 : 1) {
+                    LabeledContent(seconds ? "Seconds, from" : "Reps, from", value: amount(planned.repMin, seconds))
+                }
+                Stepper(value: Binding(
+                    get: { planned.repMax },
+                    set: { value in
+                        planned.repMax = max(value, planned.repMin)
+                        store.touch(planned)
+                    }), in: 1...600, step: seconds ? 5 : 1) {
+                    LabeledContent(seconds ? "Seconds, up to" : "Reps, up to", value: amount(planned.repMax, seconds))
+                }
+                Toggle("RPE target", isOn: Binding(
+                    get: { planned.rpeTarget != nil },
+                    set: { on in
+                        planned.rpeTarget = on ? 8 : nil
+                        store.touch(planned)
+                    }))
+                if planned.rpeTarget != nil {
+                    Stepper(value: Binding(
+                        get: { planned.rpeTarget ?? 8 },
+                        set: { planned.rpeTarget = $0; store.touch(planned) }), in: 5...10, step: 0.5) {
+                        LabeledContent("RPE", value: Format.rpe(planned.rpeTarget))
+                    }
+                }
+                Stepper(value: store.binding(planned, \.restSeconds), in: 0...600, step: 15) {
+                    LabeledContent("Rest", value: Format.duration(seconds: planned.restSeconds))
+                }
+            }
+            .listRowBackground(Color.surface)
+
+            Section {
+                Picker("Progression", selection: store.binding(planned, \.progressionRaw)) {
+                    ForEach(PlanText.progressions, id: \.self) { type in
+                        Text(PlanText.progression(type)).tag(type.rawValue)
+                    }
+                }
+                .frame(minHeight: 44)
+            } footer: {
+                Text("How the next session's target moves after this one.")
+            }
+            .listRowBackground(Color.surface)
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle(exercise?.name ?? "Exercise")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func amount(_ value: Int, _ seconds: Bool) -> String {
+        seconds ? Format.duration(seconds: value) : "\(value)"
+    }
+}

@@ -73,9 +73,15 @@ struct Store {
         return weeks[index]
     }
 
-    /// The fallback session that is always one tap away. Lives in the first week.
+    /// The fallback session that is always one tap away. The active plan's own, when it
+    /// has one (a plan from the builder does); otherwise the one an earlier plan left.
     func minimumSession() -> PlannedSession? {
-        all(PlannedSession.self).first { $0.kind == .minimum && $0.deletedAt == nil }
+        let minimums = all(PlannedSession.self).filter { $0.kind == .minimum && $0.deletedAt == nil }
+        if let plan = activePlan() {
+            let weekIds = Set(weeks(of: plan).map(\.id))
+            if let own = minimums.first(where: { weekIds.contains($0.weekId) }) { return own }
+        }
+        return minimums.first
     }
 
     func prehabTrack() -> PrehabTrack? {

@@ -1,0 +1,158 @@
+import SwiftUI
+import SwiftData
+import ChalkKit
+
+/// One session of the plan: what it is, which day, and its blocks in order.
+struct SessionEditorView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \PlannedBlock.order) private var allBlocks: [PlannedBlock]
+    @Query(sort: \PlannedExercise.order) private var allPlanned: [PlannedExercise]
+    let session: PlannedSession
+
+    @State private var confirmDelete = false
+
+    private var store: Store { Store(context: context) }
+    private var isMinimum: Bool { session.kind == .minimum }
+    private var blocks: [PlannedBlock] {
+        allBlocks.filter { $0.sessionId == session.id && $0.deletedAt == nil }
+    }
+
+    var body: some View {
+        Form {
+            detailsSection
+            if !isMinimum { daySection }
+            blocksSection
+            if !isMinimum {
+                Section {
+                    Button("Delete this session", role: .destructive) { confirmDelete = true }
+                        .frame(minHeight: 44)
+                }
+                .listRowBackground(Color.surface)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .screenBackground()
+        .navigationTitle(session.name.isEmpty ? "Session" : session.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { EditButton() }
+        .confirmationDialog("Delete \(session.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete session", role: .destructive) {
+                store.delete(session)
+                rebuildReminders()
+                dismiss()
+            }
+        } message: {
+            Text("It comes off the plan and this week's schedule. Workouts you've logged stay in your history.")
+        }
+    }
+
+    // MARK: Sections
+
+    private var detailsSection: some View {
+        Section("Session") {
+            TextField("Name", text: store.binding(session, \.name))
+            TextField("Detail, such as \"with shoulder work\"", text: store.binding(session, \.detail))
+            if !isMinimum {
+                Picker("Kind", selection: store.binding(session, \.kindRaw)) {
+                    ForEach([SessionKind.lift, .climb, .prehab], id: \.self) { kind in
+                        Text(kind.label).tag(kind.rawValue)
+                    }
+                }
+                Picker("Intensity", selection: store.binding(session, \.intensityRaw)) {
+                    ForEach(Intensity.allCases, id: \.self) { value in
+                        Text(PlanText.intensity(value)).tag(value.rawValue)
+                    }
+                }
+            }
+            Stepper(value: store.binding(session, \.estimatedMinutes), in: 5...240, step: 5) {
+                LabeledContent("Length", value: Format.minutes(session.estimatedMinutes))
+            }
+            TextField("Place", text: store.binding(session, \.place))
+            Toggle("Hard on the shoulder", isOn: store.binding(session, \.stressesShoulder))
+            Toggle("Hard on the fingers", isOn: store.binding(session, \.stressesFingers))
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    private var daySection: some View {
+        Section {
+            Picker("Day", selection: Binding(
+                get: { session.dayOffset },
+                set: { day in
+                    store.assign(session, to: day)
+                    rebuildReminders()
+                })) {
+                Text("Not on a day").tag(Int?.none)
+                ForEach(0..<7, id: \.self) { day in
+                    Text(PlanText.weekday(day)).tag(Int?.some(day))
+                }
+            }
+            .frame(minHeight: 44)
+        } footer: {
+            Text("A session already on that day swaps to this one's old day.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    private var blocksSection: some View {
+        Section {
+            ForEach(blocks) { block in
+                NavigationLink(value: EditBlock(id: block.id)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(block.type.label).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                        Text(summary(block)).font(.footnote).foregroundStyle(Color.mute)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+            .onMove { from, to in
+                var ordered = blocks
+                ordered.move(fromOffsets: from, toOffset: to)
+                store.reorder(ordered)
+            }
+            .onDelete { offsets in
+                for i in offsets { store.delete(blocks[i]) }
+            }
+            Menu {
+                ForEach(BlockType.allCases, id: \.self) { type in
+                    Button(type.label) { store.addBlock(to: session, type: type) }
+                }
+            } label: {
+                Text("Add a block").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+        } header: {
+            Text("Blocks")
+        } footer: {
+            Text("Tap Edit to reorder blocks. Swipe a block to delete it.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Helpers
+
+    private func summary(_ block: PlannedBlock) -> String {
+        if block.type == .hangboard {
+            return "\(block.edgeMm ?? 20) mm \(block.grip.label), \(block.sets ?? 0) sets of \(block.reps ?? 0)"
+        }
+        if block.type.isClimbing {
+            let grade = block.targetGrade.map { "Around \($0)" }
+            let minutes = block.targetMinutes.map { Format.minutes($0) }
+            let line = [grade, minutes].compactMap { $0 }.joined(separator: ", ")
+            return line.isEmpty ? "Climbing" : line
+        }
+        let names = allPlanned
+            .filter { $0.blockId == block.id && $0.deletedAt == nil }
+            .compactMap { store.exercise($0.exerciseId)?.name }
+        return names.isEmpty ? "No exercises yet" : names.joined(separator: ", ")
+    }
+
+    private func rebuildReminders() {
+        let store = store
+        Task { await Reminders.rebuild(store: store) }
+    }
+}
+
+struct EditBlock: Hashable {
+    let id: UUID
+}

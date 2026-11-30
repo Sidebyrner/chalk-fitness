@@ -40,6 +40,13 @@ final class SyncEngine {
     /// Runs one push then pull. Safe to call often; overlapping calls are skipped.
     func sync() async {
         guard phase == .idle, let container, let url = SyncSettings.url, let token = SyncSettings.token else { return }
+        #if DEBUG
+        // Made-up history must never reach the real server. Delete the app to clear it.
+        if DemoHistory.isPresent {
+            lastError = "This device holds demo history, so it doesn't sync. Delete the app to clear it."
+            return
+        }
+        #endif
         phase = .syncing
         defer { phase = .idle }
         let context = container.mainContext

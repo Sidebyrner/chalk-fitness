@@ -100,4 +100,4 @@ Decisions made during the build that change or add to the other docs. Newest fir
 
 9. **Display font not bundled yet.** `Font.display` asks for Bricolage Grotesque and falls back to the system font at the same size. Bundling it needs the font file (OFL, from Google Fonts) added to the app and listed under `UIAppFonts`.
 
-10. **Debug-only demo history.** `DemoHistory` fills two weeks of made-up logs for screenshots when `ChalkDemoHistory` is set in the app's defaults. It is compiled out of release builds.
+10. **Debug-only demo history.** `DemoHistory` fills two weeks of made-up logs for screenshots when `ChalkDemoHistory` is set in the app's defaults. It is compiled out of release builds. It never runs on a device with a server set, and a device that holds demo history refuses to sync (added after a simulator synced its demo history to the real server on 30 November 2026; those records were removed).

@@ -10,12 +10,20 @@ import ChalkKit
 ///   xcrun simctl spawn booted defaults write co.connor.chalk ChalkDemoHistory -bool YES
 @MainActor
 enum DemoHistory {
+    /// Set once demo history is written. Sync refuses to run while it is set, so made-up
+    /// logs never reach the server; deleting the app clears it along with the data.
+    private static let presentKey = "ChalkDemoHistoryPresent"
+    static var isPresent: Bool { UserDefaults.standard.bool(forKey: presentKey) }
+
     static func runIfRequested(_ context: ModelContext, now: Date = .now) {
         simulateMissedSweepIfRequested(context)
         guard UserDefaults.standard.bool(forKey: "ChalkDemoHistory") else { return }
         UserDefaults.standard.set(false, forKey: "ChalkDemoHistory")
+        // Never on a device that syncs: its history is real.
+        guard SyncSettings.url == nil else { return }
         let store = Store(context: context)
         guard store.workoutLogs().isEmpty else { return }
+        UserDefaults.standard.set(true, forKey: presentKey)
         let calendar = store.calendar
 
         let thisWeek = WeekMath.weekStart(for: now, calendar: calendar)

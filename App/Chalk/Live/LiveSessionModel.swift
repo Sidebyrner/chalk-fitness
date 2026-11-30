@@ -1,0 +1,365 @@
+import Foundation
+import Observation
+import ChalkKit
+
+/// A pending set in the live logger, prefilled from progression.
+struct SetDraft: Equatable {
+    var weight: Double
+    var reps: Int
+    var rpe: Double?
+}
+
+/// Everything a live session needs: which step you are on, the sets not yet
+/// ticked, the rest timer, swaps, and the hangboard timer. Writes go straight to
+/// SwiftData through Store, so a killed app resumes where it stopped.
+@Observable
+@MainActor
+final class LiveSessionModel: Identifiable {
+    let id: UUID
+    @ObservationIgnored let store: Store
+    let log: WorkoutLog
+    let planned: PlannedSession
+    let steps: [SessionStep]
+
+    var index = 0
+    /// Bumped after every write so views re-read logged sets.
+    private(set) var revision = 0
+
+    // Rest timer
+    private(set) var restEndsAt: Date?
+    private(set) var restLength: TimeInterval = 0
+    private(set) var restFinished = 0
+
+    // Exercise state
+    // Not tracked: drafts are created lazily while a view reads them. Every real
+    // change bumps `revision`, which is what views observe.
+    @ObservationIgnored private var swaps: [UUID: UUID] = [:]
+    @ObservationIgnored private var drafts: [UUID: [SetDraft]] = [:]
+
+    // Hangboard state
+    private(set) var hangStartedAt: Date?
+    private(set) var hangBlockId: UUID?
+    var hangLoad: [UUID: Double] = [:]
+    private var hangTask: Task<Void, Never>?
+    private var restTask: Task<Void, Never>?
+
+    init(store: Store, log: WorkoutLog, planned: PlannedSession) {
+        self.id = log.id
+        self.store = store
+        self.log = log
+        self.planned = planned
+        self.steps = store.steps(for: planned)
+        restoreSwaps()
+        index = firstUntouchedIndex()
+    }
+
+    var current: SessionStep? { steps.indices.contains(index) ? steps[index] : nil }
+    var isLastStep: Bool { index >= steps.count - 1 }
+
+    func go(to newIndex: Int) {
+        index = min(max(0, newIndex), max(0, steps.count - 1))
+    }
+
+    // MARK: Progress
+
+    func isTouched(_ step: SessionStep) -> Bool {
+        _ = revision
+        switch step.kind {
+        case .exercise: return !loggedSets(step).isEmpty
+        case .climb: return !store.climbs(in: log).isEmpty
+        case .hang: return !store.hangs(in: log).isEmpty
+        }
+    }
+
+    var isComplete: Bool { steps.allSatisfy(isTouched) }
+
+    private func firstUntouchedIndex() -> Int {
+        steps.firstIndex { !isTouched($0) } ?? 0
+    }
+
+    // MARK: Exercises
+
+    /// The exercise actually being done on this step, after any swap.
+    func exercise(for step: SessionStep) -> Exercise? {
+        guard case .exercise(_, let original) = step.kind else { return nil }
+        if let swapped = swaps[step.id], let exercise = store.exercise(swapped) { return exercise }
+        return original
+    }
+
+    func original(for step: SessionStep) -> Exercise? {
+        guard case .exercise(_, let original) = step.kind else { return nil }
+        return original
+    }
+
+    func isSwapped(_ step: SessionStep) -> Bool { swaps[step.id] != nil }
+
+    func substitutes(for step: SessionStep) -> [Exercise] {
+        guard let original = original(for: step) else { return [] }
+        return original.substitutionIds.compactMap(store.exercise)
+    }
+
+    /// Swaps to a substitute, or back to the original when `exerciseId` is nil.
+    /// Sets already logged for the step keep the exercise they were logged as.
+    func swap(_ step: SessionStep, to exerciseId: UUID?) {
+        swaps[step.id] = exerciseId
+        drafts[step.id] = nil
+        revision += 1
+    }
+
+    private func restoreSwaps() {
+        for step in steps {
+            if let substituted = store.sets(in: log).first(where: { $0.plannedExerciseId == step.id && $0.substitutedForExerciseId != nil }) {
+                swaps[step.id] = substituted.exerciseId
+            }
+        }
+    }
+
+    func loggedSets(_ step: SessionStep) -> [SetLog] {
+        _ = revision
+        return store.sets(in: log).filter { $0.plannedExerciseId == step.id }
+    }
+
+    func prescription(_ step: SessionStep) -> Prescription? {
+        guard case .exercise(let planned, _) = step.kind, let exercise = exercise(for: step) else { return nil }
+        return Prescription(sets: planned.sets, repMin: planned.repMin, repMax: planned.repMax,
+                            rpeTarget: planned.rpeTarget, increment: exercise.defaultIncrement,
+                            startingWeight: planned.targetLoadLb)
+    }
+
+    func suggestion(_ step: SessionStep) -> LoadSuggestion? {
+        guard let exercise = exercise(for: step), let p = prescription(step) else { return nil }
+        return Progression.suggest(history: store.history(of: exercise.id, excluding: log.id), prescription: p)
+    }
+
+    func lastTime(_ step: SessionStep) -> SessionSets? {
+        guard let exercise = exercise(for: step) else { return nil }
+        return store.history(of: exercise.id, excluding: log.id, limit: 1).first
+    }
+
+    /// Pending sets for a step, created from the suggestion the first time asked.
+    func pending(_ step: SessionStep) -> [SetDraft] {
+        _ = revision
+        if let existing = drafts[step.id] { return existing }
+        guard case .exercise(let planned, _) = step.kind else { return [] }
+        let count = max(0, planned.sets - loggedSets(step).count)
+        let s = suggestion(step)
+        let draft = SetDraft(weight: s?.weight ?? 0, reps: s?.reps ?? planned.repMin, rpe: planned.rpeTarget)
+        let list = Array(repeating: draft, count: count)
+        drafts[step.id] = list
+        return list
+    }
+
+    func updateDraft(_ step: SessionStep, at i: Int, to value: SetDraft) {
+        var list = pending(step)
+        guard list.indices.contains(i) else { return }
+        list[i] = value
+        // A changed weight carries to the sets after it, which is nearly always what you want.
+        for j in list.indices where j > i { list[j].weight = value.weight }
+        drafts[step.id] = list
+        revision += 1
+    }
+
+    func tick(_ step: SessionStep, draftAt i: Int, now: Date = .now) {
+        guard case .exercise(let planned, let original) = step.kind, let exercise = exercise(for: step) else { return }
+        var list = pending(step)
+        guard list.indices.contains(i) else { return }
+        let draft = list.remove(at: i)
+        drafts[step.id] = list
+        let set = SetLog(workoutLogId: log.id, exerciseId: exercise.id, order: nextOrder(), reps: draft.reps,
+                         weightLb: draft.weight, rpe: draft.rpe, plannedExerciseId: planned.id,
+                         substitutedForExerciseId: exercise.id == original.id ? nil : original.id, loggedAt: now)
+        store.context.insert(set)
+        store.save()
+        revision += 1
+        startRest(seconds: planned.restSeconds, now: now)
+    }
+
+    /// Unticks a logged set: it goes back to the top of the pending list.
+    func untick(_ step: SessionStep, _ set: SetLog) {
+        var list = pending(step)
+        list.insert(SetDraft(weight: set.weightLb, reps: set.reps, rpe: set.rpe), at: 0)
+        drafts[step.id] = list
+        store.softDelete(set)
+        revision += 1
+    }
+
+    func update(_ set: SetLog, to value: SetDraft) {
+        set.weightLb = value.weight
+        set.reps = value.reps
+        set.rpe = value.rpe
+        set.updatedAt = .now
+        store.save()
+        revision += 1
+    }
+
+    func addSet(_ step: SessionStep) {
+        var list = pending(step)
+        let template = list.last
+            ?? loggedSets(step).last.map { SetDraft(weight: $0.weightLb, reps: $0.reps, rpe: $0.rpe) }
+            ?? SetDraft(weight: 0, reps: 8, rpe: nil)
+        list.append(template)
+        drafts[step.id] = list
+        revision += 1
+    }
+
+    func removeDraft(_ step: SessionStep, at i: Int) {
+        var list = pending(step)
+        guard list.indices.contains(i) else { return }
+        list.remove(at: i)
+        drafts[step.id] = list
+        revision += 1
+    }
+
+    /// True when this set would beat every earlier set of the exercise on weight and reps together.
+    func isRecord(_ step: SessionStep, _ value: SetDraft) -> Bool {
+        guard let exercise = exercise(for: step) else { return false }
+        let history = store.allSets(of: exercise.id, excluding: log.id)
+        return Records.isRepRecord(LoggedSet(reps: value.reps, weight: value.weight), history: history)
+    }
+
+    private func nextOrder() -> Int {
+        (store.sets(in: log).map(\.order).max() ?? -1) + 1
+    }
+
+    // MARK: Rest timer
+
+    func startRest(seconds: Int, now: Date = .now) {
+        guard seconds > 0 else { return }
+        let end = now.addingTimeInterval(TimeInterval(seconds))
+        restEndsAt = end
+        restLength = TimeInterval(seconds)
+        restTask?.cancel()
+        restTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, self.restEndsAt == end else { return }
+            self.restFinished += 1
+            self.restEndsAt = nil
+        }
+    }
+
+    func skipRest() {
+        restTask?.cancel()
+        restEndsAt = nil
+    }
+
+    func addRest(_ seconds: Int) {
+        guard let end = restEndsAt else { return }
+        let remaining = Int(end.timeIntervalSinceNow) + seconds
+        startRest(seconds: max(1, remaining))
+    }
+
+    // MARK: Climbing
+
+    func climbs() -> [ClimbLog] {
+        _ = revision
+        return store.climbs(in: log)
+    }
+
+    func logClimb(discipline: ClimbDiscipline, grade: String, attempts: Int, sent: Bool, now: Date = .now) {
+        let order = (store.climbs(in: log).map(\.order).max() ?? -1) + 1
+        store.context.insert(ClimbLog(workoutLogId: log.id, order: order, discipline: discipline, grade: grade,
+                                      attempts: attempts, sent: sent, loggedAt: now))
+        store.save()
+        revision += 1
+    }
+
+    func delete(_ climb: ClimbLog) {
+        store.softDelete(climb)
+        revision += 1
+    }
+
+    // MARK: Hangboard
+
+    func hangs() -> [HangLog] {
+        _ = revision
+        return store.hangs(in: log)
+    }
+
+    func hangProtocol(_ block: PlannedBlock) -> HangProtocol {
+        HangProtocol(hangSeconds: block.hangSeconds ?? 7, restSeconds: block.restSeconds ?? 3, reps: block.reps ?? 6)
+    }
+
+    /// Load for the next set: what you chose, else progression from the last
+    /// session on this edge and grip, else the plan.
+    func load(for block: PlannedBlock) -> Double {
+        if let chosen = hangLoad[block.id] { return chosen }
+        if let last = store.lastHang(edgeMm: block.edgeMm ?? 20, grip: block.grip, excluding: log.id) {
+            return HangProtocol.nextLoad(current: last.loadLb, completedEverything: last.repsDone >= last.repsPlanned)
+        }
+        return block.loadLb ?? 0
+    }
+
+    func lastHangSummary(_ block: PlannedBlock) -> String? {
+        guard let last = store.lastHang(edgeMm: block.edgeMm ?? 20, grip: block.grip, excluding: log.id) else { return nil }
+        let load = Format.load(last.loadLb, bodyweight: true)
+        let done = last.repsDone >= last.repsPlanned
+        return done
+            ? "Last time: \(load), every rep done. Up 5 lb today."
+            : "Last time: \(load), \(last.repsDone) of \(last.repsPlanned) reps. Same load today."
+    }
+
+    var isHanging: Bool { hangStartedAt != nil }
+
+    func startHang(_ block: PlannedBlock, now: Date = .now) {
+        skipRest()
+        hangLoad[block.id] = load(for: block)
+        hangStartedAt = now
+        hangBlockId = block.id
+        let total = hangProtocol(block).totalSeconds
+        hangTask?.cancel()
+        hangTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(total))
+            guard !Task.isCancelled, let self, self.hangBlockId == block.id else { return }
+            self.finishHang(block, at: now.addingTimeInterval(TimeInterval(total)))
+        }
+    }
+
+    /// Ends the set now. Completed reps are what the timer says you finished.
+    func stopHang(_ block: PlannedBlock, now: Date = .now) {
+        hangTask?.cancel()
+        finishHang(block, at: now)
+    }
+
+    func cancelHang() {
+        hangTask?.cancel()
+        hangStartedAt = nil
+        hangBlockId = nil
+    }
+
+    private func finishHang(_ block: PlannedBlock, at end: Date) {
+        guard let started = hangStartedAt else { return }
+        let proto = hangProtocol(block)
+        let done = proto.phase(atElapsed: end.timeIntervalSince(started)).completedReps(of: proto.reps)
+        hangStartedAt = nil
+        hangBlockId = nil
+        guard done > 0 else { return }
+        let order = (store.hangs(in: log).map(\.order).max() ?? -1) + 1
+        store.context.insert(HangLog(workoutLogId: log.id, order: order, edgeMm: block.edgeMm ?? 20, grip: block.grip,
+                                     loadLb: load(for: block), hangSeconds: proto.hangSeconds, restSeconds: proto.restSeconds,
+                                     repsPlanned: proto.reps, repsDone: done, loggedAt: end))
+        store.save()
+        revision += 1
+        if hangs().count < (block.sets ?? 1) {
+            startRest(seconds: block.setRestSeconds ?? 180, now: end)
+        }
+    }
+
+    func delete(_ hang: HangLog) {
+        store.softDelete(hang)
+        revision += 1
+    }
+
+    // MARK: Finish
+
+    func finish(sessionRPE: Int?, notes: String) {
+        hangTask?.cancel()
+        restTask?.cancel()
+        store.finish(log, complete: isComplete, sessionRPE: sessionRPE, notes: notes, now: .now)
+    }
+
+    func discard() {
+        hangTask?.cancel()
+        restTask?.cancel()
+        store.delete(log, now: .now)
+    }
+}

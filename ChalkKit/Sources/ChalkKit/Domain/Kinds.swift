@@ -1,0 +1,142 @@
+import Foundation
+
+// The vocabulary shared by the app, the engine and (later) the server.
+// Raw values are what get stored and synced, so never rename a case's raw value.
+
+public enum SessionKind: String, Codable, Sendable, CaseIterable {
+    case lift, climb, prehab, minimum
+
+    public var label: String {
+        switch self {
+        case .lift: "Lift"
+        case .climb: "Climb"
+        case .prehab: "Prehab"
+        case .minimum: "Minimum"
+        }
+    }
+}
+
+public enum Intensity: String, Codable, Sendable, CaseIterable {
+    case hard, moderate, easy
+}
+
+public enum BlockType: String, Codable, Sendable, CaseIterable {
+    case warmup, mainLift, accessory, shoulderAccessory
+    case limitBoulder, volume, routes, hangboard, board, campus
+    case cooldown
+
+    /// Logged climb by climb rather than set by set.
+    public var isClimbing: Bool {
+        switch self {
+        case .limitBoulder, .volume, .routes, .board: true
+        default: false
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .warmup: "Warm-up"
+        case .mainLift: "Main lift"
+        case .accessory: "Accessory"
+        case .shoulderAccessory: "Shoulder accessory"
+        case .limitBoulder: "Limit boulders"
+        case .volume: "Volume"
+        case .routes: "Routes"
+        case .hangboard: "Hangboard"
+        case .board: "Spray wall"
+        case .campus: "Campus"
+        case .cooldown: "Cool-down"
+        }
+    }
+}
+
+public enum ExerciseCategory: String, Codable, Sendable, CaseIterable {
+    case lift, climbStrength, prehab, mobility
+}
+
+public enum ShoulderRisk: String, Codable, Sendable, CaseIterable {
+    case none, caution, avoid
+}
+
+/// Whether an exercise's sets are counted in reps or held for seconds.
+public enum Measure: String, Codable, Sendable {
+    case reps, seconds
+}
+
+public enum SessionStatus: String, Codable, Sendable, CaseIterable {
+    case planned, inProgress, done, partial, minimum, skipped, missed, dropped
+
+    /// Counts as showing up for consistency.
+    public var counts: Bool {
+        switch self {
+        case .done, .partial, .minimum: true
+        default: false
+        }
+    }
+}
+
+public enum SessionOrigin: String, Codable, Sendable {
+    case plan, claude, user, engine
+}
+
+public enum EntryMode: String, Codable, Sendable {
+    case live, quick
+}
+
+public enum ClimbDiscipline: String, Codable, Sendable, CaseIterable {
+    case boulder, topRope, lead, sprayWall
+
+    public var label: String {
+        switch self {
+        case .boulder: "Boulder"
+        case .topRope: "Top rope"
+        case .lead: "Lead"
+        case .sprayWall: "Spray wall"
+        }
+    }
+
+    public var gradeSystem: GradeSystem {
+        switch self {
+        case .boulder, .sprayWall: .vScale
+        case .topRope, .lead: .yds
+        }
+    }
+}
+
+public enum SendStyle: String, Codable, Sendable {
+    case flash, onsight, redpoint, none
+
+    public var label: String {
+        switch self {
+        case .flash: "Flash"
+        case .onsight: "Onsight"
+        case .redpoint: "Sent"
+        case .none: "Not sent"
+        }
+    }
+
+    /// Style for a climb from what the logger knows: sent or not, and on which go.
+    public static func from(sent: Bool, attempts: Int) -> SendStyle {
+        guard sent else { return .none }
+        return attempts <= 1 ? .flash : .redpoint
+    }
+}
+
+public enum Grip: String, Codable, Sendable, CaseIterable {
+    case halfCrimp, openHand, threeFingerDrag, fullCrimp, sloper, jug
+
+    public var label: String {
+        switch self {
+        case .halfCrimp: "half crimp"
+        case .openHand: "open hand"
+        case .threeFingerDrag: "three-finger drag"
+        case .fullCrimp: "full crimp"
+        case .sloper: "sloper"
+        case .jug: "jug"
+        }
+    }
+}
+
+public enum ProgressionType: String, Codable, Sendable {
+    case doubleProgression, linear, rpeAutoregulated, hangLoadStep, prehabStage, none
+}

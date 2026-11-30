@@ -1,0 +1,43 @@
+# XcodeGen project definition. The .xcodeproj is generated, never edited:
+#
+#   xcodegen generate && open Chalk.xcodeproj
+#
+name: Chalk
+options:
+  bundleIdPrefix: co.connor
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+packages:
+  ChalkKit:
+    path: ChalkKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Chalk:
+    type: application
+    platform: iOS
+    # ChalkCore compiles into the app until the widget extension needs to share
+    # it (Phase 5). See docs/DECISIONS.md.
+    sources:
+      - App/Chalk
+      - App/ChalkCore
+    dependencies:
+      - package: ChalkKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: App/Chalk/Info.plist
+      properties:
+        CFBundleDisplayName: Chalk
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

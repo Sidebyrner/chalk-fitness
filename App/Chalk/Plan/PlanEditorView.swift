@@ -12,6 +12,8 @@ struct PlanEditorView: View {
     @Binding var path: NavigationPath
     /// On the Mac, sessions open in the column beside the plan instead of being pushed.
     var open: ((UUID) -> Void)? = nil
+    /// The session open beside the plan, highlighted in the list (Mac).
+    var selected: UUID? = nil
     @State private var pendingDelete: PlannedSession?
 
     private var store: Store { Store(context: context) }
@@ -40,7 +42,7 @@ struct PlanEditorView: View {
                     .listRowBackground(Color.surface)
             }
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
         .screenBackground()
         .navigationTitle("Edit the plan")
         .inlineTitle()
@@ -76,7 +78,7 @@ struct PlanEditorView: View {
                         Text(session.name).tag(UUID?.some(session.id))
                     }
                 }
-                .frame(minHeight: 44)
+                .touchHeight()
             }
         } header: {
             Text("Weekly split")
@@ -100,7 +102,7 @@ struct PlanEditorView: View {
                 let session = store.addSession(toWeek: week.id, day: nil)
                 if let open { open(session.id) } else { path.append(EditSession(id: session.id)) }
             }
-            .frame(minHeight: 44)
+            .touchHeight()
         } header: {
             Text("Sessions")
         } footer: {
@@ -113,8 +115,16 @@ struct PlanEditorView: View {
 
     @ViewBuilder private func sessionLink<Label: View>(_ id: UUID, @ViewBuilder label: () -> Label) -> some View {
         if let open {
-            Button { open(id) } label: { label().frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
+            Button { open(id) } label: {
+                label()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)
+                    .background(id == selected ? Color.tint : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.horizontal, -8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(id == selected ? .isSelected : [])
         } else {
             NavigationLink(value: EditSession(id: id), label: label)
         }

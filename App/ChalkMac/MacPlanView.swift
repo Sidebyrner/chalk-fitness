@@ -18,10 +18,10 @@ struct MacPlanView: View {
     var body: some View {
         HStack(spacing: 0) {
             NavigationStack(path: $leftPath) {
-                PlanEditorView(path: $leftPath) { id in
+                PlanEditorView(path: $leftPath, open: { id in
                     selected = id
                     rightPath = NavigationPath()
-                }
+                }, selected: selected)
             }
             .frame(minWidth: 340, idealWidth: 380, maxWidth: 440)
 
@@ -36,6 +36,7 @@ struct MacPlanView: View {
                         ContentUnavailableView("Choose a session",
                                                systemImage: "list.bullet.rectangle",
                                                description: Text("Pick a session on the left to edit its blocks and exercises."))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .screenBackground()
                     }
                 }

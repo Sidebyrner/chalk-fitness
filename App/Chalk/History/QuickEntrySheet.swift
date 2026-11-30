@@ -46,7 +46,7 @@ struct QuickEntrySheet: View {
                         .listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden)
+            .formSurface()
             .screenBackground()
             .navigationTitle("Add a workout")
             .inlineTitle()

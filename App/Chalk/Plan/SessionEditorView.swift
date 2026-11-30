@@ -26,12 +26,12 @@ struct SessionEditorView: View {
             if !isMinimum {
                 Section {
                     Button("Delete this session", role: .destructive) { confirmDelete = true }
-                        .frame(minHeight: 44)
+                        .touchHeight()
                 }
                 .listRowBackground(Color.surface)
             }
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
         .screenBackground()
         .navigationTitle(session.name.isEmpty ? "Session" : session.name)
         .inlineTitle()
@@ -92,7 +92,7 @@ struct SessionEditorView: View {
                     Text(PlanText.weekday(day)).tag(Int?.some(day))
                 }
             }
-            .frame(minHeight: 44)
+            .touchHeight()
         } footer: {
             Text("A session already on that day swaps to this one's old day.")
         }

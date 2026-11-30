@@ -83,7 +83,7 @@ struct HistoryView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
     }
 
     private func header(for start: Date, count: Int) -> String {

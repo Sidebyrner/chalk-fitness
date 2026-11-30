@@ -85,7 +85,7 @@ struct LogEditorView: View {
             }
             .listRowBackground(Color.surface)
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
         .screenBackground()
         .navigationTitle(log.name)
         .inlineTitle()
@@ -273,7 +273,7 @@ struct ExercisePicker: View {
                 }
                 .listRowBackground(Color.surface)
             }
-            .scrollContentBackground(.hidden)
+            .formSurface()
             .screenBackground()
             .searchable(text: $search, prompt: "Find an exercise")
             .navigationTitle("Add an exercise")

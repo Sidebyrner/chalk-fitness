@@ -31,7 +31,7 @@ struct TemplateFlowView: View {
                                 Spacer(minLength: 6)
                                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.mute)
                             }
-                            .frame(minHeight: 44)
+                            .touchHeight()
                             .card()
                         }
                         .buttonStyle(.plain)

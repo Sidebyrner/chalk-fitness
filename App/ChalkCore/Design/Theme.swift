@@ -338,3 +338,27 @@ extension View {
         #endif
     }
 }
+
+extension View {
+    /// Forms on Chalk's paper background. On the Mac also the grouped style, so rows sit
+    /// in rounded sections as on the phone instead of the Mac's label-column layout.
+    @ViewBuilder func formSurface() -> some View {
+        #if os(macOS)
+        scrollContentBackground(.hidden).formStyle(.grouped)
+        #else
+        scrollContentBackground(.hidden)
+        #endif
+    }
+}
+
+extension View {
+    /// The 44 pt touch height on iOS; the Mac's pointer needs no padding, and form rows
+    /// keep their native height there.
+    @ViewBuilder func touchHeight() -> some View {
+        #if os(iOS)
+        frame(minHeight: 44)
+        #else
+        self
+        #endif
+    }
+}

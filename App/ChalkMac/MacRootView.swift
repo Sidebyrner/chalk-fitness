@@ -42,6 +42,7 @@ struct MacRootView: View {
                     Label(item.title, systemImage: item.icon).tag(item)
                 }
             }
+            .listStyle(.sidebar)
             .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
             .safeAreaInset(edge: .bottom) { syncStatus }
         } detail: {

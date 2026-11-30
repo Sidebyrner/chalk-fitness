@@ -31,7 +31,7 @@ struct BlockEditorView: View {
                 exercisesSection
             }
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
         .screenBackground()
         .navigationTitle(block.type.label)
         .inlineTitle()
@@ -74,7 +74,7 @@ struct BlockEditorView: View {
                 for i in offsets { store.delete(planned[i]) }
             }
             Button("Add an exercise") { picking = true }
-                .frame(minHeight: 44)
+                .touchHeight()
         } header: {
             Text("Exercises")
         } footer: {
@@ -95,7 +95,7 @@ struct BlockEditorView: View {
                     Text(label).tag(String?.some(label))
                 }
             }
-            .frame(minHeight: 44)
+            .touchHeight()
             intStepper("Minutes", \.targetMinutes, default: 30, range: 5...180, step: 5) {
                 Format.minutes($0)
             }
@@ -118,7 +118,7 @@ struct BlockEditorView: View {
                     Text(grip.label.prefix(1).uppercased() + grip.label.dropFirst()).tag(grip)
                 }
             }
-            .frame(minHeight: 44)
+            .touchHeight()
             Stepper(value: Binding(
                 get: { block.loadLb ?? 0 },
                 set: { block.loadLb = $0; store.touch(block) }), in: -60...120, step: 2.5) {
@@ -220,13 +220,13 @@ struct PlannedExerciseEditor: View {
                         Text(PlanText.progression(type)).tag(type.rawValue)
                     }
                 }
-                .frame(minHeight: 44)
+                .touchHeight()
             } footer: {
                 Text("How the next session's target moves after this one.")
             }
             .listRowBackground(Color.surface)
         }
-        .scrollContentBackground(.hidden)
+        .formSurface()
         .screenBackground()
         .navigationTitle(exercise?.name ?? "Exercise")
         .inlineTitle()

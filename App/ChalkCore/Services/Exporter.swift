@@ -112,12 +112,83 @@ struct Exporter {
                     "repsPlanned": h.repsPlanned, "repsDone": h.repsDone, "loggedAt": iso(h.loggedAt)
                 ]) { $1 }
             },
+            "adaptationEvents": store.all(AdaptationEvent.self).map { e in
+                base(e.id, e.updatedAt, e.rev, e.deletedAt).merging([
+                    "scheduledSessionId": e.scheduledSessionId.uuidString, "createdAt": iso(e.createdAt), "kind": e.kindRaw,
+                    "ruleId": e.ruleId, "inputs": e.inputsJSON, "before": e.beforeJSON, "after": e.afterJSON,
+                    "message": e.message, "undoneAt": e.undoneAt.map(iso) as Any
+                ]) { $1 }
+            },
+            "recoverySnapshots": store.all(RecoverySnapshot.self).map { r in
+                base(r.id, r.updatedAt, r.rev, r.deletedAt).merging([
+                    "date": iso(r.date), "source": r.sourceRaw, "score": r.score, "band": r.bandRaw,
+                    "hrvMs": r.hrvMs as Any, "restingHR": r.restingHR as Any, "sleepSeconds": r.sleepSeconds as Any
+                ]) { $1 }
+            },
             "shoulderCheckIns": store.all(ShoulderCheckIn.self).map { s in
                 base(s.id, s.updatedAt, s.rev, s.deletedAt).merging([
                     "date": iso(s.date), "pain": s.pain, "note": s.note, "workoutLogId": s.workoutLogId?.uuidString as Any
                 ]) { $1 }
             }
         ]
+    }
+
+    // MARK: CSV
+
+    /// One CSV per kind of log, deleted rows left out, ready for a spreadsheet.
+    func csvFiles(now: Date = .now) throws -> [URL] {
+        let stamp = now.formatted(.iso8601.year().month().day())
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("chalk-csv-\(stamp)", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        let logs = store.all(WorkoutLog.self, sortBy: [SortDescriptor(\.startedAt)]).filter { $0.deletedAt == nil }
+        let live = Set(logs.map(\.id))
+        let names = Dictionary(uniqueKeysWithValues: store.all(Exercise.self).map { ($0.id, $0.name) })
+        let byLog = Dictionary(uniqueKeysWithValues: logs.map { ($0.id, $0) })
+        func day(_ id: UUID) -> String { byLog[id].map { iso($0.startedAt) } ?? "" }
+
+        let files: [(String, [String], [[String]])] = [
+            ("workouts", ["id", "started_at", "ended_at", "minutes", "name", "kind", "minimum", "entry", "session_rpe", "notes"],
+             logs.map { [ $0.id.uuidString, iso($0.startedAt), $0.endedAt.map(iso) ?? "", "\($0.minutes)", $0.name, $0.kindRaw,
+                          $0.isMinimum ? "yes" : "no", $0.entryModeRaw, $0.sessionRPE.map(String.init) ?? "", $0.notes ] }),
+            ("sets", ["workout_id", "workout_started_at", "exercise", "order", "reps", "weight_lb", "rpe", "warmup", "swapped_from"],
+             store.all(SetLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
+                 [ $0.workoutLogId.uuidString, day($0.workoutLogId), names[$0.exerciseId] ?? "", "\($0.order)", "\($0.reps)",
+                   Format.weight($0.weightLb), $0.rpe.map(Format.rpe) ?? "", $0.isWarmup ? "yes" : "no",
+                   $0.substitutedForExerciseId.flatMap { names[$0] } ?? "" ] }),
+            ("climbs", ["workout_id", "workout_started_at", "discipline", "grade", "grade_index", "attempts", "sent", "style"],
+             store.all(ClimbLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
+                 [ $0.workoutLogId.uuidString, day($0.workoutLogId), $0.disciplineRaw, $0.gradeLabel, "\($0.gradeIndex)",
+                   "\($0.attempts)", $0.sent ? "yes" : "no", $0.sendStyleRaw ] }),
+            ("hangs", ["workout_id", "workout_started_at", "edge_mm", "grip", "load_lb", "hang_s", "rest_s", "reps_planned", "reps_done"],
+             store.all(HangLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
+                 [ $0.workoutLogId.uuidString, day($0.workoutLogId), "\($0.edgeMm)", $0.gripRaw, Format.weight($0.loadLb),
+                   "\($0.hangSeconds)", "\($0.restSeconds)", "\($0.repsPlanned)", "\($0.repsDone)" ] }),
+            ("recovery", ["date", "source", "score", "band", "sleep_hours", "hrv_ms", "resting_hr"],
+             store.all(RecoverySnapshot.self, sortBy: [SortDescriptor(\.date)]).filter { $0.deletedAt == nil }.map {
+                 [ iso($0.date), $0.sourceRaw, "\($0.score)", $0.bandRaw, $0.sleepSeconds.map { String(format: "%.2f", $0 / 3600) } ?? "",
+                   $0.hrvMs.map { String(format: "%.1f", $0) } ?? "", $0.restingHR.map { String(format: "%.1f", $0) } ?? "" ] }),
+            ("shoulder", ["date", "pain", "note", "workout_id"],
+             store.all(ShoulderCheckIn.self, sortBy: [SortDescriptor(\.date)]).filter { $0.deletedAt == nil }.map {
+                 [ iso($0.date), "\($0.pain)", $0.note, $0.workoutLogId?.uuidString ?? "" ] }),
+            ("changes", ["created_at", "rule", "kind", "message", "undone_at"],
+             store.all(AdaptationEvent.self, sortBy: [SortDescriptor(\.createdAt)]).filter { $0.deletedAt == nil }.map {
+                 [ iso($0.createdAt), $0.ruleId, $0.kindRaw, $0.message, $0.undoneAt.map(iso) ?? "" ] })
+        ]
+
+        return try files.map { name, header, rows in
+            let text = ([header] + rows).map { $0.map(Self.csvField).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
+            let url = folder.appendingPathComponent("\(name).csv")
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        }
+    }
+
+    /// RFC 4180: quote fields holding a comma, quote or line break, doubling quotes.
+    static func csvField(_ value: String) -> String {
+        guard value.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return value }
+        return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 
     private func base(_ id: UUID, _ updatedAt: Date, _ rev: Int?, _ deletedAt: Date?) -> [String: Any] {

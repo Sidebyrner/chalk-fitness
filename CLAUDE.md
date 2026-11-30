@@ -146,13 +146,14 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [ ] Two weeks of real use on a device before Phase 2
 
 ### Phase 2: Recovery and consistency
-- [ ] HealthKit read; estimated recovery from sleep, HRV and resting HR
-- [ ] Adaptation engine in `ChalkKit` passing every vector in `docs/ADAPTATION.md`
-- [ ] "What changed and why" on Today, with undo and "do it as planned"
-- [ ] Missed-session reshuffle
-- [ ] Shoulder check-in and prehab stage progression
-- [ ] Weekly scorecard, streak, PRs
-- [ ] Local reminders from manually set times; CSV export
+- [x] HealthKit read; estimated recovery from sleep, HRV and resting HR (built; not yet checked against real Health data on a device)
+- [x] Typed-in recovery, for the Whoop score until Phase 4
+- [x] Adaptation engine in `ChalkKit` passing every vector in `docs/ADAPTATION.md`
+- [x] "What changed and why" on Today, with undo and "do it as planned"
+- [x] Missed-session reshuffle
+- [x] Shoulder check-in and prehab stage progression
+- [x] Weekly scorecard, streak, PRs
+- [x] Local reminders from manually set times (built; delivery not yet seen on a device); CSV export
 
 ### Phase 3: Server, sync, MCP
 - [ ] `server/` with ops layer, SQLite store, sync API, bearer auth

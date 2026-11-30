@@ -1,0 +1,202 @@
+import SwiftUI
+import SwiftData
+import ChalkKit
+
+// MARK: - Step list
+
+/// The session at a glance: each exercise or block with its target.
+struct StepList: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let steps: [SessionStep]
+
+    /// At accessibility sizes the target moves under the name instead of beside it.
+    private var accessible: Bool { typeSize.isAccessibilitySize }
+    private var layout: AnyLayout {
+        accessible
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                if index > 0 { Divider().overlay(Color.line) }
+                row(step)
+                    .padding(.vertical, 11)
+            }
+        }
+        .card(padding: 16)
+    }
+
+    @ViewBuilder private func row(_ step: SessionStep) -> some View {
+        switch step.kind {
+        case .exercise(let planned, let exercise):
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(exercise.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    if let original = step.substitutedFrom {
+                        Text("In place of \(original.name.lowercased()), while the shoulder settles.").font(.footnote).foregroundStyle(Color.mute)
+                    } else if exercise.shoulderRisk != .none {
+                        Text(exercise.cautionNote).font(.footnote).foregroundStyle(Color.mute)
+                    } else if let note = step.note {
+                        Text(note).font(.footnote).foregroundStyle(Color.mute)
+                    } else if step.block.type == .shoulderAccessory {
+                        Text("Shoulder accessory").font(.footnote).foregroundStyle(Color.mute)
+                    }
+                }
+                if !accessible { Spacer(minLength: 8) }
+                VStack(alignment: accessible ? .leading : .trailing, spacing: 4) {
+                    if exercise.shoulderRisk != .none || step.substitutedFrom != nil { ShoulderChip() }
+                    HStack(spacing: 4) {
+                        if step.targetSets != step.plannedSets {
+                            Text("\(step.plannedSets)").strikethrough().foregroundStyle(Color.mute.opacity(0.7))
+                        }
+                        Text("\(step.targetSets) × \(amount(planned, exercise))")
+                        if let rpe = step.targetRPE, rpe != step.plannedRPE {
+                            Text("@ \(Format.rpe(rpe))")
+                        }
+                    }
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(Color.mute)
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(setsLabel(step, planned, exercise))
+                }
+            }
+        case .climb(let block):
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(step.title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    if let note = step.note ?? (block.notes.isEmpty ? nil : block.notes) {
+                        Text(note).font(.footnote).foregroundStyle(Color.mute)
+                    }
+                }
+                if !accessible { Spacer(minLength: 8) }
+                Text(climbTarget(step, block))
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute).fixedSize()
+            }
+        case .hang(let block):
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Hangboard").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    Text(step.note ?? "\(block.edgeMm ?? 20) mm, \(block.grip.label), \(block.hangSeconds ?? 7) on \(block.restSeconds ?? 3) off")
+                        .font(.footnote).foregroundStyle(Color.mute)
+                }
+                if !accessible { Spacer(minLength: 8) }
+                Text("\(block.sets ?? 1) × \(block.reps ?? 1)")
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute).fixedSize()
+            }
+        }
+    }
+
+    private func amount(_ planned: PlannedExercise, _ exercise: Exercise) -> String {
+        if exercise.measure == .seconds { return Format.duration(seconds: planned.repMax) }
+        return Format.range(planned.repMin, planned.repMax)
+    }
+
+    private func setsLabel(_ step: SessionStep, _ planned: PlannedExercise, _ exercise: Exercise) -> String {
+        var text = "\(step.targetSets) sets of \(amount(planned, exercise))"
+        if step.targetSets != step.plannedSets { text += ", down from \(step.plannedSets)" }
+        if let rpe = step.targetRPE { text += ", RPE \(Format.rpe(rpe))" }
+        return text
+    }
+
+    private func climbTarget(_ step: SessionStep, _ block: PlannedBlock) -> String {
+        [block.targetMinutes.map { "\($0) min" }, step.targetGrade.map { "around \($0)" }]
+            .compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
+// MARK: - Week strip
+
+struct WeekStrip: View {
+    struct Day: Identifiable {
+        enum State { case pending, done, missed, off }
+        let date: Date
+        let kind: SessionKind?
+        let state: State
+        var id: Date { date }
+    }
+
+    let days: [Day]
+    let today: Date
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(days) { day in
+                let isToday = day.date == today
+                VStack(spacing: 4) {
+                    Text(day.date.formatted(.dateTime.weekday(.narrow)))
+                        .font(.caption.weight(isToday ? .bold : .regular))
+                        .foregroundStyle(isToday ? Color.ink : Color.mute)
+                    Text(kindLabel(day))
+                        .font(.caption2)
+                        .foregroundStyle(day.kind == nil ? Color.mute : Color.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    icon(day)
+                        .font(.caption2)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(isToday ? Color.surface : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label(day, isToday: isToday))
+            }
+        }
+        // Seven columns cannot grow past this; each day carries a full spoken label instead.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private func kindLabel(_ day: Day) -> String {
+        if let kind = day.kind { return kind.label }
+        switch day.state {
+        case .missed: return "Missed"
+        case .off: return "Off"
+        default: return "Rest"
+        }
+    }
+
+    @ViewBuilder private func icon(_ day: Day) -> some View {
+        switch day.state {
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good)
+        case .missed: Image(systemName: "minus.circle").foregroundStyle(Color.mute)
+        case .off: Image(systemName: "circle").foregroundStyle(Color.clear)
+        case .pending: Image(systemName: "circle").foregroundStyle(day.kind == nil ? Color.clear : Color.line)
+        }
+    }
+
+    private func label(_ day: Day, isToday: Bool) -> String {
+        var parts = [day.date.formatted(.dateTime.weekday(.wide))]
+        if isToday { parts.append("today") }
+        parts.append(kindLabel(day).lowercased())
+        switch day.state {
+        case .done: parts.append("done")
+        case .missed: parts.append("missed")
+        default: break
+        }
+        return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - Log summary
+
+/// One line describing what a workout contained: "18 sets", "9 climbs, 6 sends".
+@MainActor
+struct LogSummary {
+    let store: Store
+
+    func line(for log: WorkoutLog) -> String {
+        let sets = store.sets(in: log).filter { !$0.isWarmup }.count
+        let climbs = store.climbs(in: log)
+        let hangs = store.hangs(in: log).count
+        var parts: [String] = []
+        if !climbs.isEmpty {
+            let sends = climbs.filter(\.sent).count
+            parts.append("\(climbs.count) climb\(climbs.count == 1 ? "" : "s"), \(sends) send\(sends == 1 ? "" : "s")")
+        }
+        if hangs > 0 { parts.append("\(hangs) hang set\(hangs == 1 ? "" : "s")") }
+        if sets > 0 { parts.append("\(sets) set\(sets == 1 ? "" : "s")") }
+        return parts.isEmpty ? "Nothing logged" : parts.joined(separator: ", ")
+    }
+}

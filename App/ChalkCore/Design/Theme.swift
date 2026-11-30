@@ -333,6 +333,11 @@ enum Format {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
+    static func hoursMinutes(_ hours: Double) -> String {
+        let total = Int((hours * 60).rounded())
+        return "\(total / 60) h \(String(format: "%02d", total % 60))"
+    }
+
     static func minutes(_ m: Int) -> String {
         m >= 60 ? "\(m / 60) h \(String(format: "%02d", m % 60))" : "\(m) min"
     }

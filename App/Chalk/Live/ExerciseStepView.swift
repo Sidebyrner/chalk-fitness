@@ -52,7 +52,13 @@ struct ExerciseStepView: View {
                 if let last = model.lastTime(step) {
                     Text("Last time: \(describe(last, exercise))")
                 }
-                Text("Today: \(planned.sets) sets of \(amount(planned, exercise))\(planned.rpeTarget.map { ", stop at RPE \(Format.rpe($0))" } ?? "").")
+                Text("Today: \(step.targetSets) sets of \(amount(planned, exercise))\(step.targetRPE.map { ", stop at RPE \(Format.rpe($0))" } ?? "").")
+                if step.isAdjusted {
+                    Text("Eased from \(step.plannedSets) sets\(step.plannedRPE.map { " at RPE \(Format.rpe($0))" } ?? "") for today's recovery.")
+                }
+                if let note = step.note {
+                    Text(note)
+                }
                 if planned.progression != .none, exercise.defaultIncrement > 0,
                    let suggestion, let reason = reasonText(suggestion, exercise) {
                     Text(reason)
@@ -105,7 +111,9 @@ struct ExerciseStepView: View {
         if let original = model.original(for: step) {
             if model.isSwapped(step) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("Swapped from \(original.name).")
+                    Text(model.isAutoSwapped(step)
+                         ? "Swapped from \(original.name) while the shoulder settles."
+                         : "Swapped from \(original.name).")
                     Button("Use the original") { model.swap(step, to: nil) }
                         .fontWeight(.semibold)
                         .foregroundStyle(Color.accent)

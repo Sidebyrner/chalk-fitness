@@ -43,12 +43,12 @@ final class LiveSessionModel: Identifiable {
     private var hangTask: Task<Void, Never>?
     private var restTask: Task<Void, Never>?
 
-    init(store: Store, log: WorkoutLog, planned: PlannedSession) {
+    init(store: Store, log: WorkoutLog, planned: PlannedSession, steps: [SessionStep]) {
         self.id = log.id
         self.store = store
         self.log = log
         self.planned = planned
-        self.steps = store.steps(for: planned)
+        self.steps = steps
         restoreSwaps()
         index = firstUntouchedIndex()
     }
@@ -81,17 +81,26 @@ final class LiveSessionModel: Identifiable {
 
     /// The exercise actually being done on this step, after any swap.
     func exercise(for step: SessionStep) -> Exercise? {
-        guard case .exercise(_, let original) = step.kind else { return nil }
+        guard case .exercise(_, let current) = step.kind else { return nil }
         if let swapped = swaps[step.id], let exercise = store.exercise(swapped) { return exercise }
-        return original
+        return current
     }
 
+    /// The exercise the plan wrote, before any swap, automatic or by hand.
     func original(for step: SessionStep) -> Exercise? {
-        guard case .exercise(_, let original) = step.kind else { return nil }
-        return original
+        guard case .exercise(_, let current) = step.kind else { return nil }
+        return step.substitutedFrom ?? current
     }
 
-    func isSwapped(_ step: SessionStep) -> Bool { swaps[step.id] != nil }
+    func isSwapped(_ step: SessionStep) -> Bool {
+        guard let original = original(for: step), let current = exercise(for: step) else { return false }
+        return original.id != current.id
+    }
+
+    /// True when the swap was made by the shoulder rules rather than by hand.
+    func isAutoSwapped(_ step: SessionStep) -> Bool {
+        step.substitutedFrom != nil && swaps[step.id] == nil
+    }
 
     func substitutes(for step: SessionStep) -> [Exercise] {
         guard let original = original(for: step) else { return [] }
@@ -101,7 +110,7 @@ final class LiveSessionModel: Identifiable {
     /// Swaps to a substitute, or back to the original when `exerciseId` is nil.
     /// Sets already logged for the step keep the exercise they were logged as.
     func swap(_ step: SessionStep, to exerciseId: UUID?) {
-        swaps[step.id] = exerciseId
+        swaps[step.id] = exerciseId ?? original(for: step)?.id
         drafts[step.id] = nil
         revision += 1
     }
@@ -141,9 +150,9 @@ final class LiveSessionModel: Identifiable {
         _ = revision
         if let existing = drafts[step.id] { return existing }
         guard case .exercise(let planned, _) = step.kind else { return [] }
-        let count = max(0, planned.sets - loggedSets(step).count)
+        let count = max(0, step.targetSets - loggedSets(step).count)
         let s = suggestion(step)
-        let draft = SetDraft(weight: s?.weight ?? 0, reps: s?.reps ?? planned.repMin, rpe: planned.rpeTarget)
+        let draft = SetDraft(weight: s?.weight ?? planned.targetLoadLb ?? 0, reps: s?.reps ?? planned.repMin, rpe: step.targetRPE)
         let list = Array(repeating: draft, count: count)
         drafts[step.id] = list
         return list
@@ -160,7 +169,7 @@ final class LiveSessionModel: Identifiable {
     }
 
     func tick(_ step: SessionStep, draftAt i: Int, now: Date = .now) {
-        guard case .exercise(let planned, let original) = step.kind, let exercise = exercise(for: step) else { return }
+        guard case .exercise(let planned, _) = step.kind, let exercise = exercise(for: step), let original = original(for: step) else { return }
         var list = pending(step)
         guard list.indices.contains(i) else { return }
         let draft = list.remove(at: i)
@@ -351,10 +360,36 @@ final class LiveSessionModel: Identifiable {
 
     // MARK: Finish
 
-    func finish(sessionRPE: Int?, notes: String) {
+    func finish(sessionRPE: Int?, notes: String, shoulderPain: Int?) {
         hangTask?.cancel()
         restTask?.cancel()
-        store.finish(log, complete: isComplete, sessionRPE: sessionRPE, notes: notes, now: .now)
+        let now = Date.now
+        store.finish(log, complete: isComplete, sessionRPE: sessionRPE, notes: notes, now: now)
+        updateShoulder(pain: shoulderPain, now: now)
+    }
+
+    /// S2 and S4: the check-in, then prehab progression from this session's shoulder work.
+    private func updateShoulder(pain: Int?, now: Date) {
+        if let pain {
+            store.context.insert(ShoulderCheckIn(date: now, pain: pain, workoutLogId: log.id))
+        }
+        guard let track = store.prehabTrack() else { return store.save() }
+        var state = Prehab.State(stage: track.currentStageIndex, cleanInARow: track.cleanSessionsInARow)
+        if let pain {
+            let result = Prehab.afterCheckIn(pain: pain, state: state, on: now, calendar: store.calendar)
+            state = result.state
+            if let until = result.autoUntil { store.settings().shoulderAutoUntil = until }
+        }
+        let shoulderSteps = steps.filter { $0.block.type == .shoulderAccessory }
+        if !shoulderSteps.isEmpty, (pain ?? 0) < Prehab.painThreshold {
+            let hitAll = shoulderSteps.allSatisfy { loggedSets($0).count >= $0.targetSets }
+            let stageCount = store.prehabStages(of: track).count
+            state = Prehab.afterSession(hitAllTargets: hitAll, pain: pain, state: state, stageCount: stageCount)
+        }
+        track.currentStageIndex = state.stage
+        track.cleanSessionsInARow = state.cleanInARow
+        track.updatedAt = now
+        store.save()
     }
 
     func discard() {

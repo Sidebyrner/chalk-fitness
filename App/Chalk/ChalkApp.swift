@@ -33,6 +33,7 @@ struct RootView: View {
         TabView {
             Tab("Today", systemImage: "sun.max") { TodayView() }
             Tab("Plan", systemImage: "list.bullet.rectangle") { PlanView() }
+            Tab("Week", systemImage: "checkmark.seal") { WeekView() }
             Tab("History", systemImage: "clock.arrow.circlepath") { HistoryView() }
         }
     }

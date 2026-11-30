@@ -1,0 +1,265 @@
+import SwiftUI
+import SwiftData
+import ChalkKit
+
+/// The weekly scorecard: planned against done, the four consistency measures,
+/// every change the engine made and why, and records set (CLAUDE.md §6.5).
+struct WeekView: View {
+    @Environment(\.modelContext) private var context
+    @Query(sort: \WorkoutLog.startedAt, order: .reverse) private var logs: [WorkoutLog]
+    @Query(sort: \ScheduledSession.date) private var scheduledAll: [ScheduledSession]
+    @Query(sort: \AdaptationEvent.createdAt) private var events: [AdaptationEvent]
+
+    @State private var offset = 0
+
+    private var store: Store { Store(context: context) }
+    private var calendar: Calendar { store.calendar }
+    private var anchor: Date { calendar.date(byAdding: .day, value: 7 * offset, to: .now) ?? .now }
+    private var start: Date { WeekMath.weekStart(for: anchor, calendar: calendar) }
+    private var end: Date { calendar.date(byAdding: .day, value: 7, to: start) ?? start }
+    private var isCurrent: Bool { offset == 0 }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    tiles.padding(.top, 16)
+                    SectionTitle(text: "Planned and done")
+                    plannedAndDone
+                    changes
+                    records
+                }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.vertical, 12)
+            }
+            .screenBackground()
+        }
+    }
+
+    // MARK: Header
+
+    private var score: Consistency.WeekScore {
+        _ = logs.count + events.count + scheduledAll.count
+        return Stats(store: store).week(containing: anchor)
+    }
+
+    private var header: some View {
+        let s = score
+        let lastDay = calendar.date(byAdding: .day, value: 6, to: start) ?? start
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("\(start.formatted(.dateTime.day().month(.wide))) to \(lastDay.formatted(.dateTime.day().month(.wide)))")
+                    .font(.subheadline).foregroundStyle(Color.mute)
+                Spacer()
+                Button { offset -= 1 } label: { Image(systemName: "chevron.left") }
+                    .frame(width: 44, height: 44)
+                    .accessibilityLabel("Previous week")
+                Button { offset += 1 } label: { Image(systemName: "chevron.right") }
+                    .frame(width: 44, height: 44)
+                    .disabled(isCurrent)
+                    .accessibilityLabel("Next week")
+            }
+            ScreenTitle(text: title(s))
+            Text(subtitle(s))
+                .font(.subheadline).foregroundStyle(Color.mute)
+                .padding(.top, 6)
+        }
+    }
+
+    private func title(_ s: Consistency.WeekScore) -> String {
+        guard s.target > 0 else { return "No plan this week" }
+        let text = "\(Words.number(s.done)) of \(Words.number(s.target).lowercased())"
+        return isCurrent ? text + " so far" : text
+    }
+
+    private func subtitle(_ s: Consistency.WeekScore) -> String {
+        var parts: [String] = []
+        let rested = s.planned - s.target
+        if rested > 0 {
+            parts.append("\(Words.number(rested)) session\(rested == 1 ? "" : "s") came off the target after two low mornings. That doesn't count against you.")
+        }
+        if s.minimum > 0 {
+            parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it" : "they") count.")
+        }
+        if isCurrent, s.target > s.done {
+            parts.append("\(s.target - s.done) to go.")
+        } else if !isCurrent, s.target > s.done {
+            parts.append("\(Words.number(s.target - s.done)) missed.")
+        }
+        return parts.isEmpty ? (isCurrent ? "Nothing more planned this week." : "Every planned session done.") : parts.joined(separator: " ")
+    }
+
+    // MARK: Tiles
+
+    private var tiles: some View {
+        let s = score
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            StatTile(value: "\(s.done)", suffix: " / \(s.target)", label: "Planned sessions done")
+            StatTile(value: "\(Int((s.adherence * 100).rounded()))%", suffix: nil,
+                     label: s.target == s.planned ? "Of the plan" : "Of the adjusted plan")
+            StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes trained")
+            if isCurrent {
+                StatTile(value: "\(Stats(store: store).streak())", suffix: nil, label: "Day streak")
+            } else {
+                StatTile(value: "\(s.trainingDays)", suffix: nil, label: "Days trained")
+            }
+        }
+    }
+
+    // MARK: Planned and done
+
+    private var plannedAndDone: some View {
+        let days = WeekMath.days(ofWeekStarting: start, calendar: calendar)
+        let today = calendar.startOfDay(for: .now)
+        return VStack(spacing: 0) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, day in
+                if i > 0 { Divider().overlay(Color.line) }
+                let planned = scheduledAll.filter { $0.date == day && $0.deletedAt == nil }
+                let done = logs.filter { $0.deletedAt == nil && $0.endedAt != nil && calendar.isDate($0.startedAt, inSameDayAs: day) }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(day.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(.subheadline.weight(.bold))
+                        .frame(width: 40, alignment: .leading)
+                    Text(plannedText(planned))
+                        .font(.subheadline).foregroundStyle(Color.mute)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(doneText(done, planned: planned, isFuture: day > today))
+                        .font(.subheadline.weight(done.isEmpty ? .regular : .semibold))
+                        .foregroundStyle(done.isEmpty ? Color.mute : Color.good)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, 10)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .card()
+    }
+
+    private func plannedText(_ planned: [ScheduledSession]) -> String {
+        let names = planned.compactMap { s -> String? in
+            guard let p = store.plannedSession(s.plannedSessionId) else { return nil }
+            return s.originRaw == SessionOrigin.engine.rawValue ? "\(p.name) (moved)" : p.name
+        }
+        return names.isEmpty ? "Rest" : names.joined(separator: ", ")
+    }
+
+    private func doneText(_ done: [WorkoutLog], planned: [ScheduledSession], isFuture: Bool) -> String {
+        if !done.isEmpty {
+            let plannedNames = Set(planned.compactMap { store.plannedSession($0.plannedSessionId)?.name })
+            return done.map { log in
+                let what = log.isMinimum ? "Minimum" : (plannedNames.contains(log.name) ? "Done" : log.name)
+                return "\(what), \(Format.minutes(log.minutes))"
+            }.joined(separator: "; ")
+        }
+        if planned.contains(where: { $0.status == .dropped }) { return "Off the list" }
+        if planned.contains(where: { $0.status == .missed }) { return "Missed" }
+        return isFuture || planned.isEmpty ? "" : "Not yet"
+    }
+
+    // MARK: Changes
+
+    @ViewBuilder private var changes: some View {
+        let weekEvents = events.filter { $0.deletedAt == nil && $0.createdAt >= start && $0.createdAt < end }
+        if !weekEvents.isEmpty {
+            SectionTitle(text: "What changed, and why")
+            VStack(spacing: 0) {
+                ForEach(Array(weekEvents.enumerated()), id: \.element.id) { i, event in
+                    if i > 0 { Divider().overlay(Color.line) }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(event.message)
+                                .font(.subheadline)
+                                .foregroundStyle(event.isActive ? Color.ink : Color.mute)
+                                .strikethrough(!event.isActive)
+                            Text("\(event.createdAt.formatted(.dateTime.weekday(.wide))), rule \(event.ruleId)\(event.isActive ? "" : ", undone")")
+                                .font(.caption).foregroundStyle(Color.mute)
+                        }
+                        Spacer(minLength: 6)
+                        if event.isActive && isCurrent {
+                            Button("Undo") { Adapter(store: store).undo(event) }
+                                .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
+            }
+            .card()
+        }
+    }
+
+    // MARK: Records
+
+    @ViewBuilder private var records: some View {
+        let found = weekRecords()
+        if !found.isEmpty {
+            SectionTitle(text: "Records")
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(found.enumerated()), id: \.offset) { i, line in
+                    if i > 0 { Divider().overlay(Color.line) }
+                    Text(line).font(.subheadline).foregroundStyle(Color.ink).padding(.vertical, 9)
+                }
+            }
+            .card()
+        }
+    }
+
+    /// Lifting rep records, hardest sends and heaviest completed hangs, each
+    /// against everything logged before this week.
+    private func weekRecords() -> [String] {
+        let all = store.all(SetLog.self).filter { $0.deletedAt == nil && !$0.isWarmup }
+        let liveLogs = Set(logs.filter { $0.deletedAt == nil }.map(\.id))
+        var lines: [String] = []
+
+        let thisWeek = all.filter { liveLogs.contains($0.workoutLogId) && $0.loggedAt >= start && $0.loggedAt < end }
+        for (exerciseId, sets) in Dictionary(grouping: thisWeek, by: \.exerciseId) {
+            guard let exercise = store.exercise(exerciseId), exercise.defaultIncrement > 0 || exercise.isBodyweight else { continue }
+            let before = all.filter { $0.exerciseId == exerciseId && $0.loggedAt < start && liveLogs.contains($0.workoutLogId) }.map(\.asLogged)
+            let best = sets.filter { Records.isRepRecord($0.asLogged, history: before) }
+                .max { Records.estimatedOneRepMax(weight: $0.weightLb, reps: $0.reps) < Records.estimatedOneRepMax(weight: $1.weightLb, reps: $1.reps) }
+            if let best {
+                lines.append("\(exercise.name): \(best.reps) at \(Format.load(best.weightLb, bodyweight: exercise.isBodyweight).lowercased()).")
+            }
+        }
+
+        let climbs = store.all(ClimbLog.self).filter { $0.deletedAt == nil && liveLogs.contains($0.workoutLogId) }
+        for system in GradeSystem.allCases {
+            let mine = climbs.filter { $0.gradeSystemRaw == system.rawValue }
+            let weekBest = mine.filter { $0.loggedAt >= start && $0.loggedAt < end && $0.sent }.max { $0.gradeIndex < $1.gradeIndex }
+            let previous = Records.hardestSend(mine.filter { $0.loggedAt < start }.map { ($0.gradeIndex, $0.sent) })
+            if let weekBest, let previous, weekBest.gradeIndex > previous {
+                lines.append("Hardest \(system == .vScale ? "boulder" : "route") yet: \(weekBest.gradeLabel), \(weekBest.sendStyle.label.lowercased()).")
+            }
+        }
+
+        let hangs = store.all(HangLog.self).filter { $0.deletedAt == nil && liveLogs.contains($0.workoutLogId) && $0.repsDone >= $0.repsPlanned }
+        let weekHang = hangs.filter { $0.loggedAt >= start && $0.loggedAt < end }.max { $0.loadLb < $1.loadLb }
+        if let weekHang {
+            let previous = hangs.filter { $0.loggedAt < start && $0.edgeMm == weekHang.edgeMm && $0.gripRaw == weekHang.gripRaw }.map(\.loadLb).max()
+            if previous.map({ weekHang.loadLb > $0 }) ?? false {
+                lines.append("Heaviest full hang on \(weekHang.edgeMm) mm: \(Format.load(weekHang.loadLb, bodyweight: true).lowercased()).")
+            }
+        }
+        return lines.sorted()
+    }
+}
+
+struct StatTile: View {
+    let value: String
+    let suffix: String?
+    let label: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            (Text(value).font(.system(size: 30, weight: .bold).monospacedDigit())
+             + Text(suffix ?? "").font(.system(size: 17, weight: .semibold).monospacedDigit()))
+                .foregroundStyle(Color.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label).font(.footnote).foregroundStyle(Color.mute)
+        }
+        .card(padding: 14)
+        .accessibilityElement(children: .combine)
+    }
+}

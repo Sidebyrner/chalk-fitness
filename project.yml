@@ -31,6 +31,7 @@ targets:
       - App/ChalkCore
     dependencies:
       - package: ChalkKit
+      - sdk: HealthKit.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk
@@ -41,3 +42,13 @@ targets:
         CFBundleDisplayName: Chalk
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSHealthShareUsageDescription: >-
+          Chalk reads sleep, heart rate variability and resting heart rate to
+          estimate recovery when there is no Whoop score. It never writes to Health.
+        NSHealthUpdateUsageDescription: >-
+          Chalk does not write to Apple Health.
+    entitlements:
+      path: App/Chalk/Chalk.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []

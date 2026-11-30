@@ -166,6 +166,15 @@ struct FinishSheet: View {
     @State private var rpe: Int?
     @State private var notes = ""
     @State private var confirmDiscard = false
+    @State private var pain: Int?
+
+    private var painHint: String {
+        guard let pain else { return "0 is no pain, 10 is the worst. Optional, and it steers the prehab." }
+        if pain >= Prehab.painThreshold {
+            return "Risky moves will swap automatically for a week, and prehab steps back a stage."
+        }
+        return pain <= Prehab.cleanPainMax ? "Good. Clean sessions move the prehab forward." : "Noted. Prehab holds where it is."
+    }
 
     var body: some View {
         NavigationStack {
@@ -182,6 +191,12 @@ struct FinishSheet: View {
                         .font(.footnote).foregroundStyle(Color.mute)
                         .padding(.top, 8)
 
+                    SectionTitle(text: "How's the shoulder?")
+                    PillPicker(options: Array(0...10), selection: Binding(get: { pain ?? -1 }, set: { pain = $0 })) { "\($0)" }
+                    Text(painHint)
+                        .font(.footnote).foregroundStyle(pain.map { $0 >= Prehab.painThreshold } == true ? Color.warn : Color.mute)
+                        .padding(.top, 8)
+
                     SectionTitle(text: "Notes")
                     TextField("Anything worth remembering", text: $notes, axis: .vertical)
                         .lineLimit(3...6)
@@ -189,7 +204,7 @@ struct FinishSheet: View {
                         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
 
                     Button("Save workout") {
-                        model.finish(sessionRPE: rpe, notes: notes)
+                        model.finish(sessionRPE: rpe, notes: notes, shoulderPain: pain)
                         onDone(true)
                     }
                     .buttonStyle(.primary)

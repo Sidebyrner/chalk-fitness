@@ -187,6 +187,7 @@ struct PlannedSessionDetail: View {
     let session: PlannedSession
 
     @State private var live: LiveSessionModel?
+    @State private var timing: ScheduledSession?
 
     var body: some View {
         let store = Store(context: context)
@@ -197,8 +198,24 @@ struct PlannedSessionDetail: View {
                     .filter { !$0.isEmpty }.joined(separator: ", ")) + ".")
                     .font(.subheadline).foregroundStyle(Color.mute)
                     .padding(.top, 6)
+                if let entry = thisWeek(store), entry.status == .planned {
+                    Button { timing = entry } label: {
+                        HStack {
+                            Text("This week, \(entry.date.formatted(.dateTime.weekday(.wide)))")
+                                .foregroundStyle(Color.ink)
+                            Spacer()
+                            Text(entry.startAt.map { $0.formatted(date: .omitted, time: .shortened) } ?? "Add a time")
+                                .foregroundStyle(Color.accent)
+                        }
+                        .font(.subheadline)
+                        .card(padding: 14)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 16)
+                }
+
                 SectionTitle(text: "What you'll do")
-                StepList(steps: store.steps(for: session))
+                StepList(steps: store.substituteRisky(store.steps(for: session), now: .now))
 
                 if logs.contains(where: { $0.isOpen }) {
                     Text("Finish the workout in progress before starting another.")
@@ -221,6 +238,11 @@ struct PlannedSessionDetail: View {
         .fullScreenCover(item: $live) { model in
             LiveSessionView(model: model) { live = nil }
         }
+        .sheet(item: $timing) { TimeSheet(scheduled: $0) }
+    }
+
+    private func thisWeek(_ store: Store) -> ScheduledSession? {
+        store.ensureWeekScheduled(containing: .now).first { $0.plannedSessionId == session.id && $0.status == .planned }
     }
 
     /// Doing a session on another day than planned counts as that week's entry for it.
@@ -231,7 +253,7 @@ struct PlannedSessionDetail: View {
             ? week.first { store.calendar.isDateInToday($0.date) && !$0.status.counts }
             : week.first { $0.plannedSessionId == session.id && !$0.status.counts }
         let log = store.startWorkout(planned: session, scheduled: scheduled, isMinimum: session.kind == .minimum, now: now)
-        live = LiveSessionModel(store: store, log: log, planned: session)
+        live = LiveSessionModel(store: store, log: log, planned: session, steps: store.steps(forLog: log))
     }
 
     private func footnote(_ store: Store) -> String {

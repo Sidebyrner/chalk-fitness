@@ -20,6 +20,10 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Chalk reads sleep, heart rate variability and resting heart rate to estimate recovery when there is no Whoop score. It never writes to Health.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Chalk does not write to Apple Health.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

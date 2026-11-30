@@ -1,0 +1,282 @@
+import Foundation
+import SwiftData
+import ChalkKit
+
+// The engine never rewrites the plan. It writes AdaptationEvents, and the
+// session you actually do is the planned session with its active events applied.
+// This file reads those events and builds that effective session.
+
+enum EventKind: String, Codable {
+    // Recovery (section 4)
+    case scale, swap, minimum, rest
+    // Missed sessions (section 5)
+    case move, merge, attach, drop
+
+    var isRecovery: Bool {
+        switch self {
+        case .scale, .swap, .minimum, .rest: true
+        default: false
+        }
+    }
+}
+
+/// Payloads stored in `afterJSON`.
+struct MergePayload: Codable {
+    var add: [UUID]
+    var remove: [UUID]
+    var fromName: String
+}
+
+struct AttachPayload: Codable {
+    var blockId: UUID
+    var fromName: String
+}
+
+struct SwapPayload: Codable {
+    var other: UUID
+}
+
+struct MovePayload: Codable {
+    var from: UUID
+}
+
+extension AdaptationEvent {
+    var kind: EventKind { EventKind(rawValue: kindRaw) ?? .scale }
+    var isActive: Bool { undoneAt == nil && deletedAt == nil }
+
+    func payload<T: Decodable>(_ type: T.Type) -> T? {
+        try? JSONDecoder().decode(T.self, from: Data(afterJSON.utf8))
+    }
+
+    /// The event this one was created alongside, if any (an attach made by a scale).
+    var parentId: UUID? {
+        (try? JSONDecoder().decode([String: String].self, from: Data(inputsJSON.utf8)))?["parent"].flatMap(UUID.init)
+    }
+}
+
+enum JSON {
+    static func string<T: Encodable>(_ value: T) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return (try? encoder.encode(value)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+}
+
+extension Store {
+    // MARK: Events
+
+    func events(for scheduledId: UUID) -> [AdaptationEvent] {
+        let d = FetchDescriptor<AdaptationEvent>(
+            predicate: #Predicate { $0.scheduledSessionId == scheduledId },
+            sortBy: [SortDescriptor(\.createdAt)])
+        return ((try? context.fetch(d)) ?? []).filter { $0.deletedAt == nil }
+    }
+
+    func activeEvents() -> [AdaptationEvent] {
+        all(AdaptationEvent.self, sortBy: [SortDescriptor(\.createdAt)]).filter(\.isActive)
+    }
+
+    func events(createdFrom start: Date, to end: Date) -> [AdaptationEvent] {
+        let d = FetchDescriptor<AdaptationEvent>(
+            predicate: #Predicate { $0.createdAt >= start && $0.createdAt < end },
+            sortBy: [SortDescriptor(\.createdAt)])
+        return ((try? context.fetch(d)) ?? []).filter { $0.deletedAt == nil }
+    }
+
+    func plannedExercise(_ id: UUID) -> PlannedExercise? {
+        var d = FetchDescriptor<PlannedExercise>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? context.fetch(d).first
+    }
+
+    func block(_ id: UUID) -> PlannedBlock? {
+        var d = FetchDescriptor<PlannedBlock>(predicate: #Predicate { $0.id == id })
+        d.fetchLimit = 1
+        return try? context.fetch(d).first
+    }
+
+    // MARK: Effective steps
+
+    /// The steps of a scheduled session as they stand today.
+    func effectiveSteps(for scheduled: ScheduledSession, now: Date = .now) -> [SessionStep] {
+        guard let planned = plannedSession(scheduled.plannedSessionId) else { return [] }
+        if planned.kind == .minimum { return minimumSteps(now: now) }
+        var steps = steps(for: planned)
+        let events = events(for: scheduled.id).filter(\.isActive)
+
+        for event in events {
+            switch event.kind {
+            case .scale:
+                guard let scaling = event.payload(Scaling.self) else { continue }
+                steps = steps.filter { scaling.keeps($0.block.type) }
+                steps = steps.map { step in
+                    var step = step
+                    switch step.kind {
+                    case .exercise:
+                        let adjusted = scaling.adjust(sets: step.targetSets, rpe: step.targetRPE, block: step.block.type)
+                        step.targetSets = adjusted.sets
+                        step.targetRPE = adjusted.rpe
+                    case .climb(let block) where scaling.limitToVolume && block.type == .limitBoulder:
+                        step.eased = true
+                        step.targetGrade = block.targetGrade.map { Grades.step($0, by: -Scaling.volumeGradeDrop, in: .vScale) }
+                        step.note = "Eased from limit bouldering. Climb smooth, well under your max."
+                    default:
+                        break
+                    }
+                    return step
+                }
+            case .merge:
+                guard let merge = event.payload(MergePayload.self) else { continue }
+                steps.removeAll { merge.remove.contains($0.id) }
+                for id in merge.add {
+                    guard let pe = plannedExercise(id), let ex = exercise(pe.exerciseId), let b = block(pe.blockId) else { continue }
+                    var step = SessionStep(id: pe.id, block: b, kind: .exercise(pe, ex))
+                    step.note = "From \(merge.fromName)"
+                    let insertAt = steps.lastIndex { $0.block.type == .mainLift }.map { $0 + 1 } ?? 0
+                    steps.insert(step, at: insertAt)
+                }
+            case .attach:
+                guard let attach = event.payload(AttachPayload.self), let b = block(attach.blockId) else { continue }
+                var added: [SessionStep] = []
+                if b.type == .hangboard {
+                    added = [SessionStep(id: b.id, block: b, kind: .hang(b))]
+                } else {
+                    added = plannedExercises(of: b).compactMap { pe in
+                        exercise(pe.exerciseId).map { SessionStep(id: pe.id, block: b, kind: .exercise(pe, $0)) }
+                    }
+                }
+                for i in added.indices { added[i].note = "Moved from \(attach.fromName)" }
+                // Hangs go first while fingers are fresh; prehab goes last.
+                if b.type == .hangboard {
+                    let at = steps.firstIndex { $0.block.type != .warmup } ?? steps.count
+                    steps.insert(contentsOf: added, at: at)
+                } else {
+                    steps.append(contentsOf: added)
+                }
+            default:
+                break
+            }
+        }
+        return substituteRisky(steps, now: now)
+    }
+
+    /// S2 and S3: risky exercises swap to their first substitute while the
+    /// shoulder is flagged, and `avoid` exercises always do.
+    func substituteRisky(_ steps: [SessionStep], now: Date) -> [SessionStep] {
+        let auto = (settings().shoulderAutoUntil ?? .distantPast) > now
+        return steps.map { step in
+            guard case .exercise(let planned, let original) = step.kind,
+                  original.shoulderRisk == .avoid || (auto && original.shoulderRisk == .caution),
+                  let sub = original.substitutionIds.first.flatMap(exercise) else { return step }
+            var step = step
+            step.kind = .exercise(planned, sub)
+            step.substitutedFrom = original
+            return step
+        }
+    }
+
+    /// The minimum workout: its own steps, with the shoulder block replaced by
+    /// the current prehab stage, so the 12 minutes always carry the progression.
+    func minimumSteps(now: Date = .now) -> [SessionStep] {
+        guard let minimum = minimumSession() else { return [] }
+        let base = steps(for: minimum)
+        guard let stage = currentPrehabStage(), let shoulderBlock = base.first(where: { $0.block.type == .shoulderAccessory })?.block else {
+            return base
+        }
+        let prehab: [SessionStep] = stage.items.enumerated().compactMap { i, item in
+            guard let ex = exercise(item.exerciseId) else { return nil }
+            // Not inserted: a stable id lets a resumed workout find its logged sets.
+            let pe = PlannedExercise(id: stableId(stage.id, i), blockId: shoulderBlock.id, order: i, exerciseId: ex.id,
+                                     sets: item.sets, repMin: item.amount, repMax: item.amount, targetLoadLb: item.loadLb,
+                                     restSeconds: 30, progression: .prehabStage)
+            var step = SessionStep(id: pe.id, block: shoulderBlock, kind: .exercise(pe, ex))
+            step.note = "Prehab, stage \(stage.index + 1): \(stage.name.lowercased())"
+            return step
+        }
+        return prehab + base.filter { $0.block.type != .shoulderAccessory }
+    }
+
+    func currentPrehabStage() -> PrehabStage? {
+        guard let track = prehabTrack() else { return nil }
+        return prehabStages(of: track).first { $0.index == track.currentStageIndex }
+    }
+
+    /// Steps for a workout being resumed or reviewed.
+    func steps(forLog log: WorkoutLog) -> [SessionStep] {
+        if log.isMinimum { return minimumSteps() }
+        if let id = log.scheduledSessionId, let scheduled = scheduledSession(id), scheduled.plannedSessionId == log.plannedSessionId {
+            return effectiveSteps(for: scheduled)
+        }
+        guard let id = log.plannedSessionId, let planned = plannedSession(id) else { return [] }
+        return substituteRisky(steps(for: planned), now: .now)
+    }
+
+    private func stableId(_ base: UUID, _ index: Int) -> UUID {
+        var bytes = base.uuid
+        bytes.15 = bytes.15 &+ UInt8(truncatingIfNeeded: index + 1)
+        return UUID(uuid: bytes)
+    }
+
+    // MARK: Week sessions for the engine
+
+    func weekSession(_ scheduled: ScheduledSession) -> WeekSession? {
+        guard let planned = plannedSession(scheduled.plannedSessionId) else { return nil }
+        let types = Set(blocks(of: planned).map(\.type))
+        let start = WeekMath.weekStart(for: scheduled.date, calendar: calendar)
+        let day = calendar.dateComponents([.day], from: start, to: scheduled.date).day ?? 0
+        return WeekSession(id: scheduled.id, day: day, kind: planned.kind, intensity: planned.intensity,
+                           priority: planned.priority, stressesShoulder: planned.stressesShoulder,
+                           stressesFingers: planned.stressesFingers, hasMaxHangs: types.contains(.hangboard),
+                           hasLimitBouldering: types.contains(.limitBoulder), status: scheduled.status,
+                           minutes: planned.estimatedMinutes)
+    }
+
+    // MARK: Recovery
+
+    /// The best reading for a day: Whoop over a typed-in score over an estimate.
+    func recovery(on day: Date) -> RecoverySnapshot? {
+        let start = calendar.startOfDay(for: day)
+        let d = FetchDescriptor<RecoverySnapshot>(predicate: #Predicate { $0.date == start })
+        return ((try? context.fetch(d)) ?? [])
+            .filter { $0.deletedAt == nil }
+            .max { ($0.source?.preference ?? 0) < ($1.source?.preference ?? 0) }
+    }
+
+    func reading(on day: Date) -> RecoveryReading? {
+        recovery(on: day).map { snap in
+            RecoveryReading(score: snap.score, sleepHours: snap.sleepSeconds.map { $0 / 3600 }, source: snap.source ?? .estimate)
+        }
+    }
+
+    func thresholds() -> Thresholds {
+        let s = settings()
+        return Thresholds(greenMin: s.recoveryGreenMin, redMax: s.recoveryRedMax, shortSleepHours: s.shortSleepHours)
+    }
+
+    /// Writes or replaces the reading from one source for a day.
+    func saveRecovery(score: Int, sleepHours: Double?, source: RecoverySource, on day: Date,
+                      hrv: Double? = nil, restingHR: Double? = nil) {
+        let start = calendar.startOfDay(for: day)
+        let raw = source.rawValue
+        let d = FetchDescriptor<RecoverySnapshot>(predicate: #Predicate { $0.date == start && $0.sourceRaw == raw })
+        let band = thresholds().band(score)
+        let snap = (try? context.fetch(d).first) ?? {
+            let s = RecoverySnapshot(date: start, source: raw, score: score, band: band.rawValue)
+            context.insert(s)
+            return s
+        }()
+        snap.score = score
+        snap.bandRaw = band.rawValue
+        snap.sleepSeconds = sleepHours.map { $0 * 3600 }
+        snap.hrvMs = hrv
+        snap.restingHR = restingHR
+        snap.deletedAt = nil
+        snap.updatedAt = .now
+        save()
+    }
+}
+
+extension RecoverySnapshot {
+    var source: RecoverySource? { RecoverySource(rawValue: sourceRaw) }
+    var band: Band? { Band(rawValue: bandRaw) }
+}

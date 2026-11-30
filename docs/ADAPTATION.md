@@ -64,7 +64,9 @@ Order of evaluation: R6, R4, R3, R5, R2, R1. The first that applies wins, except
 
 **M6 Prehab.** Prehab is never dropped. When its host session is dropped or missed, it attaches to the next session, or to the minimum workout.
 
-Only one reshuffle is proposed per day. It is applied at once and can be undone.
+Each missed session is reshuffled once, in day order, when it is first marked missed. Every reshuffle is applied at once and can be undone.
+
+**M4 detail.** The least protected of the missed session and the sessions still planned is chosen (climbing above lifting above anything else, then by priority, later days losing ties). If that is the missed session, it is dropped. Otherwise the missed session takes that session's day if §6 allows, and that session is dropped; if §6 does not allow it, the missed session is dropped.
 
 ## 6. Spacing rules (used by R3, M2, M3)
 
@@ -99,23 +101,24 @@ One template per rule, filled with the inputs. Wording follows `DESIGN.md` §6: 
 
 ## 10. Test vectors
 
-Stored as JSON in `shared/vectors/adaptation.json` and run by `ChalkKit` tests. The week used below, unless stated: Mon lift (upper pull, hard, shoulder), Tue climb (limit + max hangs, hard, fingers), Wed rest, Thu lift (lower, moderate), Fri climb (volume, moderate), Sat lift (upper push, hard, shoulder), Sun rest.
+Run as Swift tests in `ChalkKit/Tests/ChalkKitTests/AdaptationTests.swift`, named by vector number (adaptation is phone-only, so nothing else needs them). Vectors 4, 10, 11 and 12 were corrected during Phase 2: as first written they contradicted the spacing rules in §6. The week used below, unless stated: Mon lift (upper pull, hard, shoulder), Tue climb (limit + max hangs, hard, fingers), Wed rest, Thu lift (lower, moderate), Fri climb (volume, moderate), Sat lift (upper push, hard, shoulder), Sun rest.
 
 | # | Given | Expect |
 |---|---|---|
 | 1 | Mon, recovery 78, sleep 7.2 h | No events (R1) |
 | 2 | Mon, recovery 52, sleep 6.2 h | R2: pull-up RPE 8→7, press RPE 8→7; row 3→2 sets, face pull 3→2, external rotation 3→2, curl 2→1 |
 | 3 | Tue, recovery 41 | R2: limit block → volume at max minus 2; hangboard removed; R2a attaches it to Fri |
-| 4 | Tue, recovery 41, Fri already has max hangs done Thu night (invalid spacing) | R2a drops the hangboard block for the week, message says so |
+| 4 | Tue, recovery 45; week is Tue hard climb with hangs, Wed hard climb, Thu moderate climb | No later climbing day keeps 48 hours from a hard finger session; R2a drops the hangs for the week |
 | 5 | Mon, recovery 24, sleep 4.8 h | R3: swap Mon (hard) with Thu (moderate); Thu now upper pull |
 | 6 | Sat, recovery 24, no easier session left | R3: Sat becomes minimum; upper push is missed; M5 drops it on Sun |
 | 7 | Thu 28 (red), Fri 31 (red) | Thu by R3; Fri by R4: rest, session dropped, week target 5→4 |
 | 8 | Mon, recovery 81, sleep 4.5 h | R5: treated as yellow; R2 applied; no set at RPE 9+ |
 | 9 | Mon, no snapshot | R6: no events, "plan stands" note |
-| 10 | Mon missed, Wed free | M2: Mon session moves to Wed, no clock time |
-| 11 | Tue climb missed; Wed free but Thu would make 4 days in a row (Wed, Thu, Fri, Sat) | M2 rejects Wed; climbing does not merge; M4 drops the lowest-priority remaining session and names it |
-| 12 | Mon lift missed, no free day passes §6 | M3: main lifts fold into Thu; Thu sheds accessories to stay within 10 minutes |
-| 13 | Sat missed | M5: dropped at week close; prehab already attached elsewhere by M6 |
+| 10 | Thu missed, today Fri | M2: moves to Sun (Fri, Sat, Sun is three in a row), no clock time |
+| 11 | Tue climb missed, today Wed | Wed and Sun each make four in a row; climbing does not merge; Sat is within 48 hours of Fri's climb; M4 drops the climb |
+| 12 | Mon missed, today Tue | Wed makes five in a row, Sun puts two shoulder days together; M3 folds the main lifts into Thu, which sheds accessories to stay within 10 minutes |
+| 13 | Sat missed, today Sun after 9 pm | M5: dropped |
+| 13b | Custom week: Thu climb (priority 2) missed, today Fri; Fri lift (priority 3), Sat lift (1), Sun lift (2) | M4: the climb takes Fri, and Fri's lift is dropped |
 | 14 | Check-in pain 4 on Mon | S2: `shoulderAutoUntil` = Mon + 7; Sat dips and overhead press substituted; prehab stage 2→1 |
 | 15 | Two clean prehab sessions at stage 2 | S4: stage 3 |
 | 16 | User taps "Do it as planned" after vector 2 | Events marked undone; engine re-run the same day creates no new events |

@@ -10,6 +10,7 @@ import ChalkKit
 @MainActor
 enum DemoHistory {
     static func runIfRequested(_ context: ModelContext, now: Date = .now) {
+        simulateMissedSweepIfRequested(context)
         guard UserDefaults.standard.bool(forKey: "ChalkDemoHistory") else { return }
         UserDefaults.standard.set(false, forKey: "ChalkDemoHistory")
         let store = Store(context: context)
@@ -36,6 +37,23 @@ enum DemoHistory {
             fill(log, planned: planned, store: store, week: entry.date < thisWeek ? 0 : 1)
         }
         store.save()
+    }
+
+    /// Runs the missed-session rules as if it were a later day this week, so moves,
+    /// merges and drops can be checked without waiting:
+    ///
+    ///   xcrun simctl spawn booted defaults write co.connor.chalk ChalkDebugSweepDay -int 4
+    ///
+    /// (0 Monday to 6 Sunday, at 10 am).
+    private static func simulateMissedSweepIfRequested(_ context: ModelContext) {
+        let key = "ChalkDebugSweepDay"
+        guard UserDefaults.standard.object(forKey: key) != nil else { return }
+        let day = UserDefaults.standard.integer(forKey: key)
+        UserDefaults.standard.removeObject(forKey: key)
+        let store = Store(context: context)
+        let start = WeekMath.weekStart(for: .now, calendar: store.calendar)
+        guard let date = store.calendar.date(byAdding: DateComponents(day: day, hour: 10), to: start) else { return }
+        Adapter(store: store).markMissed(now: date)
     }
 
     private static func fill(_ log: WorkoutLog, planned: PlannedSession, store: Store, week: Int) {

@@ -167,8 +167,10 @@ struct Store {
     }
 
     /// Past sessions of one exercise, most recent first, for progression and
-    /// "last time". Excludes the workout in progress.
+    /// "last time". Excludes the workout in progress. Sessions run under a
+    /// recovery adjustment, and minimum workouts, are marked so P4 can skip them.
     func history(of exerciseId: UUID, excluding logId: UUID?, limit: Int = 6) -> [SessionSets] {
+        let adjusted = adjustedLogIds()
         let d = FetchDescriptor<SetLog>(predicate: #Predicate { $0.exerciseId == exerciseId }, sortBy: [SortDescriptor(\.loggedAt, order: .reverse)])
         let sets = ((try? context.fetch(d)) ?? []).filter { $0.deletedAt == nil && $0.workoutLogId != logId }
         var order: [UUID] = []
@@ -178,8 +180,16 @@ struct Store {
             grouped[set.workoutLogId, default: []].append(set)
         }
         return order.prefix(limit).map { id in
-            SessionSets(sets: (grouped[id] ?? []).sorted { $0.order < $1.order }.map(\.asLogged))
+            SessionSets(sets: (grouped[id] ?? []).sorted { $0.order < $1.order }.map(\.asLogged),
+                        wasAdjusted: adjusted.contains(id))
         }
+    }
+
+    func adjustedLogIds() -> Set<UUID> {
+        let scaledScheduled = Set(activeEvents().filter { $0.kind == .scale }.map(\.scheduledSessionId))
+        return Set(workoutLogs().filter { log in
+            log.isMinimum || (log.scheduledSessionId.map(scaledScheduled.contains) ?? false)
+        }.map(\.id))
     }
 
     func allSets(of exerciseId: UUID, excluding logId: UUID?) -> [LoggedSet] {
@@ -258,12 +268,41 @@ struct SessionStep: Identifiable {
 
     let id: UUID
     let block: PlannedBlock
-    let kind: Kind
+    var kind: Kind
+
+    // What today asks for, after any adaptation. Defaults to the plan.
+    var targetSets: Int = 0
+    var targetRPE: Double?
+    var plannedSets: Int = 0
+    var plannedRPE: Double?
+    /// Climbing blocks: the grade to aim for today.
+    var targetGrade: String?
+    /// Shown under the title: "Eased from limit", "From Monday".
+    var note: String?
+    /// Set when a risky exercise was swapped automatically (S2, S3).
+    var substitutedFrom: Exercise?
+    /// A climbing block eased from limit to volume.
+    var eased = false
+
+    init(id: UUID, block: PlannedBlock, kind: Kind) {
+        self.id = id
+        self.block = block
+        self.kind = kind
+        if case .exercise(let planned, _) = kind {
+            targetSets = planned.sets
+            plannedSets = planned.sets
+            targetRPE = planned.rpeTarget
+            plannedRPE = planned.rpeTarget
+        }
+        targetGrade = block.targetGrade
+    }
+
+    var isAdjusted: Bool { targetSets != plannedSets || targetRPE != plannedRPE || eased }
 
     var title: String {
         switch kind {
         case .exercise(_, let exercise): exercise.name
-        case .climb(let block): block.type.label
+        case .climb(let block): eased ? "Volume" : block.type.label
         case .hang: "Hangboard"
         }
     }

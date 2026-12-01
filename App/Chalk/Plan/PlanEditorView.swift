@@ -47,6 +47,8 @@ struct PlanEditorView: View {
         .screenBackground()
         .navigationTitle("Edit the plan")
         .inlineTitle()
+        // Showing again after a session editor closed: an untouched new session goes.
+        .onAppear { if store.pruneUntouchedSessions(olderThan: open == nil ? 0 : 600) > 0 { rebuildReminders() } }
         .confirmationDialog(pendingDelete.map { "Delete \($0.name)?" } ?? "",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                             titleVisibility: .visible) {

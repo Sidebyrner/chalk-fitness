@@ -71,6 +71,10 @@ struct PlanView: View {
                                        path.append(EditSession(id: session.id))
                                    })
             }
+            // Back on the split with nothing pushed: a session added and left empty goes.
+            .onChange(of: path.count) { _, depth in
+                if depth == 0, store.pruneUntouchedSessions() > 0 { rebuildReminders() }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

@@ -33,6 +33,7 @@ enum MacSection: String, CaseIterable, Identifiable {
 /// Sidebar and a wide content area. Syncs on open, every five minutes while the window
 /// is up, and on ⌘R.
 struct MacRootView: View {
+    @Environment(\.modelContext) private var context
     @AppStorage(MacSection.storageKey) private var section: MacSection = .today
     @Environment(\.scenePhase) private var scenePhase
     private let sync = SyncEngine.shared
@@ -73,6 +74,7 @@ struct MacRootView: View {
         }
         .task {
             while !Task.isCancelled {
+                Store(context: context).pruneUntouchedSessions(olderThan: 600)
                 await sync.sync()
                 try? await Task.sleep(for: .seconds(300))
             }

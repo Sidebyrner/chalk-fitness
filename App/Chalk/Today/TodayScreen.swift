@@ -111,6 +111,7 @@ struct TodayView: View {
 
     private func refresh() {
         now = .now
+        store.pruneUntouchedSessions(olderThan: 600, now: now)
         adapter.run(now: now)
         WidgetPublisher.publish(store: store, now: now)
         Task {

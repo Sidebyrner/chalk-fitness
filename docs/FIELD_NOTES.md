@@ -22,4 +22,4 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 - **Where:** Plan tab day menu and the plan editor, iPhone; seen in Claude's `get_week` on 30 November.
 - **How much it mattered:** slowed me; it also shows Claude a session that isn't real.
 - **Idea:** create the session only once it has a name or a move (a draft until then), or remove an untouched one when the editor closes.
-- **Status:** open.
+- **Status:** fixed. A session still called "New session", with no detail, no blocks and no workouts, is removed when you return to the Plan tab or the plan editor, and after 10 minutes when the phone or Mac refreshes (`Store.pruneUntouchedSessions`).

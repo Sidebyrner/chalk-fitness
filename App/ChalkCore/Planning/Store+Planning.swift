@@ -128,12 +128,39 @@ extension Store {
     /// A new, empty training session, on a day if one is given.
     @discardableResult
     func addSession(toWeek weekId: UUID, day: Int?, now: Date = .now) -> PlannedSession {
-        let session = PlannedSession(weekId: weekId, dayOffset: nil, order: 99, name: "New session", kind: .lift,
+        let session = PlannedSession(weekId: weekId, dayOffset: nil, order: 99, name: Self.newSessionName, kind: .lift,
                                      intensity: .moderate, priority: 2, estimatedMinutes: 45, place: "Commercial gym")
         context.insert(session)
         save()
         if let day { assign(session, to: day, now: now) }
         return session
+    }
+
+    /// The name `addSession` gives a session before you've made it yours.
+    static let newSessionName = "New session"
+
+    /// A session added and left as it came: the default name, no detail, nothing in it,
+    /// and never trained. Adding one opens its editor straight away, so backing out used
+    /// to leave these on the plan (docs/FIELD_NOTES.md, 30 November).
+    func isUntouched(_ session: PlannedSession) -> Bool {
+        guard session.deletedAt == nil, session.kind != .minimum,
+              session.name.trimmingCharacters(in: .whitespaces) == Self.newSessionName,
+              session.detail.trimmingCharacters(in: .whitespaces).isEmpty,
+              blocks(of: session).isEmpty else { return false }
+        let id = session.id
+        let logs = (try? context.fetchCount(FetchDescriptor<WorkoutLog>(predicate: #Predicate { $0.plannedSessionId == id }))) ?? 0
+        return logs == 0
+    }
+
+    /// Removes untouched sessions of the active plan. `olderThan` leaves alone one that
+    /// may still be open in an editor on another screen or device.
+    @discardableResult
+    func pruneUntouchedSessions(olderThan age: TimeInterval = 0, now: Date = .now) -> Int {
+        guard let plan = activePlan() else { return 0 }
+        let stale = weeks(of: plan).flatMap { sessions(inWeek: $0.id) }
+            .filter { now.timeIntervalSince($0.updatedAt) >= age && isUntouched($0) }
+        for session in stale { delete(session, now: now) }
+        return stale.count
     }
 
     /// Soft-deletes a session with its blocks and planned exercises. This week's

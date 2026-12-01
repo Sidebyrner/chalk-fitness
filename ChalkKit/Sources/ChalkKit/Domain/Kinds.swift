@@ -23,12 +23,16 @@ public enum Intensity: String, Codable, Sendable, CaseIterable {
 public enum BlockType: String, Codable, Sendable, CaseIterable {
     case warmup, mainLift, accessory, shoulderAccessory
     case limitBoulder, volume, routes, hangboard, board, campus
+    /// A structured climbing circuit: 4x4s, on-the-minute, ARC, intervals (Circuit).
+    case circuit
+    /// Climb what you like and log it as you go.
+    case openClimb
     case cooldown
 
     /// Logged climb by climb rather than set by set.
     public var isClimbing: Bool {
         switch self {
-        case .limitBoulder, .volume, .routes, .board: true
+        case .limitBoulder, .volume, .routes, .board, .circuit, .openClimb: true
         default: false
         }
     }
@@ -45,6 +49,8 @@ public enum BlockType: String, Codable, Sendable, CaseIterable {
         case .hangboard: "Hangboard"
         case .board: "Spray wall"
         case .campus: "Campus"
+        case .circuit: "Circuit"
+        case .openClimb: "Open climbing"
         case .cooldown: "Cool-down"
         }
     }

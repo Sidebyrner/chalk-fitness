@@ -61,30 +61,40 @@ extension Intensity {
 public enum Spacing {
     public static let maxDaysInARow = 3
 
-    /// Whether `session` may sit on `day`, given the rest of the week. The session
-    /// itself is ignored wherever else it appears in `week`.
-    public static func allows(_ session: WeekSession, on day: Int, in week: [WeekSession]) -> Bool {
-        let others = week.filter { $0.id != session.id && $0.isTrainingDay }
+    /// Why a session can't sit on a day, so the plan editor can say so.
+    public enum Conflict: Sendable, Equatable {
+        /// Within 48 hours of another finger session, one of them hard. `with` is its day.
+        case fingers(with: Int)
+        /// Back to back with another shoulder-heavy day.
+        case shoulder(with: Int)
+        /// It would make more than three training days in a row.
+        case tooManyInARow(Int)
+    }
 
-        // 48 hours between finger sessions when either one is hard.
+    /// The first rule `session` would break on `day`, or nil when it fits. The session
+    /// itself is ignored wherever else it appears in `week`.
+    public static func conflict(_ session: WeekSession, on day: Int, in week: [WeekSession]) -> Conflict? {
+        let others = week.filter { $0.id != session.id && $0.isTrainingDay }
         if session.stressesFingers {
             for other in others where other.stressesFingers && (other.intensity == .hard || session.intensity == .hard) {
-                if abs(other.day - day) < 2 { return false }
+                if abs(other.day - day) < 2 { return .fingers(with: other.day) }
             }
         }
-
-        // No shoulder-heavy days back to back.
         if session.stressesShoulder {
             for other in others where other.stressesShoulder && abs(other.day - day) <= 1 {
-                return false
+                return .shoulder(with: other.day)
             }
         }
-
-        // No more than three training days in a row.
         let days = Set(others.map(\.day)).union([day])
         var start = day, end = day
         while days.contains(start - 1) { start -= 1 }
         while days.contains(end + 1) { end += 1 }
-        return end - start + 1 <= maxDaysInARow
+        let run = end - start + 1
+        return run > maxDaysInARow ? .tooManyInARow(run) : nil
+    }
+
+    /// Whether `session` may sit on `day`, given the rest of the week.
+    public static func allows(_ session: WeekSession, on day: Int, in week: [WeekSession]) -> Bool {
+        conflict(session, on: day, in: week) == nil
     }
 }

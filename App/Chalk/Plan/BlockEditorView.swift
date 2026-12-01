@@ -25,6 +25,8 @@ struct BlockEditorView: View {
 
             if block.type == .hangboard {
                 hangboardSection
+            } else if block.type == .circuit {
+                circuitSection
             } else if block.type.isClimbing {
                 climbingSection
             } else {
@@ -100,6 +102,38 @@ struct BlockEditorView: View {
             intStepper("Minutes", \.targetMinutes, default: 30, range: 5...180, step: 5) {
                 Format.minutes($0)
             }
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Circuit
+
+    private var circuitSection: some View {
+        Section {
+            Picker("Style", selection: Binding(get: { block.circuitStyle }, set: { block.circuitRaw = $0.rawValue; store.touch(block) })) {
+                ForEach(CircuitStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .touchHeight()
+            Picker("Grade", selection: store.binding(block, \.targetGrade)) {
+                Text("None").tag(String?.none)
+                ForEach(Grades.labels(.vScale), id: \.self) { Text($0).tag(String?.some($0)) }
+            }
+            .touchHeight()
+            intStepper("Rounds", \.sets, default: 4, range: 1...12, step: 1) { "\($0)" }
+            intStepper(block.circuitStyle == .timed ? "Intervals a round" : "Problems a round", \.reps, default: 4, range: 1...30, step: 1) { "\($0)" }
+            if block.circuitStyle != .rounds {
+                intStepper(block.circuitStyle == .everyInterval ? "Every" : "Climbing time", \.hangSeconds, default: 60, range: 15...3600, step: 15) {
+                    Format.duration(seconds: $0)
+                }
+            }
+            if block.circuitStyle == .timed {
+                intStepper("Rest between intervals", \.restSeconds, default: 60, range: 0...900, step: 15) { Format.duration(seconds: $0) }
+            }
+            intStepper("Rest between rounds", \.setRestSeconds, default: 240, range: 0...1200, step: 30) { Format.duration(seconds: $0) }
+        } header: {
+            Text("Circuit")
+        } footer: {
+            Text(block.circuitLine + ". Rounds: climb the problems back to back, then rest. On the minute: start a problem at the top of each interval. Timed: climb and rest on the clock.")
         }
         .listRowBackground(Color.surface)
     }

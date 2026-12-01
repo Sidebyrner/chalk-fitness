@@ -15,8 +15,11 @@ import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
 export const SESSION_KINDS = ['lift', 'climb', 'prehab', 'minimum'] as const;
 export const INTENSITIES = ['hard', 'moderate', 'easy'] as const;
 export const BLOCK_TYPES = [
-  'warmup', 'mainLift', 'accessory', 'shoulderAccessory', 'limitBoulder', 'volume', 'routes', 'hangboard', 'board', 'campus', 'cooldown',
+  'warmup', 'mainLift', 'accessory', 'shoulderAccessory', 'limitBoulder', 'volume', 'routes', 'hangboard', 'board', 'campus',
+  'circuit', 'openClimb', 'cooldown',
 ] as const;
+/** How a climbing circuit runs (ADAPTATION.md section 13). Mirrors ChalkKit `CircuitStyle`. */
+export const CIRCUIT_STYLES = ['rounds', 'everyInterval', 'timed'] as const;
 export const PROGRESSIONS = ['doubleProgression', 'overload', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
 export const CATEGORIES = ['lift', 'climbStrength', 'prehab', 'mobility'] as const;
 export const RISKS = ['none', 'caution', 'avoid'] as const;
@@ -60,6 +63,15 @@ export interface BlockSpec {
     reps: number;
     sets: number;
     setRestSeconds?: number;
+  } | null;
+  /** Circuit blocks: style, rounds, problems or intervals per round, and timing. */
+  circuit?: {
+    style: (typeof CIRCUIT_STYLES)[number];
+    rounds: number;
+    perRound: number;
+    workSeconds?: number;
+    restSeconds?: number;
+    roundRestSeconds?: number;
   } | null;
   exercises?: ExerciseSpec[];
 }
@@ -182,6 +194,9 @@ export class Ops {
         targetMinutes: b.data.targetMinutes ?? undefined,
         hang: b.data.type === 'hangboard'
           ? { edgeMm: b.data.edgeMm, grip: b.data.grip, loadLb: b.data.loadLb, hangSeconds: b.data.hangSeconds, restSeconds: b.data.restSeconds, reps: b.data.reps, sets: b.data.sets, setRestSeconds: b.data.setRestSeconds }
+          : undefined,
+        circuit: b.data.type === 'circuit'
+          ? { style: b.data.circuit ?? 'rounds', rounds: b.data.sets, perRound: b.data.reps, workSeconds: b.data.hangSeconds ?? undefined, restSeconds: b.data.restSeconds ?? undefined, roundRestSeconds: b.data.setRestSeconds ?? undefined }
           : undefined,
         exercises: this.plannedExercises(b.id).map((pe) => {
           const ex = this.store.get('exercises', pe.data.exerciseId);
@@ -708,12 +723,18 @@ export class Ops {
       const blockId = newId();
       const h = b.hang;
       if (b.type === 'hangboard' && !h) throw new UserError('A hangboard block needs hang: {edgeMm, grip, hangSeconds, restSeconds, reps, sets}.');
+      const c = b.type === 'circuit' ? b.circuit : null;
+      if (b.type === 'circuit' && !c) throw new UserError('A circuit block needs circuit: {style, rounds, perRound, workSeconds?, restSeconds?, roundRestSeconds?}.');
+      if (c && c.style !== 'rounds' && !c.workSeconds) throw new UserError('On-the-minute and timed circuits need workSeconds.');
+      // Circuits share the hangboard timing fields: rounds in sets, per round in reps, work in hangSeconds.
       this.put('plannedBlocks', blockId, {
         sessionId: id, order: bi, type: b.type, notes: b.notes ?? '',
         targetGrade: b.targetGrade ?? null, targetMinutes: b.targetMinutes ?? null,
         edgeMm: h?.edgeMm ?? null, grip: h?.grip ?? null, loadLb: h?.loadLb ?? (h ? 0 : null),
-        hangSeconds: h?.hangSeconds ?? null, restSeconds: h?.restSeconds ?? null, reps: h?.reps ?? null,
-        sets: h?.sets ?? null, setRestSeconds: h ? (h.setRestSeconds ?? 180) : null, deletedAt: null,
+        hangSeconds: h?.hangSeconds ?? c?.workSeconds ?? null, restSeconds: h?.restSeconds ?? c?.restSeconds ?? null,
+        reps: h?.reps ?? c?.perRound ?? null, sets: h?.sets ?? c?.rounds ?? null,
+        setRestSeconds: h ? (h.setRestSeconds ?? 180) : c ? (c.roundRestSeconds ?? 240) : null,
+        circuit: c?.style ?? null, deletedAt: null,
       });
       (b.exercises ?? []).forEach((e, ei) => {
         this.put('plannedExercises', newId(), {

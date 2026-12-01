@@ -66,8 +66,10 @@ struct StepList: View {
         case .climb(let block):
             layout {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(step.title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                    if let note = step.note ?? (block.notes.isEmpty ? nil : block.notes) {
+                    Text(block.type == .circuit ? block.circuitTitle : step.title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    if block.type == .circuit {
+                        Text(block.circuitLine).font(.footnote).foregroundStyle(Color.mute)
+                    } else if let note = step.note ?? (block.notes.isEmpty ? nil : block.notes) {
                         Text(note).font(.footnote).foregroundStyle(Color.mute)
                     }
                 }
@@ -102,7 +104,8 @@ struct StepList: View {
     }
 
     private func climbTarget(_ step: SessionStep, _ block: PlannedBlock) -> String {
-        [block.targetMinutes.map { "\($0) min" }, step.targetGrade.map { "around \($0)" }]
+        if block.type == .circuit { return step.targetGrade.map { "around \($0)" } ?? "\(block.circuit.estimatedMinutes) min" }
+        return [block.targetMinutes.map { "\($0) min" }, step.targetGrade.map { "around \($0)" }]
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

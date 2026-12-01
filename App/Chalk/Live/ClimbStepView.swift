@@ -93,7 +93,7 @@ struct ClimbStepView: View {
     }
 
     private func log(sent: Bool) {
-        model.logClimb(discipline: discipline, grade: grade, attempts: attempts, sent: sent)
+        model.logClimb(discipline: discipline, grade: grade, attempts: attempts, sent: sent, block: block)
         attempts = 1
         logged += 1
     }

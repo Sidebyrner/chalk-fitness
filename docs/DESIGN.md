@@ -118,6 +118,12 @@ Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
 - **Trends:** "Strength by movement": each movement's weekly best estimated max as a change from its first week, up to five, in accent, good, bad, ink and mute (accent and warn match in dark mode), with one finding line over four weeks.
 - **Plan editor:** a Training block section: one picker per week, add or remove a week, the Monday it counts from, and a focus line.
 
+## 6c. Climbing and choosing a day
+
+- **Choose for <day>:** a sheet from the Plan tab. "On <day> now" with Edit and "Make <day> a rest day" (in bad), then "Swap with another day" or "Move here from another day" with a footer saying what happens to the other day, then the saved sessions grouped by what they are, then "New session on <day>". Each row: icon, name, what it is, minutes on the right with a "Hard" or "Hard on fingers" tag under them, and a warning in warn on its own line below when the day breaks a spacing rule: "Within 48 hours of Monday's limit climbing. Hard finger days need two days between them."
+- **Circuit, live:** the line above the title says how it runs ("Back to back, 4 min between rounds, around V3"); the title is the circuit ("4 rounds of 4", "On the minute"). One card: the round and problem, one capsule a problem grouped by round, the grade stepper, then Sent (primary) and Fell (secondary). After a round, "Rest 4 min before round 2. The timer is running." and the rest bar. Clocked circuits show a dial with the phase word, the seconds left in 72 pt and one capsule an interval; "Start the clock" and "Stop the circuit".
+- **Copy:** "Open climbing", "Climb what you like and log each climb."
+
 ## 7. Widgets and Live Activity
 
 - **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.

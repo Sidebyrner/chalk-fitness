@@ -155,6 +155,10 @@ struct SessionEditorView: View {
         if block.type == .hangboard {
             return "\(block.edgeMm ?? 20) mm \(block.grip.label), \(block.sets ?? 0) sets of \(block.reps ?? 0)"
         }
+        if block.type == .circuit {
+            let line = block.circuitLine
+            return block.targetGrade.map { "\(line), around \($0)" } ?? line
+        }
         if block.type.isClimbing {
             let grade = block.targetGrade.map { "Around \($0)" }
             let minutes = block.targetMinutes.map { Format.minutes($0) }

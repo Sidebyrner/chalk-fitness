@@ -121,6 +121,22 @@ extension Store {
         return log
     }
 
+    /// Open climbing: a climbing workout with no plan behind it, logged climb by climb.
+    func startOpenClimbing(now: Date) -> WorkoutLog {
+        let log = WorkoutLog(name: "Open climbing", kind: .climb, startedAt: now, entryMode: .live)
+        context.insert(log)
+        save()
+        return log
+    }
+
+    /// The one step of an unplanned climbing workout: open climbing. The block is built
+    /// from the workout's id, never inserted, so climbs keep pointing at it after a relaunch.
+    func openClimbingSteps(for log: WorkoutLog) -> [SessionStep] {
+        let block = PlannedBlock(id: log.id, sessionId: log.id, order: 0, type: .openClimb,
+                                 notes: "Climb what you like. Log each climb as you finish it.")
+        return [SessionStep(id: block.id, block: block, kind: .climb(block))]
+    }
+
     /// The session a live workout walks: its planned session, or for an unplanned
     /// workout a stand-in carrying the workout's name, never inserted.
     func liveSession(for log: WorkoutLog) -> PlannedSession {

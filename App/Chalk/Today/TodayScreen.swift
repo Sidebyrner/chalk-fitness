@@ -511,6 +511,9 @@ struct TodayView: View {
             let log = store.startUnplanned(now: .now)
             store.addItems(exercises, to: log)
             live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: [])
+        case .openClimbing:
+            let log = store.startOpenClimbing(now: .now)
+            live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: store.steps(forLog: log))
         case .empty:
             let log = store.startUnplanned(now: .now)
             live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: [])

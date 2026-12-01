@@ -13,6 +13,15 @@ struct PlanView: View {
 
     @State private var path = NavigationPath()
     @State private var choosingTemplate = false
+    /// The day whose session is being chosen in the picker sheet.
+    @State private var choosingDay: ChoosingDay?
+
+    struct ChoosingDay: Identifiable {
+        let day: Int
+        let week: PlanWeek
+        let current: PlannedSession?
+        var id: Int { day }
+    }
 
     private var store: Store { Store(context: context) }
 
@@ -53,6 +62,15 @@ struct PlanView: View {
                 if let item = plannedExercise(target.id) { PlannedExerciseEditor(planned: item) }
             }
             .sheet(isPresented: $choosingTemplate) { TemplateFlowView() }
+            .sheet(item: $choosingDay) { choice in
+                SessionPickerSheet(day: choice.day, week: choice.week, current: choice.current,
+                                   onEdit: { path.append(EditSession(id: $0.id)) },
+                                   onNew: {
+                                       let session = store.addSession(toWeek: choice.week.id, day: choice.day)
+                                       rebuildReminders()
+                                       path.append(EditSession(id: session.id))
+                                   })
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -106,20 +124,22 @@ struct PlanView: View {
                         .buttonStyle(.plain)
                         .contextMenu { if let week { dayMenu(offset, day: day, current: session, week: week) } }
                         if let week {
-                            Menu { dayMenu(offset, day: day, current: session, week: week) } label: {
+                            Button { choosingDay = ChoosingDay(day: offset, week: week, current: session) } label: {
                                 Image(systemName: "arrow.left.arrow.right")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Color.accent)
                                     .frame(width: 44, height: 48)
                                     .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
                             }
+                            .buttonStyle(.plain)
                             .accessibilityLabel("Change \(day.formatted(.dateTime.weekday(.wide)))")
                         }
                     }
                 } else if let week {
-                    Menu { dayMenu(offset, day: day, current: nil, week: week) } label: {
+                    Button { choosingDay = ChoosingDay(day: offset, week: week, current: nil) } label: {
                         DayRow(day: day, session: nil, time: nil, canAdd: true)
                     }
+                    .contextMenu { dayMenu(offset, day: day, current: nil, week: week) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))), rest. Add a session")
                 } else {
@@ -127,7 +147,7 @@ struct PlanView: View {
                 }
             }
         }
-        Text("Tap a rest day to add a session. Use the arrows, or press and hold a day, to swap in a different session or routine.")
+        Text("Tap a rest day to add a session or routine. Use the arrows to swap one in, or press and hold a day for quick changes.")
             .font(.footnote).foregroundStyle(Color.mute)
             .padding(.top, 8)
 
@@ -161,46 +181,23 @@ struct PlanView: View {
     /// Everything you can do to one day of the split, without opening the plan editor.
     @ViewBuilder private func dayMenu(_ offset: Int, day: Date, current: PlannedSession?, week: PlanWeek) -> some View {
         let name = day.formatted(.dateTime.weekday(.wide))
-        let all = store.trainingSessions(inWeek: week.id).filter { $0.id != current?.id }
-        let onDays = all.filter { $0.dayOffset != nil }
-        let routines = all.filter { $0.dayOffset == nil }
-        if !onDays.isEmpty {
-            Section(current == nil ? "Move here from another day" : "Swap with another day") {
-                ForEach(onDays) { other in
-                    Button("\(other.name), \(PlanText.weekday(other.dayOffset ?? 0))") { put(other, on: offset) }
-                }
-            }
+        Button("Choose a session for \(name)", systemImage: "list.bullet") {
+            choosingDay = ChoosingDay(day: offset, week: week, current: current)
         }
-        if !routines.isEmpty {
-            Section("Put a routine on \(name)") {
-                ForEach(routines) { routine in
-                    Button(routine.name) { put(routine, on: offset) }
-                }
-            }
+        if let current {
+            Button("Edit \(current.name)", systemImage: "square.and.pencil") { path.append(EditSession(id: current.id)) }
         }
-        Section {
-            if let current {
-                Button("Edit \(current.name)", systemImage: "square.and.pencil") { path.append(EditSession(id: current.id)) }
-            }
-            Button("New session on \(name)", systemImage: "plus") {
-                let session = store.addSession(toWeek: week.id, day: offset)
+        Button("New session on \(name)", systemImage: "plus") {
+            let session = store.addSession(toWeek: week.id, day: offset)
+            rebuildReminders()
+            path.append(EditSession(id: session.id))
+        }
+        if current != nil {
+            Button("Make \(name) a rest day", systemImage: "moon", role: .destructive) {
+                store.clear(day: offset, inWeek: week.id)
                 rebuildReminders()
-                path.append(EditSession(id: session.id))
-            }
-            if current != nil {
-                Button("Make \(name) a rest day", systemImage: "moon", role: .destructive) {
-                    store.clear(day: offset, inWeek: week.id)
-                    rebuildReminders()
-                }
             }
         }
-    }
-
-    /// Puts a session on a day; whatever was there takes the session's old day, or comes
-    /// off the week when the session was a routine.
-    private func put(_ session: PlannedSession, on offset: Int) {
-        store.assign(session, to: offset)
-        rebuildReminders()
     }
 
     private func rebuildReminders() {
@@ -250,6 +247,8 @@ private struct DayRow: View {
                     .strokeBorder(Color.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
         }
+        // The whole row answers taps, not just its text: rest days have a clear background.
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 

@@ -11,7 +11,7 @@ struct ChalkMacApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: ChalkSchemaV5.self),
+                for: Schema(versionedSchema: ChalkSchemaV6.self),
                 migrationPlan: ChalkMigrationPlan.self)
         } catch {
             fatalError("Could not open the Chalk store: \(error)")

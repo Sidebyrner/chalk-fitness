@@ -2,6 +2,16 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Climbing circuits (30 November 2026)
+
+1. **Climbing routines come from the research, labelled by strength of evidence.** `docs/CLIMBING.md` lists each protocol with [R] (a study supports it) or [C] (coaching convention). Eight routines: limit bouldering with max hangs, 4x4s, on the minute, linked circuits, ARC, route intervals, hangboard repeaters and open climbing, each with the same warm-up and cool-down.
+2. **One `circuit` block type with three styles,** not a block type per protocol. Rounds, on the minute and timed intervals cover every circuit in the library, and the clock is a pure function of the start time.
+3. **Circuit numbers reuse the hangboard fields** (rounds in `sets`, per round in `reps`, work in `hangSeconds`) and add only `circuit` for the style. Schema 6 is a lightweight migration.
+4. **Climbs know their block** (`ClimbLog.plannedBlockId`), so a session with a circuit and a volume block counts each separately, and the round count survives a relaunch.
+5. **Open climbing is a workout with no plan,** like "Start empty", with one open-climbing step. No new entity.
+6. **Choosing a day's session is one sheet.** Tapping a rest day or the arrows on a day opens "Choose for <day>": what is on it now, swap or move from another day, every saved session grouped (climbing, after climbing, lifting, short, at home, mobility), and a new one. Spacing breaks are a warning on the row, not a block, because the user knows their week better than the rule.
+7. **Not yet:** recovery scaling for circuits, circuits on the Mac's live screen (the Mac has no live logging), and writing the eight routines to the real plan.
+
 ## Phase 8 (30 November 2026)
 
 1. **Overload replaces double progression for loaded lifts.** The user wants reps to hold while the weight climbs, and beating the reps to mean a bigger step. P5 does that with an RPE-adjusted estimated max, capped at 5% a session. Bodyweight moves keep double progression and feed G1. `ProgressionType.overload` is the default for new lifts; existing prescriptions keep their type until changed in the editor.

@@ -126,6 +126,7 @@ struct LiveSessionView: View {
     @ViewBuilder private func stepView(_ step: SessionStep) -> some View {
         switch step.kind {
         case .exercise: ExerciseStepView(model: model, step: step)
+        case .climb(let block) where block.type == .circuit: CircuitStepView(model: model, block: block)
         case .climb(let block): ClimbStepView(model: model, block: block)
         case .hang(let block): HangStepView(model: model, block: block)
         }

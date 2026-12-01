@@ -75,6 +75,8 @@ Each missed session is reshuffled once, in day order, when it is first marked mi
 - No more than three training days in a row. A minimum workout does not count as a training day here.
 - Never move a session to a day in the past or to today after 9 pm.
 
+`Spacing.conflict` names the rule a day would break (fingers, shoulder, too many in a row) so the Plan tab's session picker can say why. The picker warns and still lets you choose; the engine's own moves (R3, M2, M3) never break these rules.
+
 ## 7. Shoulder rules
 
 **S1 Caution.** An exercise with `shoulderRisk` of caution or avoid shows the chip and its first substitute. In advisory mode nothing changes unless the user taps the swap.
@@ -168,3 +170,17 @@ Moves link to a harder and an easier version (`Exercise.harderId`, `easierId`). 
 **G2 Stalled.** A loaded move with 4 of its last 6 unadjusted sessions short of the target: suggest its first substitute, else its easier version.
 
 Checked after each finished workout. One waiting suggestion per move; a dismissed one waits for three more sessions of that move. Accepting changes the move in every session of the active plan, routines included (sets and reps stay, progression becomes P5) and can be undone the same day.
+
+## 13. Climbing circuits and open climbing
+
+A `circuit` block holds a climbing circuit; `Circuit` in ChalkKit runs it. Three styles:
+
+- **Rounds** (4x4s, linked circuits): self-paced. Each climb logged in the block counts one problem; when a round's problems are logged, the round rest timer starts. The round counter comes from the number of climbs logged against the block (`ClimbLog.plannedBlockId`), so it survives a relaunch.
+- **On the minute:** a problem starts at the top of each interval for `perRound` intervals, then the round rest.
+- **Timed intervals** (ARC bouts, 1 on 1 off): fixed work and rest seconds, `perRound` reps a round.
+
+Clocked styles run from a start time on the live screen (`phase(atElapsed:)`), so they need no timer state of their own. Circuits are not scaled by recovery yet; pick ARC or open climbing on a red day (see `docs/CLIMBING.md`). An `openClimb` block has no structure: log what you climb.
+
+**Open climbing** can also be started from "Start something else" with no plan session. It is a climbing workout with no planned session, walked as one open-climbing step, and counts toward consistency like any other workout.
+
+Vectors are in `CircuitTests.swift`: a 4x4's position after 0, 3, 4 and 16 climbs; an on-the-minute clock at prep, inside an interval, in the round rest and done; timed work and rest; ARC bouts; and the spacing conflict reasons.

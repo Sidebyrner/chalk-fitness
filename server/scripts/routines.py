@@ -140,6 +140,71 @@ ROUTINES = [
     ]),
 ]
 
+
+# Climbing (docs/CLIMBING.md has the evidence behind each one). A climbing block is a dict:
+# circuit blocks carry style and numbers, hangboard blocks their protocol, the rest a grade
+# and minutes. Grades are for bouldering around V4 to V5; the app's progression and the
+# block's phases adjust the lifting parts only.
+CLIMB_WARMUP = [
+    ("warmup", [("Band external rotation", 2, 12, 15, None, 30), ("Scapular pull-up", 2, 8, 10, None, 30)]),
+    dict(type="circuit", grade="V0", circuit=dict(style="rounds", rounds=1, perRound=8, roundRestSeconds=0),
+         notes="Eight easy problems, from V0 working up to about V3. Then two or three easy half-crimp hangs or problems before anything hard."),
+]
+CLIMB_COOLDOWN = ("cooldown", [("Thoracic opener", 2, 8, 10, None, 20), ("Shoulder pass-through", 2, 10, 12, None, 20)])
+
+ROUTINES += [
+    dict(name="Limit bouldering", detail="max strength and power, with max hangs", kind="climb", intensity="hard",
+         minutes=90, place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=CLIMB_WARMUP + [
+        dict(type="hangboard", hang=dict(edgeMm=20, grip="halfCrimp", loadLb=0, hangSeconds=10, restSeconds=0, reps=1, sets=3, setRestSeconds=180),
+             notes="Max hangs: 10 seconds on a load you could hold for 13. Bodyweight or less: take weight off with a pulley or your feet. Never added weight at your level."),
+        dict(type="limitBoulder", grade="V5", minutes=45,
+             notes="Sections of 3 to 5 moves on problems one or two grades above your best send. Rest 3 to 5 minutes between attempts and stop when attempts get worse. Skip big dynos, wide gastons and straight-arm deadpoints for the shoulder."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="4x4 bouldering", detail="power endurance", kind="climb", intensity="hard", minutes=60,
+         place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=CLIMB_WARMUP + [
+        dict(type="circuit", grade="V2", circuit=dict(style="rounds", rounds=4, perRound=4, roundRestSeconds=240),
+             notes="Four problems two or three grades below your best send, climbed back to back. Rest about 4 minutes, then go again: four rounds. Run it for 2 to 4 weeks, then switch. Stop if the climbing turns sloppy and swinging."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="On the minute", detail="power endurance and technique under fatigue", kind="climb", intensity="hard",
+         minutes=55, place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=CLIMB_WARMUP + [
+        dict(type="circuit", grade="V2", circuit=dict(style="everyInterval", rounds=2, perRound=8, workSeconds=60, roundRestSeconds=300),
+             notes="Start a problem two to four grades below your best send at the top of every minute, rest for what's left of it. Eight minutes, rest 5, then eight more."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="Linked circuits", detail="boulder intervals", kind="climb", intensity="hard", minutes=55,
+         place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=CLIMB_WARMUP + [
+        dict(type="circuit", grade="V1", circuit=dict(style="rounds", rounds=5, perRound=3, roundRestSeconds=240),
+             notes="Link three problems three or four grades below your best send into one circuit of 15 to 25 moves without stepping off. Rest about 4 minutes between rounds; five rounds."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="ARC endurance", detail="easy continuous climbing", kind="climb", intensity="easy", minutes=50,
+         place="Climbing gym", group="Climbing", blocks=[
+        ("warmup", [("Band external rotation", 2, 12, 15, None, 30)]),
+        dict(type="circuit", grade="V0", circuit=dict(style="timed", rounds=2, perRound=1, workSeconds=1200, roundRestSeconds=600),
+             notes="Climb without stopping on easy, low-angle terrain: no pump, effort about 2 of 10. Twenty minutes, rest 10, twenty more. Good after a snowboard day, on a low recovery day or in a deload week."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="Route intervals", detail="1 minute on, 1 off", kind="climb", intensity="moderate", minutes=45,
+         place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=[
+        ("warmup", [("Band external rotation", 2, 12, 15, None, 30)]),
+        dict(type="circuit", grade="5.9", circuit=dict(style="timed", rounds=1, perRound=10, workSeconds=60, restSeconds=60),
+             notes="Climb for a minute and rest for a minute, ten times, on a less steep wall at about 4 of 10. Never to failure. As it gets easy, stretch the climbing to 80, then 100 seconds."),
+        CLIMB_COOLDOWN,
+    ]),
+    dict(name="Hangboard repeaters", detail="finger strength endurance, short", kind="climb", intensity="moderate",
+         minutes=30, place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=[
+        ("warmup", [("Band external rotation", 2, 12, 15, None, 30), ("Scapular pull-up", 2, 8, 10, None, 30)]),
+        dict(type="hangboard", hang=dict(edgeMm=20, grip="halfCrimp", loadLb=0, hangSeconds=7, restSeconds=3, reps=6, sets=4, setRestSeconds=180),
+             notes="7 seconds on, 3 off, six hangs a set. About half your max effort: take weight off with a pulley or your feet if bodyweight is too much. Shoulders engaged, never a passive hang."),
+    ]),
+    dict(name="Open climbing", detail="climb what you like and log it", kind="climb", intensity="moderate", minutes=90,
+         place="Climbing gym", group="Climbing", stresses_fingers=True, blocks=[
+        dict(type="openClimb", minutes=90, notes="Climb what you like. Log each climb as you finish it."),
+    ]),
+]
+
 SECONDS = {"Wall sit", "Hollow body hold", "Side plank", "Couch stretch", "Pigeon stretch", "Isometric external rotation hold",
            "Dead hang", "Plank", "Hip flexor stretch"}
 NO_PROGRESSION_BLOCKS = {"warmup", "cooldown"}
@@ -166,6 +231,36 @@ def amount(move, lo, hi):
     return f"{lo}{unit}" if lo == hi else f"{lo} to {hi}{unit}"
 
 
+CLIMB_LABELS = {"circuit": "Circuit", "hangboard": "Hangboard", "limitBoulder": "Limit boulders",
+                "openClimb": "Open climbing", "volume": "Volume", "routes": "Routes"}
+
+
+def mins(seconds):
+    return f"{seconds} s" if seconds < 60 else f"{seconds // 60} min" if seconds % 60 == 0 else f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def climb_line(b):
+    grade = f" around {b['grade']}" if b.get("grade") else ""
+    if b["type"] == "circuit":
+        c = b["circuit"]
+        between = f", {mins(c['roundRestSeconds'])} between rounds" if c["rounds"] > 1 and c.get("roundRestSeconds") else ""
+        if c["style"] == "rounds":
+            what = f"{c['rounds']} × {c['perRound']} problems{between}"
+        elif c["style"] == "everyInterval":
+            what = f"a problem every {mins(c['workSeconds'])}, {c['perRound']} a round, {c['rounds']} rounds{between}"
+        elif c["perRound"] == 1:
+            what = f"{mins(c['workSeconds'])} continuous, {c['rounds']} bouts{between}"
+        else:
+            what = f"{mins(c['workSeconds'])} on, {mins(c['restSeconds'])} off, {c['perRound']} reps"
+        return f"{what}{grade}. {b.get('notes', '')}".strip()
+    if b["type"] == "hangboard":
+        h = b["hang"]
+        return (f"{h['edgeMm']} mm, half crimp, {h['hangSeconds']} s on" + (f" {h['restSeconds']} s off × {h['reps']}" if h["reps"] > 1 else "")
+                + f", {h['sets']} sets, {mins(h['setRestSeconds'])} between. {b.get('notes', '')}").strip()
+    minutes = f"{b['minutes']} min" if b.get("minutes") else ""
+    return f"{minutes}{grade}. {b.get('notes', '')}".strip(". ").strip()
+
+
 def markdown():
     out = ["# Routines", "",
            "Ready-made sessions in the active plan, off the week. Start one from Today with \"Start something else\", "
@@ -186,7 +281,11 @@ def markdown():
         out += [f"### {r['name']}", f"{r['detail'].capitalize()}. {r['minutes']} min, {r['place'].lower()}.", ""]
         if r.get("notes"):
             out += [r["notes"], ""]
-        for btype, moves in r["blocks"]:
+        for b in r["blocks"]:
+            if isinstance(b, dict):
+                out.append(f"- **{CLIMB_LABELS[b['type']]}:** {climb_line(b)}")
+                continue
+            btype, moves = b
             parts = []
             for m, sets, lo, hi, rpe, rest in moves:
                 parts.append(f"{m} {sets} × {amount(m, lo, hi)}" + (f" @ RPE {rpe:g}" if rpe else ""))
@@ -221,14 +320,27 @@ def mutations(week_id: str, existing_names: set[str], ids: dict[str, str] | None
         put("plannedSessions", sid, {
             "weekId": week_id, "dayOffset": None, "order": 100 + i, "name": r["name"], "detail": r["detail"],
             "kind": r["kind"], "intensity": r["intensity"], "priority": 2, "estimatedMinutes": r["minutes"],
-            "stressesShoulder": r.get("stresses_shoulder", False), "stressesFingers": False, "place": r["place"],
+            "stressesShoulder": r.get("stresses_shoulder", False), "stressesFingers": r.get("stresses_fingers", False), "place": r["place"],
             "notes": r.get("notes", "")})
-        for bi, (btype, moves) in enumerate(r["blocks"]):
+        for bi, b in enumerate(r["blocks"]):
             bid = stable_id(f"routine|{r['name'].lower()}|block|{bi}")
+            if isinstance(b, dict):
+                h, c = b.get("hang"), b.get("circuit")
+                put("plannedBlocks", bid, {
+                    "sessionId": sid, "order": bi, "type": b["type"], "notes": b.get("notes", ""),
+                    "targetGrade": b.get("grade"), "targetMinutes": b.get("minutes"),
+                    "edgeMm": h and h["edgeMm"], "grip": h and h["grip"], "loadLb": h and h.get("loadLb", 0),
+                    "hangSeconds": (h and h["hangSeconds"]) or (c and c.get("workSeconds")),
+                    "restSeconds": (h["restSeconds"] if h else c.get("restSeconds") if c else None),
+                    "reps": (h and h["reps"]) or (c and c["perRound"]), "sets": (h and h["sets"]) or (c and c["rounds"]),
+                    "setRestSeconds": (h and h["setRestSeconds"]) or (c and c.get("roundRestSeconds", 240)),
+                    "circuit": c and c["style"]})
+                continue
+            btype, moves = b
             put("plannedBlocks", bid, {
                 "sessionId": sid, "order": bi, "type": btype, "notes": "", "targetGrade": None, "targetMinutes": None,
                 "edgeMm": None, "grip": None, "loadLb": None, "hangSeconds": None, "restSeconds": None, "reps": None,
-                "sets": None, "setRestSeconds": None})
+                "sets": None, "setRestSeconds": None, "circuit": None})
             for mi, (m, sets, lo, hi, rpe, rest) in enumerate(moves):
                 pid = stable_id(f"routine|{r['name'].lower()}|block|{bi}|{mi}")
                 put("plannedExercises", pid, {

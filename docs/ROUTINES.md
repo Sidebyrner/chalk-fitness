@@ -109,3 +109,63 @@ For a low score or a late shift. 20 min, anywhere.
 - **Shoulder:** Isometric external rotation hold 2 × 30 s; Wall slide 2 × 10
 - **Mobility:** Dead hang 3 × 20 to 30 s; Cat-cow 2 × 8 to 10; Thoracic opener 2 × 8 to 10; Hip flexor stretch 2 × 45 s
 
+## Climbing
+
+### Limit bouldering
+Max strength and power, with max hangs. 90 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15; Scapular pull-up 2 × 8 to 10
+- **Circuit:** 1 × 8 problems around V0. Eight easy problems, from V0 working up to about V3. Then two or three easy half-crimp hangs or problems before anything hard.
+- **Hangboard:** 20 mm, half crimp, 10 s on, 3 sets, 3 min between. Max hangs: 10 seconds on a load you could hold for 13. Bodyweight or less: take weight off with a pulley or your feet. Never added weight at your level.
+- **Limit boulders:** 45 min around V5. Sections of 3 to 5 moves on problems one or two grades above your best send. Rest 3 to 5 minutes between attempts and stop when attempts get worse. Skip big dynos, wide gastons and straight-arm deadpoints for the shoulder
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### 4x4 bouldering
+Power endurance. 60 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15; Scapular pull-up 2 × 8 to 10
+- **Circuit:** 1 × 8 problems around V0. Eight easy problems, from V0 working up to about V3. Then two or three easy half-crimp hangs or problems before anything hard.
+- **Circuit:** 4 × 4 problems, 4 min between rounds around V2. Four problems two or three grades below your best send, climbed back to back. Rest about 4 minutes, then go again: four rounds. Run it for 2 to 4 weeks, then switch. Stop if the climbing turns sloppy and swinging.
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### On the minute
+Power endurance and technique under fatigue. 55 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15; Scapular pull-up 2 × 8 to 10
+- **Circuit:** 1 × 8 problems around V0. Eight easy problems, from V0 working up to about V3. Then two or three easy half-crimp hangs or problems before anything hard.
+- **Circuit:** a problem every 1 min, 8 a round, 2 rounds, 5 min between rounds around V2. Start a problem two to four grades below your best send at the top of every minute, rest for what's left of it. Eight minutes, rest 5, then eight more.
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### Linked circuits
+Boulder intervals. 55 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15; Scapular pull-up 2 × 8 to 10
+- **Circuit:** 1 × 8 problems around V0. Eight easy problems, from V0 working up to about V3. Then two or three easy half-crimp hangs or problems before anything hard.
+- **Circuit:** 5 × 3 problems, 4 min between rounds around V1. Link three problems three or four grades below your best send into one circuit of 15 to 25 moves without stepping off. Rest about 4 minutes between rounds; five rounds.
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### ARC endurance
+Easy continuous climbing. 50 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15
+- **Circuit:** 20 min continuous, 2 bouts, 10 min between rounds around V0. Climb without stopping on easy, low-angle terrain: no pump, effort about 2 of 10. Twenty minutes, rest 10, twenty more. Good after a snowboard day, on a low recovery day or in a deload week.
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### Route intervals
+1 minute on, 1 off. 45 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15
+- **Circuit:** 1 min on, 1 min off, 10 reps around 5.9. Climb for a minute and rest for a minute, ten times, on a less steep wall at about 4 of 10. Never to failure. As it gets easy, stretch the climbing to 80, then 100 seconds.
+- **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+
+### Hangboard repeaters
+Finger strength endurance, short. 30 min, climbing gym.
+
+- **Warm-up:** Band external rotation 2 × 12 to 15; Scapular pull-up 2 × 8 to 10
+- **Hangboard:** 20 mm, half crimp, 7 s on 3 s off × 6, 4 sets, 3 min between. 7 seconds on, 3 off, six hangs a set. About half your max effort: take weight off with a pulley or your feet if bodyweight is too much. Shoulders engaged, never a passive hang.
+
+### Open climbing
+Climb what you like and log it. 90 min, climbing gym.
+
+- **Open climbing:** 90 min. Climb what you like. Log each climb as you finish it
+

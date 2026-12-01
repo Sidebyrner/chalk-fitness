@@ -298,3 +298,28 @@ describe('growth (Phase 8)', () => {
     expect(store.get('progressionSteps', 'P1')?.data.status).toBe('accepted');
   });
 });
+
+describe('climbing circuits', () => {
+  test('a circuit block keeps its style and numbers through upsert and the plan', () => {
+    const { ops } = setup();
+    const weekId = ops.plan().weeks[0].id;
+    ops.upsertSession(weekId, {
+      name: '4x4 bouldering', kind: 'climb', intensity: 'hard', estimatedMinutes: 60, dayOffset: null, stressesFingers: true,
+      blocks: [
+        { type: 'circuit', targetGrade: 'V2', circuit: { style: 'rounds', rounds: 4, perRound: 4, roundRestSeconds: 240 } },
+        { type: 'openClimb', targetMinutes: 30 },
+      ],
+    });
+    const session = ops.plan().weeks[0].sessions.find((s: { name: string }) => s.name === '4x4 bouldering')!;
+    expect(session.blocks[0].circuit).toEqual({ style: 'rounds', rounds: 4, perRound: 4, workSeconds: undefined, restSeconds: undefined, roundRestSeconds: 240 });
+    expect(session.blocks[1].type).toBe('openClimb');
+  });
+
+  test('a circuit block without its numbers, or a clocked one without work time, is refused', () => {
+    const { ops } = setup();
+    const weekId = ops.plan().weeks[0].id;
+    expect(() => ops.upsertSession(weekId, { name: 'X', kind: 'climb', intensity: 'hard', estimatedMinutes: 30, dayOffset: null, blocks: [{ type: 'circuit' }] })).toThrow();
+    expect(() => ops.upsertSession(weekId, { name: 'Y', kind: 'climb', intensity: 'hard', estimatedMinutes: 30, dayOffset: null,
+      blocks: [{ type: 'circuit', circuit: { style: 'everyInterval', rounds: 2, perRound: 8 } }] })).toThrow();
+  });
+});

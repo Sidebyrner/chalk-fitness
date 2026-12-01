@@ -209,7 +209,8 @@ extension PlannedBlock: Syncable {
         ["sessionId": sessionId.uuidString, "order": order, "type": typeRaw, "notes": notes,
          "targetGrade": Wire.any(targetGrade), "targetMinutes": Wire.any(targetMinutes), "edgeMm": Wire.any(edgeMm),
          "grip": Wire.any(gripRaw), "loadLb": Wire.any(loadLb), "hangSeconds": Wire.any(hangSeconds),
-         "restSeconds": Wire.any(restSeconds), "reps": Wire.any(reps), "sets": Wire.any(sets), "setRestSeconds": Wire.any(setRestSeconds)]
+         "restSeconds": Wire.any(restSeconds), "reps": Wire.any(reps), "sets": Wire.any(sets), "setRestSeconds": Wire.any(setRestSeconds),
+         "circuit": Wire.any(circuitRaw)]
     }
 
     func apply(_ d: Fields) {
@@ -227,6 +228,7 @@ extension PlannedBlock: Syncable {
         d.setOptional("reps", d.int) { reps = $0 }
         d.setOptional("sets", d.int) { sets = $0 }
         d.setOptional("setRestSeconds", d.int) { setRestSeconds = $0 }
+        d.setOptional("circuit", d.string) { circuitRaw = $0 }
     }
 }
 
@@ -403,7 +405,7 @@ extension ClimbLog: Syncable {
     func encode() -> [String: Any] {
         ["workoutLogId": workoutLogId.uuidString, "order": order, "discipline": disciplineRaw, "gradeSystem": gradeSystemRaw,
          "gradeLabel": gradeLabel, "gradeIndex": gradeIndex, "attempts": attempts, "sent": sent, "sendStyle": sendStyleRaw,
-         "angle": Wire.any(angle), "name": name, "loggedAt": Wire.string(loggedAt)]
+         "angle": Wire.any(angle), "name": name, "loggedAt": Wire.string(loggedAt), "plannedBlockId": Wire.any(plannedBlockId)]
     }
 
     func apply(_ d: Fields) {
@@ -419,6 +421,7 @@ extension ClimbLog: Syncable {
         d.setOptional("angle", d.int) { angle = $0 }
         d.set("name", d.string) { name = $0 }
         d.set("loggedAt", d.date) { loggedAt = $0 }
+        d.setOptional("plannedBlockId", d.uuid) { plannedBlockId = $0 }
     }
 }
 

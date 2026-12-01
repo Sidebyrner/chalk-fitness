@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  BLOCK_TYPES, CATEGORIES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PHASES, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
+  BLOCK_TYPES, CATEGORIES, CIRCUIT_STYLES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PHASES, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
 } from './ops.js';
 import { UserError } from './time.js';
 
@@ -68,6 +68,18 @@ const blockSpec = z.object({
     .nullable()
     .optional()
     .describe('Required for hangboard blocks'),
+  circuit: z
+    .object({
+      style: z.enum(CIRCUIT_STYLES).describe('rounds: self-paced problems then rest (4x4s, linked circuits); everyInterval: start a problem every workSeconds (on-the-minute); timed: fixed work and rest (ARC, route intervals)'),
+      rounds: z.number().int().min(1).max(12),
+      perRound: z.number().int().min(1).max(30).describe('Problems per round, or work intervals per round when timed'),
+      workSeconds: z.number().int().min(10).max(3600).optional().describe('Interval length (everyInterval) or climbing time (timed)'),
+      restSeconds: z.number().int().min(0).max(900).optional().describe('Rest between timed intervals'),
+      roundRestSeconds: z.number().int().min(0).max(1200).optional().describe('Rest between rounds, default 240'),
+    })
+    .nullable()
+    .optional()
+    .describe('Required for circuit blocks. openClimb blocks need nothing: climb and log as you go'),
   exercises: z.array(exerciseSpec).optional(),
 });
 

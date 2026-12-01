@@ -65,7 +65,9 @@ final class LiveSessionModel: Identifiable {
         _ = revision
         switch step.kind {
         case .exercise: return !loggedSets(step).isEmpty
-        case .climb: return !store.climbs(in: log).isEmpty
+        case .climb(let block):
+            // Climbs from before schema 6 carry no block; they count for any climbing step.
+            return store.climbs(in: log).contains { $0.plannedBlockId == block.id || $0.plannedBlockId == nil }
         case .hang: return !store.hangs(in: log).isEmpty
         }
     }
@@ -309,12 +311,42 @@ final class LiveSessionModel: Identifiable {
         return store.climbs(in: log)
     }
 
-    func logClimb(discipline: ClimbDiscipline, grade: String, attempts: Int, sent: Bool, now: Date = .now) {
+    func logClimb(discipline: ClimbDiscipline, grade: String, attempts: Int, sent: Bool, block: PlannedBlock? = nil, now: Date = .now) {
         let order = (store.climbs(in: log).map(\.order).max() ?? -1) + 1
-        store.context.insert(ClimbLog(workoutLogId: log.id, order: order, discipline: discipline, grade: grade,
-                                      attempts: attempts, sent: sent, loggedAt: now))
+        let climb = ClimbLog(workoutLogId: log.id, order: order, discipline: discipline, grade: grade,
+                             attempts: attempts, sent: sent, loggedAt: now)
+        climb.plannedBlockId = block?.id
+        store.context.insert(climb)
         store.save()
         revision += 1
+        // Self-paced circuits: the last problem of a round starts the rest between rounds.
+        if let block, block.type == .circuit, block.circuitStyle == .rounds {
+            let circuit = block.circuit
+            let position = circuit.position(logged: climbs(in: block).count)
+            if position.roundDone && !position.finished { startRest(seconds: circuit.roundRestSeconds, now: now) }
+        }
+    }
+
+    /// Climbs logged in one block of this workout.
+    func climbs(in block: PlannedBlock) -> [ClimbLog] {
+        _ = revision
+        return store.climbs(in: log).filter { $0.plannedBlockId == block.id }
+    }
+
+    // MARK: Circuit clock (on the minute and timed circuits)
+
+    private(set) var circuitStartedAt: Date?
+    private(set) var circuitBlockId: UUID?
+
+    func startCircuit(_ block: PlannedBlock, now: Date = .now) {
+        skipRest()
+        circuitStartedAt = now
+        circuitBlockId = block.id
+    }
+
+    func stopCircuit() {
+        circuitStartedAt = nil
+        circuitBlockId = nil
     }
 
     func delete(_ climb: ClimbLog) {

@@ -573,14 +573,15 @@ enum ChalkSchemaV1: VersionedSchema {
 }
 
 enum ChalkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self, ChalkSchemaV5.self] }
+    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self, ChalkSchemaV5.self, ChalkSchemaV6.self] }
     /// Version 2 only adds the imported-activity models: a lightweight migration.
     /// Version 3 adds optional heart-rate fields to the activity models: also lightweight.
     static var stages: [MigrationStage] {
         [.lightweight(fromVersion: ChalkSchemaV1.self, toVersion: ChalkSchemaV2.self),
          .lightweight(fromVersion: ChalkSchemaV2.self, toVersion: ChalkSchemaV3.self),
          .lightweight(fromVersion: ChalkSchemaV3.self, toVersion: ChalkSchemaV4.self),
-         .lightweight(fromVersion: ChalkSchemaV4.self, toVersion: ChalkSchemaV5.self)]
+         .lightweight(fromVersion: ChalkSchemaV4.self, toVersion: ChalkSchemaV5.self),
+         .lightweight(fromVersion: ChalkSchemaV5.self, toVersion: ChalkSchemaV6.self)]
     }
 }
 
@@ -592,7 +593,7 @@ typealias WorkoutLogItem = ChalkSchemaV4.WorkoutLogItem
 typealias Plan = ChalkSchemaV5.Plan
 typealias PlanWeek = ChalkSchemaV5.PlanWeek
 typealias PlannedSession = ChalkSchemaV1.PlannedSession
-typealias PlannedBlock = ChalkSchemaV1.PlannedBlock
+typealias PlannedBlock = ChalkSchemaV6.PlannedBlock
 typealias PlannedExercise = ChalkSchemaV1.PlannedExercise
 typealias PrehabItem = ChalkSchemaV1.PrehabItem
 typealias PrehabTrack = ChalkSchemaV1.PrehabTrack
@@ -601,7 +602,7 @@ typealias ScheduledSession = ChalkSchemaV1.ScheduledSession
 typealias AdaptationEvent = ChalkSchemaV1.AdaptationEvent
 typealias WorkoutLog = ChalkSchemaV1.WorkoutLog
 typealias SetLog = ChalkSchemaV1.SetLog
-typealias ClimbLog = ChalkSchemaV1.ClimbLog
+typealias ClimbLog = ChalkSchemaV6.ClimbLog
 typealias HangLog = ChalkSchemaV1.HangLog
 typealias ShoulderCheckIn = ChalkSchemaV1.ShoulderCheckIn
 typealias RecoverySnapshot = ChalkSchemaV1.RecoverySnapshot

@@ -164,6 +164,15 @@ extension Store {
             block.reps = 6
             block.sets = 4
             block.setRestSeconds = 180
+        case .circuit:
+            // A 4x4 to start from: four rounds of four problems, about four minutes between.
+            block.circuitRaw = CircuitStyle.rounds.rawValue
+            block.targetGrade = "V3"
+            block.sets = 4
+            block.reps = 4
+            block.hangSeconds = 60
+            block.setRestSeconds = 240
+        case .openClimb: block.targetMinutes = 60
         default: break
         }
         context.insert(block)

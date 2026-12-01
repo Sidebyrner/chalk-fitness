@@ -209,7 +209,10 @@ extension Store {
         if let id = log.scheduledSessionId, let scheduled = scheduledSession(id), scheduled.plannedSessionId == log.plannedSessionId {
             return effectiveSteps(for: scheduled)
         }
-        guard let id = log.plannedSessionId, let planned = plannedSession(id) else { return [] }
+        guard let id = log.plannedSessionId, let planned = plannedSession(id) else {
+            // A climbing workout started from nothing is open climbing.
+            return log.kind == .climb ? openClimbingSteps(for: log) : []
+        }
         return substituteRisky(applyPhase(steps(for: planned), on: log.startedAt), now: .now)
     }
 

@@ -23,7 +23,7 @@ struct HangStepView: View {
             }
 
             VStack(spacing: 14) {
-                Text("Set \(min(done.count + 1, planned)) of \(planned) at \(Format.load(load, bodyweight: true).lowercased()). \(proto.hangSeconds) seconds on, \(proto.restSeconds) off, \(proto.reps) reps.")
+                Text("Set \(min(done.count + 1, planned)) of \(planned) at \(Format.load(load, bodyweight: true).lowercased()). " + (proto.reps == 1 ? "One \(proto.hangSeconds) second hang." : "\(proto.hangSeconds) seconds on, \(proto.restSeconds) off, \(proto.reps) hangs."))
                     .font(.subheadline).foregroundStyle(Color.mute)
                     .multilineTextAlignment(.center)
 

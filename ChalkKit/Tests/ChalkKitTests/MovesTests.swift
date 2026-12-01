@@ -16,6 +16,9 @@ struct MovesTests {
         ("Prone Y raise", .lateralRaise), ("Isometric external rotation hold", .externalRotation),
         ("Half-kneeling landmine press", .verticalPush), ("Bottoms-up kettlebell carry", .carry),
         ("Thoracic opener", .stretch), ("Dead hang", .hang), ("Hip flexor stretch", .stretch), ("Campus ladder", .campus),
+        ("Ankle dorsiflexion rock", .stretch), ("90/90 hip switch", .stretch), ("World's greatest stretch", .stretch),
+        ("Lateral lunge", .lunge), ("Cossack squat", .lunge), ("Wall sit", .squat), ("Box jump", .squat),
+        ("Single-leg Romanian deadlift", .hinge),
     ])
     func infersLibraryPatterns(name: String, expected: MovementPattern) {
         #expect(MovementPattern.infer(name: name) == expected)

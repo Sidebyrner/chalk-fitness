@@ -81,6 +81,25 @@ enum MoveLibrary {
         Move(name: "Pigeon stretch", category: .mobility, pattern: .stretch, measure: .seconds, increment: 0),
         Move(name: "Cat-cow", category: .mobility, pattern: .stretch, increment: 0),
         Move(name: "Shoulder pass-through", category: .mobility, pattern: .pullApart, equipment: "Band or dowel", increment: 0),
+
+        // Snowboard season. Same names and fields as NEW_MOVES in server/scripts/routines.py,
+        // which writes them to the server first; the shared id keeps them one record.
+        Move(name: "Ankle dorsiflexion rock", category: .mobility, pattern: .stretch, muscles: ["calves", "ankles"], increment: 0,
+             cue: "Knee travels over the toes, heel stays down. Snowboard stance lives here."),
+        Move(name: "90/90 hip switch", category: .mobility, pattern: .stretch, muscles: ["hips"], increment: 0,
+             cue: "Sit tall and rotate both knees side to side without using your hands."),
+        Move(name: "World's greatest stretch", category: .mobility, pattern: .stretch, muscles: ["hips", "thoracic spine"], increment: 0,
+             cue: "Lunge, elbow to instep, then rotate and reach the same arm to the ceiling."),
+        Move(name: "Lateral lunge", category: .lift, pattern: .lunge, equipment: "Dumbbell or kettlebell",
+             muscles: ["adductors", "glutes", "quads"], increment: 2.5),
+        Move(name: "Cossack squat", category: .lift, pattern: .lunge, equipment: "Bodyweight or kettlebell", muscles: ["adductors", "quads"],
+             increment: 2.5, cue: "Shift side to side as deep as the hips allow, heel of the working leg down."),
+        Move(name: "Wall sit", category: .lift, pattern: .squat, equipment: "Wall", muscles: ["quads"], measure: .seconds, increment: 0,
+             cue: "Thighs near parallel. Builds the quad endurance a long run asks for."),
+        Move(name: "Box jump", category: .lift, pattern: .squat, equipment: "Box", muscles: ["quads", "glutes"], increment: 0,
+             cue: "Jump up, land soft and quiet, step down. Stop the set when the landings get loud."),
+        Move(name: "Single-leg Romanian deadlift", category: .lift, pattern: .hinge, equipment: "Dumbbell or kettlebell",
+             muscles: ["hamstrings", "glutes"], increment: 2.5),
     ]
 
     static func id(for name: String) -> UUID { StableId.named("exercise|\(name.lowercased())") }

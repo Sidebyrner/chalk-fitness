@@ -63,6 +63,8 @@ public enum MovementPattern: String, Codable, Sendable, CaseIterable {
         func has(_ words: String...) -> Bool { words.contains { n.contains($0) } }
 
         if has("external rotation") { return .externalRotation }
+        // Mobility drills whose names mention a squat or a lunge position but are not loaded.
+        if has("dorsiflexion", "ankle rock", "90/90", "hip switch", "greatest stretch") { return .stretch }
         if has("knee raise", "leg raise", "toes to bar", "crunch", "sit-up", "ab wheel") { return .trunkFlexion }
         if has("pallof", "anti-rotation", "woodchop", "chop") { return .antiRotation }
         if has("carry", "farmer", "suitcase") { return .carry }
@@ -70,7 +72,7 @@ public enum MovementPattern: String, Codable, Sendable, CaseIterable {
         if has("push-up", "push up", "pushup") { return .pushUp }
         if has("scapular pull", "dead hang", "hangboard", "max hang", "repeater", "hang") { return .hang }
         if has("pull-apart", "pull apart", "face pull", "reverse fly", "rear delt") { return .pullApart }
-        if has("split squat", "lunge", "step-up", "step up") { return .lunge }
+        if has("split squat", "lunge", "step-up", "step up", "cossack") { return .lunge }
         if has("squat") { return .squat }
         if has("deadlift", "romanian", "rdl", "good morning", "hip thrust", "glute bridge", "swing", "hinge", "back extension") { return .hinge }
         if has("overhead", "shoulder press", "landmine", "military", "arnold", "push press") { return .verticalPush }

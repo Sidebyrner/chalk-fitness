@@ -22,6 +22,7 @@ struct PlanEditorView: View {
         Form {
             if let plan = store.activePlan(), let week = store.editableWeek() {
                 planSection(plan)
+                blockSection(plan)
                 splitSection(week)
                 sessionsSection(week)
                 if let minimum = store.minimumSession() {
@@ -59,6 +60,51 @@ struct PlanEditorView: View {
     }
 
     // MARK: Sections
+
+    /// The training block: one phase per week, repeating from a Monday (Phase 8).
+    private func blockSection(_ plan: Plan) -> some View {
+        let phases = plan.phases
+        return Section {
+            ForEach(Array(phases.enumerated()), id: \.offset) { i, phase in
+                Picker("Week \(i + 1)", selection: Binding(get: { phase }, set: { setPhase(plan, at: i, to: $0) })) {
+                    ForEach(Phase.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+            }
+            HStack {
+                Button("Add a week") { setPhases(plan, phases + [.build]) }
+                    .disabled(phases.count >= 12)
+                Spacer()
+                Button("Remove the last", role: .destructive) { setPhases(plan, Array(phases.dropLast())) }
+                    .disabled(phases.count <= 1)
+            }
+            .buttonStyle(.borderless)
+            DatePicker("Counts from", selection: Binding(
+                get: { plan.blockStart ?? plan.startDate },
+                set: { date in
+                    plan.blockStart = WeekMath.weekStart(for: date, calendar: store.calendar)
+                    store.touch(plan)
+                }), displayedComponents: .date)
+            TextField("Focus", text: Binding(get: { plan.focusNote ?? "" }, set: { plan.focusNote = $0; store.touch(plan) }),
+                      prompt: Text("Preseason: legs and mobility"))
+        } header: {
+            Text("Training block")
+        } footer: {
+            Text("Building: as written, the weight climbs when you earn it. Intensifying: main lifts a half RPE harder. Deload: half the sets, same weight. Maintaining: one fewer leg accessory set, for riding season. Sessions are never rewritten; Today says what each week changes.")
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    private func setPhase(_ plan: Plan, at index: Int, to phase: Phase) {
+        var phases = plan.phases
+        guard phases.indices.contains(index) else { return }
+        phases[index] = phase
+        setPhases(plan, phases)
+    }
+
+    private func setPhases(_ plan: Plan, _ phases: [Phase]) {
+        plan.phasesRaw = phases.map(\.rawValue)
+        store.touch(plan)
+    }
 
     private func planSection(_ plan: Plan) -> some View {
         Section("Plan") {

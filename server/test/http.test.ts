@@ -86,7 +86,9 @@ describe('http', () => {
     expect(names(full)).toContain('schedule_session');
     expect(names(read)).toContain('get_today');
     expect(names(read)).not.toContain('schedule_session');
-    expect(names(full).length).toBe(28);
+    expect(names(read)).toContain('get_block_review');
+    expect(names(read)).not.toContain('set_block');
+    expect(names(full).length).toBe(30);
   });
 
   test('Claude plans a time end to end and the phone pulls it', async () => {
@@ -115,7 +117,7 @@ describe('http', () => {
   test('prompts are listed', async () => {
     const base = await start();
     const prompts = await rpc(base, 'mcp-token', 'prompts/list');
-    expect(prompts.body.result.prompts.map((p: { name: string }) => p.name).sort()).toEqual(['plan_next_week', 'reschedule_week', 'weekly_review']);
+    expect(prompts.body.result.prompts.map((p: { name: string }) => p.name).sort()).toEqual(['plan_next_week', 'reschedule_week', 'review_block', 'weekly_review']);
   });
 
   test('OAuth: register, approve with the password, exchange, call /mcp', async () => {

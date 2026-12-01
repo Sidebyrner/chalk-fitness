@@ -110,6 +110,14 @@ Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
 - **Live:** under the exercise name, the thumbnail and "How it's done", and a menu with "Swap for another move" and "Skip today" ("Remove from today" for an added move). A + at the end of the progress bar adds moves.
 - **Copy:** "Added today" under a move added to a planned workout. "Start something else", "Pick the moves", "Start empty". "Save as a session in your plan."
 
+## 6b. Growth
+
+- **Today:** under the recovery row, "Week 2 of 4: building." in semibold ink, then the phase's line in mute ("Sets as written; the weight goes up when you earn it."), the block's focus if set, and in the last week "This block ends Sunday. Claude can plan the next one." A forced deload shows its reason with an Undo link.
+- **Step-up card:** "Ready for weighted pull-ups?" with the reason ("3 × 8 at RPE 7, three sessions running.") and what switching changes; Switch (primary) and Not yet (secondary). After switching, one line with Undo for the rest of the day.
+- **Live:** a phase change reads "Deload week: 2 sets instead of 3, stop at RPE 6, not 8. Same weight as last time." An overload step reads "You got 9 at 300 lb against a target of 5, so today is 15 lb heavier."
+- **Trends:** "Strength by movement": each movement's weekly best estimated max as a change from its first week, up to five, in accent, good, bad, ink and mute (accent and warn match in dark mode), with one finding line over four weeks.
+- **Plan editor:** a Training block section: one picker per week, add or remove a week, the Monday it counts from, and a focus line.
+
 ## 7. Widgets and Live Activity
 
 - **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.

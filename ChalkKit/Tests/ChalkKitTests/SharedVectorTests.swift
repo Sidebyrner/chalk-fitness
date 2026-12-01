@@ -77,4 +77,34 @@ struct SharedVectorTests {
         let date = Date(timeIntervalSince1970: 1_796_095_800)
         #expect(StableId.dayKey(date, calendar: cal) == "2026-11-30")
     }
+
+    @Test func strengthEstimatedMax() throws {
+        let cases = try #require(try load("strength")["estimatedMax"] as? [[String: Any]])
+        for c in cases {
+            let set = try #require(c["set"] as? [String: Any])
+            let logged = LoggedSet(reps: set["reps"] as! Int, weight: (set["weight"] as! NSNumber).doubleValue,
+                                   rpe: (set["rpe"] as? NSNumber)?.doubleValue)
+            #expect(StrengthTrend.round(Progression.estimatedMax(logged)) == (c["expect"] as! NSNumber).doubleValue, "\(set)")
+        }
+    }
+
+    @Test func strengthByPattern() throws {
+        let cases = try #require(try load("strength")["byPattern"] as? [[String: Any]])
+        for c in cases {
+            let samples = (c["samples"] as! [[String: Any]]).map { s in
+                StrengthTrend.Sample(week: s["week"] as! Int, pattern: MovementPattern(rawValue: s["pattern"] as! String)!,
+                                     set: LoggedSet(reps: s["reps"] as! Int, weight: (s["weight"] as! NSNumber).doubleValue,
+                                                    rpe: (s["rpe"] as? NSNumber)?.doubleValue,
+                                                    isWarmup: s["isWarmup"] as? Bool ?? false))
+            }
+            let got = StrengthTrend.byPattern(samples, weeks: c["weeks"] as! Int)
+            let want = c["expect"] as! [[String: Any]]
+            #expect(got.map(\.pattern.rawValue) == want.map { $0["pattern"] as! String }, "\(c["name"]!)")
+            for (g, w) in zip(got, want) {
+                #expect(g.change4 == (w["change4"] as? NSNumber)?.doubleValue, "\(g.pattern) change4")
+                #expect(g.change8 == (w["change8"] as? NSNumber)?.doubleValue, "\(g.pattern) change8")
+                #expect(g.stalled == w["stalled"] as? Bool, "\(g.pattern) stalled")
+            }
+        }
+    }
 }

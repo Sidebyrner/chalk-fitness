@@ -67,6 +67,9 @@ struct ExerciseStepView: View {
                     Text("Last time: \(describe(last, exercise))")
                 }
                 Text("Today: \(step.targetSets) sets of \(amount(planned, exercise))\(step.targetRPE.map { ", stop at RPE \(Format.rpe($0))" } ?? "").")
+                if let line = phaseLine {
+                    Text(line)
+                }
                 if step.isAdjusted {
                     Text("Eased from \(step.plannedSets) sets\(step.plannedRPE.map { " at RPE \(Format.rpe($0))" } ?? "") for today's recovery.")
                 }
@@ -190,6 +193,24 @@ struct ExerciseStepView: View {
 
     // MARK: Text
 
+    private var prescriptionTarget: Int { model.prescription(step)?.repMin ?? 0 }
+
+    /// What this week's phase changed on this move, in a sentence.
+    private var phaseLine: String? {
+        guard let phase = step.phase, step.phaseChanged else { return nil }
+        var changes: [String] = []
+        if let from = step.phaseFromSets, from != step.targetSets { changes.append("\(step.targetSets) sets instead of \(from)") }
+        if let from = step.phaseFromRPE, let to = step.targetRPE, from != to { changes.append("stop at RPE \(Format.rpe(to)), not \(Format.rpe(from))") }
+        guard !changes.isEmpty else { return nil }
+        let lead = switch phase {
+        case .deload: "Deload week"
+        case .intensify: "Intensify week"
+        case .maintain: "In season"
+        case .build: "This week"
+        }
+        return "\(lead): \(changes.joined(separator: ", ")).\(phase == .deload ? " Same weight as last time." : "")"
+    }
+
     private func amount(_ planned: PlannedExercise, _ exercise: Exercise) -> String {
         exercise.measure == .seconds
             ? Format.duration(seconds: planned.repMax)
@@ -218,6 +239,8 @@ struct ExerciseStepView: View {
             return "Two sessions in a row came up short. Same load, aim for clean sets."
         case .deload(let percent):
             return "Three sessions in a row came up short. Down \(percent)% to build back up."
+        case .overload(let by, let reps, let weight):
+            return "You got \(reps) at \(Format.weight(weight)) lb against a target of \(prescriptionTarget), so today is \(Format.weight(by)) lb heavier."
         }
     }
 }

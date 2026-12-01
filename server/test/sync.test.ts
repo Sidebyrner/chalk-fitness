@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { importedSessions, streak, weekScore } from '../src/metrics.js';
+import { estimatedMax, importedSessions, streak, strengthByPattern, weekScore } from '../src/metrics.js';
 import { Ops } from '../src/ops.js';
 import { Store } from '../src/store.js';
 import { pull, push } from '../src/sync.js';
@@ -221,5 +221,80 @@ describe('moves (Phase 7)', () => {
     push(store, [mutation('workoutLogItems', 'ITEM-1', { ...item, sets: 2 }, '2026-11-24T15:01:00Z')]);
     expect(store.get('workoutLogItems', 'ITEM-1')?.data.sets).toBe(4);
     expect(pull(store, 0).records.some((r) => r.entity === 'workoutLogItems')).toBe(true);
+  });
+});
+
+describe('growth (Phase 8)', () => {
+  test('strength vectors match the phone', () => {
+    const v = vectors('strength');
+    for (const c of v.estimatedMax) expect(Math.round(estimatedMax(c.set) * 10) / 10).toBe(c.expect);
+    for (const c of v.byPattern) {
+      const got = strengthByPattern(c.samples, c.weeks);
+      expect(got.map((g) => g.pattern)).toEqual(c.expect.map((e: { pattern: string }) => e.pattern));
+      got.forEach((g, i) => {
+        expect(g.change4).toBe(c.expect[i].change4);
+        expect(g.change8).toBe(c.expect[i].change8);
+        expect(g.stalled).toBe(c.expect[i].stalled);
+      });
+    }
+  });
+
+  test('a block sets the phase of each week and shows in the plan', () => {
+    const { ops } = setup();
+    // Plan starts Monday 23 November; the default block makes this week (the 23rd) week 1, building.
+    expect(ops.plan().block.thisWeek).toEqual({ phase: 'build', week: 1, of: 4 });
+    const block = ops.setBlock({ phases: ['intensify', 'deload', 'maintain'], blockStart: '2026-11-16', focus: 'Finish preseason' });
+    // From 16 November, the week of the 23rd is the second: deload.
+    expect(block.thisWeek).toEqual({ phase: 'deload', week: 2, of: 3 });
+    expect(block.blockStart).toBe('2026-11-16');
+    expect(block.focus).toBe('Finish preseason');
+    expect(() => ops.setBlock({ phases: [] })).toThrow();
+  });
+
+  test('a template week phase overrides the block', () => {
+    const { ops } = setup();
+    const planId = ops.plan().id;
+    ops.setWeek(planId, { index: 0, phase: 'deload', sessions: [] });
+    expect(ops.plan().block.thisWeek.phase).toBe('deload');
+  });
+
+  test('set_week keeps saved sessions with no day unless asked', () => {
+    const { ops, store } = setup();
+    const plan = ops.plan();
+    const weekId = plan.weeks[0].id;
+    ops.upsertSession(weekId, { name: 'Pull strength', kind: 'lift', intensity: 'hard', estimatedMinutes: 55, dayOffset: null,
+      blocks: [{ type: 'mainLift', exercises: [{ exercise: 'Weighted pull-up', sets: 4, repMin: 4, repMax: 6 }] }] });
+    ops.setWeek(plan.id, { index: 0, sessions: [] });
+    const names = () => store.where('plannedSessions', 'weekId', weekId).filter((s) => !s.deletedAt).map((s) => s.data.name);
+    expect(names()).toContain('Pull strength');
+    expect(names()).not.toContain('Upper pull');
+    ops.setWeek(plan.id, { index: 0, replaceSaved: true, sessions: [] });
+    expect(names()).not.toContain('Pull strength');
+  });
+
+  test('block review reports strength by movement from logged sets', () => {
+    const { ops, store, seed } = setup();
+    const pullId = store.all('exercises').find((e) => e.data.name === 'Weighted pull-up')!.id;
+    store.patch('exercises', pullId, { pattern: 'verticalPull' }, 'app');
+    const log = (id: string, when: string, weight: number) => {
+      push(store, [mutation('workoutLogs', id, { scheduledSessionId: null, plannedSessionId: null, name: 'Pull', kind: 'lift', startedAt: when, endedAt: when, notes: '', isMinimum: false, entryMode: 'live' }, when)]);
+      push(store, [mutation('setLogs', `${id}-S`, { workoutLogId: id, exerciseId: pullId, order: 0, reps: 5, weightLb: weight, rpe: 8, isWarmup: false, loggedAt: when }, when)]);
+    };
+    log('L1', '2026-10-27T15:00:00Z', 40);
+    log('L2', '2026-11-24T14:00:00Z', 50);
+    const review = ops.blockReview(8);
+    expect(review.strengthByMovement[0].pattern).toBe('verticalPull');
+    expect(review.strengthByMovement[0].change4Weeks).toBeCloseTo(0.25, 2);
+    expect(review.block.thisWeek.phase).toBe('build');
+    expect(seed).toBeTruthy();
+  });
+
+  test('progression steps sync last-write-wins', () => {
+    const { store } = setup();
+    const step = { exerciseId: 'A', toExerciseId: 'B', kind: 'up', reason: 'r', status: 'suggested', changedPlannedExerciseIds: [], createdAt: '2026-11-24T15:00:00Z', decidedAt: null };
+    push(store, [mutation('progressionSteps', 'P1', step, '2026-11-24T15:00:00Z')]);
+    push(store, [mutation('progressionSteps', 'P1', { ...step, status: 'accepted' }, '2026-11-24T15:02:00Z')]);
+    push(store, [mutation('progressionSteps', 'P1', { ...step, status: 'dismissed' }, '2026-11-24T15:01:00Z')]);
+    expect(store.get('progressionSteps', 'P1')?.data.status).toBe('accepted');
   });
 });

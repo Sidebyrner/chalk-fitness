@@ -214,7 +214,7 @@ struct Store {
         let scaledScheduled = Set(activeEvents().filter { $0.kind == .scale }.map(\.scheduledSessionId))
         return Set(workoutLogs().filter { log in
             log.isMinimum || (log.scheduledSessionId.map(scaledScheduled.contains) ?? false)
-        }.map(\.id))
+        }.map(\.id)).union(deloadLogIds())
     }
 
     func allSets(of exerciseId: UUID, excluding logId: UUID?) -> [LoggedSet] {
@@ -309,6 +309,10 @@ struct SessionStep: Identifiable {
     var substitutedFrom: Exercise?
     /// A climbing block eased from limit to volume.
     var eased = false
+    /// The block phase this step ran under, and what it changed (Phase 8).
+    var phase: Phase?
+    var phaseFromSets: Int?
+    var phaseFromRPE: Double?
 
     init(id: UUID, block: PlannedBlock, kind: Kind) {
         self.id = id
@@ -324,6 +328,7 @@ struct SessionStep: Identifiable {
     }
 
     var isAdjusted: Bool { targetSets != plannedSets || targetRPE != plannedRPE || eased }
+    var phaseChanged: Bool { phaseFromSets != nil }
 
     var title: String {
         switch kind {

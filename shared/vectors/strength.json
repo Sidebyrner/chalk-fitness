@@ -1,0 +1,29 @@
+{
+  "about": "Strength by movement type. Estimated max = weight x (1 + (reps + reserve) / 30), reserve = 10 - RPE clamped 0 to 4 and rounded, 0 without an RPE; one total rep is the weight itself. Weekly best rounded to 0.1. change = (latest / last value at least N weeks earlier) - 1, rounded to 0.001. Stalled when the four-week change is under 0.01. Patterns need weighted sets in two weeks.",
+  "estimatedMax": [
+    { "set": { "reps": 5, "weight": 100 }, "expect": 116.7 },
+    { "set": { "reps": 5, "weight": 100, "rpe": 8 }, "expect": 123.3 },
+    { "set": { "reps": 1, "weight": 200 }, "expect": 200 },
+    { "set": { "reps": 3, "weight": 150, "rpe": 4 }, "expect": 185 }
+  ],
+  "byPattern": [
+    {
+      "name": "pull climbs, hinge flat, squat too sparse",
+      "weeks": 9,
+      "samples": [
+        { "week": 0, "pattern": "verticalPull", "reps": 5, "weight": 40, "rpe": 8 },
+        { "week": 4, "pattern": "verticalPull", "reps": 5, "weight": 45, "rpe": 8 },
+        { "week": 8, "pattern": "verticalPull", "reps": 5, "weight": 50, "rpe": 8 },
+        { "week": 8, "pattern": "verticalPull", "reps": 8, "weight": 25, "rpe": 9, "isWarmup": true },
+        { "week": 4, "pattern": "hinge", "reps": 5, "weight": 225, "rpe": 8 },
+        { "week": 8, "pattern": "hinge", "reps": 5, "weight": 225, "rpe": 8 },
+        { "week": 8, "pattern": "squat", "reps": 5, "weight": 185, "rpe": 8 },
+        { "week": 8, "pattern": "pushUp", "reps": 15, "weight": 0 }
+      ],
+      "expect": [
+        { "pattern": "verticalPull", "change4": 0.112, "change8": 0.252, "stalled": false },
+        { "pattern": "hinge", "change4": 0, "change8": null, "stalled": true }
+      ]
+    }
+  ]
+}

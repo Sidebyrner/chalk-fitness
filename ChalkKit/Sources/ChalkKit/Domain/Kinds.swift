@@ -138,5 +138,9 @@ public enum Grip: String, Codable, Sendable, CaseIterable {
 }
 
 public enum ProgressionType: String, Codable, Sendable {
-    case doubleProgression, linear, rpeAutoregulated, hangLoadStep, prehabStage, none
+    /// Reps chase the top of the range, then the load goes up (P1).
+    case doubleProgression
+    /// Reps hold at the target and the load goes up; beating the reps means a bigger step (P5).
+    case overload
+    case linear, rpeAutoregulated, hangLoadStep, prehabStage, none
 }

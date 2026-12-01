@@ -32,10 +32,11 @@ enum PlanText {
         }
     }
 
-    static let progressions: [ProgressionType] = [.doubleProgression, .linear, .rpeAutoregulated, .hangLoadStep, .prehabStage, .none]
+    static let progressions: [ProgressionType] = [.overload, .doubleProgression, .linear, .rpeAutoregulated, .hangLoadStep, .prehabStage, .none]
 
     static func progression(_ value: ProgressionType) -> String {
         switch value {
+        case .overload: "Same reps, add load"
         case .doubleProgression: "Add reps, then load"
         case .linear: "Add load each session"
         case .rpeAutoregulated: "Load by RPE"

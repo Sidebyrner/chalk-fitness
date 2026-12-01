@@ -21,7 +21,7 @@ enum SyncTypes {
         AppSettings.self, Exercise.self, Plan.self, PlanWeek.self, PlannedSession.self, PlannedBlock.self,
         PlannedExercise.self, PrehabTrack.self, PrehabStage.self, ScheduledSession.self, AdaptationEvent.self,
         WorkoutLog.self, SetLog.self, ClimbLog.self, HangLog.self, ShoulderCheckIn.self, RecoverySnapshot.self,
-        ActivitySource.self, Activity.self, WorkoutLogItem.self
+        ActivitySource.self, Activity.self, WorkoutLogItem.self, ProgressionStep.self
     ]
 
     static func type(named entity: String) -> (any Syncable.Type)? {
@@ -110,7 +110,8 @@ extension Exercise: Syncable {
     func encode() -> [String: Any] {
         ["name": name, "category": categoryRaw, "equipment": equipment, "muscleGroups": muscleGroups, "shoulderRisk": shoulderRiskRaw,
          "substitutionIds": substitutionIds.map(\.uuidString), "cautionNote": cautionNote, "measure": measureRaw,
-         "defaultIncrement": defaultIncrement, "cue": cue, "pattern": Wire.any(patternRaw)]
+         "defaultIncrement": defaultIncrement, "cue": cue, "pattern": Wire.any(patternRaw),
+         "harderId": Wire.any(harderId), "easierId": Wire.any(easierId)]
     }
 
     func apply(_ d: Fields) {
@@ -125,6 +126,8 @@ extension Exercise: Syncable {
         d.set("defaultIncrement", d.double) { defaultIncrement = $0 }
         d.set("cue", d.string) { cue = $0 }
         d.setOptional("pattern", d.string) { patternRaw = $0 }
+        d.setOptional("harderId", d.uuid) { harderId = $0 }
+        d.setOptional("easierId", d.uuid) { easierId = $0 }
     }
 }
 
@@ -135,7 +138,8 @@ extension Plan: Syncable {
     static func make(id: UUID) -> Plan { Plan(id: id, name: "", goal: "", startDate: .now, isActive: false) }
 
     func encode() -> [String: Any] {
-        ["name": name, "goal": goal, "startDate": Wire.string(startDate), "isActive": isActive, "author": authorRaw, "notes": notes]
+        ["name": name, "goal": goal, "startDate": Wire.string(startDate), "isActive": isActive, "author": authorRaw, "notes": notes,
+         "phases": Wire.any(phasesRaw), "blockStart": Wire.any(blockStart), "focusNote": Wire.any(focusNote)]
     }
 
     func apply(_ d: Fields) {
@@ -145,6 +149,9 @@ extension Plan: Syncable {
         d.set("isActive", d.bool) { isActive = $0 }
         d.set("author", d.string) { authorRaw = $0 }
         d.set("notes", d.string) { notes = $0 }
+        d.setOptional("phases", d.strings) { phasesRaw = $0 }
+        d.setOptional("blockStart", d.date) { blockStart = $0 }
+        d.setOptional("focusNote", d.string) { focusNote = $0 }
     }
 }
 
@@ -153,7 +160,7 @@ extension PlanWeek: Syncable {
     static func make(id: UUID) -> PlanWeek { PlanWeek(id: id, planId: UUID(), index: 0) }
 
     func encode() -> [String: Any] {
-        ["planId": planId.uuidString, "index": index, "focus": focus, "isDeload": isDeload]
+        ["planId": planId.uuidString, "index": index, "focus": focus, "isDeload": isDeload, "phase": Wire.any(phaseRaw)]
     }
 
     func apply(_ d: Fields) {
@@ -161,6 +168,7 @@ extension PlanWeek: Syncable {
         d.set("index", d.int) { index = $0 }
         d.set("focus", d.string) { focus = $0 }
         d.set("isDeload", d.bool) { isDeload = $0 }
+        d.setOptional("phase", d.string) { phaseRaw = $0 }
     }
 }
 
@@ -568,5 +576,29 @@ extension WorkoutLogItem: Syncable {
         d.set("repMax", d.int) { repMax = $0 }
         d.setOptional("rpeTarget", d.double) { rpeTarget = $0 }
         d.set("restSeconds", d.int) { restSeconds = $0 }
+    }
+}
+
+extension ProgressionStep: Syncable {
+    static var entity: String { "progressionSteps" }
+    static func make(id: UUID) -> ProgressionStep {
+        ProgressionStep(id: id, exerciseId: UUID(), toExerciseId: UUID(), kind: .up, reason: "", createdAt: .now)
+    }
+
+    func encode() -> [String: Any] {
+        ["exerciseId": exerciseId.uuidString, "toExerciseId": toExerciseId.uuidString, "kind": kindRaw, "reason": reason,
+         "status": statusRaw, "changedPlannedExerciseIds": changedPlannedExerciseIds.map(\.uuidString),
+         "createdAt": Wire.string(createdAt), "decidedAt": Wire.any(decidedAt)]
+    }
+
+    func apply(_ d: Fields) {
+        d.set("exerciseId", d.uuid) { exerciseId = $0 }
+        d.set("toExerciseId", d.uuid) { toExerciseId = $0 }
+        d.set("kind", d.string) { kindRaw = $0 }
+        d.set("reason", d.string) { reason = $0 }
+        d.set("status", d.string) { statusRaw = $0 }
+        d.set("changedPlannedExerciseIds", d.uuids) { changedPlannedExerciseIds = $0 }
+        d.set("createdAt", d.date) { createdAt = $0 }
+        d.setOptional("decidedAt", d.date) { decidedAt = $0 }
     }
 }

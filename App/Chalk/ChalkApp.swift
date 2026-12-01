@@ -10,7 +10,7 @@ struct ChalkApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: ChalkSchemaV4.self),
+                for: Schema(versionedSchema: ChalkSchemaV5.self),
                 migrationPlan: ChalkMigrationPlan.self)
         } catch {
             fatalError("Could not open the Chalk store: \(error)")

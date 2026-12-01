@@ -20,6 +20,7 @@ Phase 1 added a few fields not listed below (`PlannedSession.dayOffset`, `detail
 - `equipment`, `muscleGroups[]`
 - `shoulderRisk` (none / caution / avoid), `substitutionIds[]` (ordered), `cautionNote`
 - `isMainLiftEligible`, `defaultIncrement`
+- `harderId`, `easierId` (optional, schema 5): the next rung up and down (rules G1, G2).
 - `pattern` (optional, schema 4): one of the 20 movement patterns (squat, hinge, lunge, horizontalPush, pushUp, verticalPush, horizontalPull, verticalPull, hang, campus, carry, curl, tricepsExtension, lateralRaise, externalRotation, pullApart, trunkFlexion, antiRotation, plank, stretch). Inferred from the name when missing. Picks the figure, the body-area filter and the default prescription.
 
 `ProgressionRule`
@@ -47,6 +48,10 @@ Phase 1 added a few fields not listed below (`PlannedSession.dayOffset`, `detail
 `PrehabTrack` 1→n `PrehabStage`
 - Track: `name`, `currentStageIndex`, `cleanSessionsInARow`
 - Stage: `index`, `name`, `exercises[]` (exercise, sets, reps or seconds, load), `advanceAfterCleanSessions` (2)
+
+Schema 5 adds to `Plan`: `phases` (array of build / intensify / deload / maintain, one per week, repeating; nil means build, build, intensify, deload), `blockStart` (the Monday it counts from; nil means the start date) and `focusNote`. `PlanWeek` gains `phase` (overrides the pattern for that template week).
+
+`ProgressionStep` (schema 5): a suggested change of move. `exerciseId`, `toExerciseId`, `kind` (up / sideways / down), `reason`, `status` (suggested / accepted / dismissed / undone), `changedPlannedExerciseIds` (for undo), `createdAt`, `decidedAt`. Phone-written; synced last-write-wins.
 
 ## 4. Schedule
 

@@ -170,12 +170,18 @@ final class LiveSessionModel: Identifiable {
         guard case .exercise(let planned, _) = step.kind, let exercise = exercise(for: step) else { return nil }
         return Prescription(sets: planned.sets, repMin: planned.repMin, repMax: planned.repMax,
                             rpeTarget: planned.rpeTarget, increment: exercise.defaultIncrement,
-                            startingWeight: planned.targetLoadLb)
+                            startingWeight: planned.targetLoadLb, progression: planned.progression)
     }
 
     func suggestion(_ step: SessionStep) -> LoadSuggestion? {
         guard let exercise = exercise(for: step), let p = prescription(step) else { return nil }
-        return Progression.suggest(history: store.history(of: exercise.id, excluding: log.id), prescription: p)
+        let history = store.history(of: exercise.id, excluding: log.id)
+        let suggested = Progression.suggest(history: history, prescription: p)
+        // B2: a deload week keeps last week's weight; fewer sets and easier effort do the work.
+        if step.phase == .deload, let last = history.first?.working.map(\.weight).max() {
+            return LoadSuggestion(weight: last, reps: p.repMin, reason: .repeatLoad)
+        }
+        return suggested
     }
 
     func lastTime(_ step: SessionStep) -> SessionSets? {
@@ -405,6 +411,8 @@ final class LiveSessionModel: Identifiable {
         let now = Date.now
         store.finish(log, complete: isComplete, sessionRPE: sessionRPE, notes: notes, now: now)
         updateShoulder(pain: shoulderPain, now: now)
+        // G1, G2: did any move earn a harder version, or stall?
+        store.evaluateLadders(after: log, now: now)
         SessionLiveActivity.end(logId: log.id, finished: true)
     }
 

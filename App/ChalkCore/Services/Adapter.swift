@@ -12,7 +12,30 @@ struct Adapter {
     func run(now: Date = .now) {
         store.ensureWeekScheduled(containing: now)
         markMissed(now: now)
+        applyBlock(now: now)
         applyRecovery(now: now)
+    }
+
+    // MARK: Blocks (B4)
+
+    /// Five red days in the last seven make this week a deload, once. Undoing it keeps
+    /// the week as the block planned it; the rule doesn't fire again that week.
+    func applyBlock(now: Date) {
+        guard let state = store.blockState(on: now), state.position.phase != .deload,
+              store.phaseEvent(forWeekOf: now) == nil else { return }
+        let today = calendar.startOfDay(for: now)
+        let bands: [Band?] = (0..<7).reversed().map { back in
+            calendar.date(byAdding: .day, value: -back, to: today).flatMap { store.recovery(on: $0)?.band }
+        }
+        guard Periodization.needsDeload(lastSevenDays: bands) else { return }
+        let red = bands.filter { $0 == .red }.count
+        let weekKey = StableId.dayKey(state.weekStart, calendar: calendar)
+        record(.phase, on: store.weekEventId(state.weekStart), rule: "B4",
+               inputs: JSON.string(["rule": "B4", "redDays": "\(red)", "planned": state.position.phase.rawValue]),
+               after: JSON.string(["phase": "deload", "weekStart": weekKey]),
+               message: "This week is a deload. Recovery has been red on \(red) of the last 7 days. Half the sets, easier effort, same weights.",
+               now: now)
+        store.save()
     }
 
     // MARK: Missed sessions (M1 to M6)

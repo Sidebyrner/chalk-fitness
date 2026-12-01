@@ -42,6 +42,8 @@ struct TrendsView: View {
                     MinutesChart(data: data)
                     SectionTitle(text: "Climbing")
                     ClimbingChart(data: data)
+                    SectionTitle(text: "Strength by movement")
+                    MovementChart(data: data)
                     SectionTitle(text: "Strength")
                     StrengthChart(data: data, selection: $exerciseId)
                 }
@@ -88,6 +90,9 @@ struct TrendsData {
     let gradeSystem: GradeSystem
     let grades: [GradePoint]
     let lifts: [(exercise: Exercise, points: [StrengthPoint])]
+    /// Weekly best estimated max per movement type (Phase 8), on the same weeks as the charts.
+    let movements: [StrengthTrend.Pattern]
+    let starts: [Date]
 
     init(store: Store, weeks count: Int, now: Date) {
         let calendar = store.calendar
@@ -146,6 +151,15 @@ struct TrendsData {
             return (a.1.map(\.oneRepMax).max() ?? 0) > (b.1.map(\.oneRepMax).max() ?? 0)
         }
         .map { (exercise: $0.0, points: $0.1) }
+
+        // Strength by movement: the same sets, grouped by pattern, reserve counted from RPE.
+        self.starts = starts
+        let index = Dictionary(uniqueKeysWithValues: starts.enumerated().map { ($1, $0) })
+        movements = StrengthTrend.byPattern(sets.compactMap { set in
+            guard let week = index[weekOf(set.loggedAt)], let exercise = exercises[set.exerciseId],
+                  exercise.category == .lift || exercise.category == .climbStrength else { return nil }
+            return StrengthTrend.Sample(week: week, pattern: exercise.pattern, set: set.asLogged)
+        }, weeks: starts.count)
     }
 
     /// Every chart covers the same weeks, so they line up down the screen.
@@ -335,6 +349,9 @@ struct ClimbingChart: View {
                 } }
                 .chartXScale(domain: data.xDomain)
                 .chartXAxis { axisDates }
+                // The app's own colours, distinct in light and dark (accent and warn match in dark).
+                .chartForegroundStyleScale(domain: data.movements.prefix(5).map(\.pattern.label),
+                                           range: [Color.accent, Color.good, Color.bad, Color.ink, Color.mute])
                 .chartLegend(position: .bottom, alignment: .leading)
                 .frame(height: 190)
                 .accessibilityLabel("Hardest send and hardest flash each week")
@@ -359,6 +376,74 @@ struct ClimbingChart: View {
             return "Your hardest send in this range is \(label), and it's recent."
         }
         return "Your hardest send in this range is \(label). The last four climbing weeks topped out at \(Grades.label(at: recent ?? best, in: data.gradeSystem))."
+    }
+}
+
+/// Each movement's weekly best estimated max as a change from its first week, so a
+/// pull-up and a deadlift share one scale.
+struct MovementChart: View {
+    let data: TrendsData
+
+    struct Point: Identifiable {
+        let week: Date
+        let movement: String
+        let change: Double
+        var id: String { "\(movement)\(week.timeIntervalSince1970)" }
+    }
+
+    private var points: [Point] {
+        data.movements.prefix(5).flatMap { m -> [Point] in
+            guard let base = m.weekly.compactMap({ $0 }).first, base > 0 else { return [] }
+            return m.weekly.enumerated().compactMap { i, value in
+                guard let value, data.starts.indices.contains(i) else { return nil }
+                return Point(week: data.starts[i], movement: m.pattern.label, change: (value / base - 1) * 100)
+            }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if data.movements.isEmpty {
+                Text("Once a movement has weighted sets in two different weeks, its estimated max shows here.")
+                    .font(.subheadline).foregroundStyle(Color.mute)
+            } else {
+                Chart(points) { p in
+                    LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Change", p.change))
+                        .foregroundStyle(by: .value("Movement", p.movement))
+                        .interpolationMethod(.monotone)
+                    PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Change", p.change))
+                        .foregroundStyle(by: .value("Movement", p.movement))
+                        .symbolSize(24)
+                }
+                .chartYAxis { AxisMarks { v in
+                    AxisGridLine().foregroundStyle(Color.line)
+                    AxisValueLabel { Text("\(Int(v.as(Double.self) ?? 0))%") }
+                } }
+                .chartXScale(domain: data.xDomain)
+                .chartXAxis { axisDates }
+                // The app's own colours, distinct in light and dark (accent and warn match in dark).
+                .chartForegroundStyleScale(domain: data.movements.prefix(5).map(\.pattern.label),
+                                           range: [Color.accent, Color.good, Color.bad, Color.ink, Color.mute])
+                .chartLegend(position: .bottom, alignment: .leading)
+                .frame(height: 190)
+                .accessibilityLabel("Change in estimated max by movement since its first week")
+                Finding(text: finding)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private var finding: String {
+        let parts = data.movements.prefix(3).compactMap { m -> String? in
+            guard let c = m.change4 else { return nil }
+            let percent = Int((abs(c) * 100).rounded())
+            if m.stalled { return "\(m.pattern.label.lowercased()) is flat" }
+            return "\(m.pattern.label.lowercased()) is \(c >= 0 ? "up" : "down") \(percent)%"
+        }
+        guard let first = parts.first else { return "Changes show after four weeks of a movement." }
+        let line = ([first.prefix(1).uppercased() + first.dropFirst()] + parts.dropFirst()).joined(separator: "; ")
+        return line + " over four weeks."
     }
 }
 

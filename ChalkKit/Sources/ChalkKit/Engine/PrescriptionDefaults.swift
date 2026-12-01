@@ -28,7 +28,17 @@ public struct DefaultPrescription: Sendable, Equatable {
         self.role = role
     }
 
+    /// Loaded lifts progress by P5 (reps hold, weight climbs); timed work, prehab and
+    /// mobility keep their own rules. A move with no weight to add falls back to reps.
     public static func `for`(pattern: MovementPattern, category: ExerciseCategory, measure: Measure) -> DefaultPrescription {
+        var d = base(pattern: pattern, category: category, measure: measure)
+        if measure == .reps, category == .lift || category == .climbStrength, d.progression == .doubleProgression {
+            d.progression = .overload
+        }
+        return d
+    }
+
+    static func base(pattern: MovementPattern, category: ExerciseCategory, measure: Measure) -> DefaultPrescription {
         if measure == .seconds {
             switch category {
             case .mobility:

@@ -13,6 +13,7 @@ struct TodayView: View {
     @Query private var events: [AdaptationEvent]
     @Query private var snapshots: [RecoverySnapshot]
     @Query private var settingsRows: [AppSettings]
+    @Query(sort: \ProgressionStep.createdAt) private var progressionSteps: [ProgressionStep]
 
     @State private var now = Date.now
     @State private var live: LiveSessionModel?
@@ -41,8 +42,11 @@ struct TodayView: View {
                     recoveryRow
                         .padding(.top, 16)
 
-                    hero
+                    blockLine
                         .padding(.top, 16)
+
+                    hero
+                        .padding(.top, 12)
 
                     if openLog == nil {
                         Button("Start something else") { startingOther = true }
@@ -53,6 +57,8 @@ struct TodayView: View {
                     }
 
                     shoulderNote
+
+                    stepCard
 
                     if openLog == nil, let steps = todaySteps, !steps.isEmpty {
                         SectionTitle(text: "What you'll do")
@@ -390,6 +396,72 @@ struct TodayView: View {
         return nil
     }
 
+    // MARK: Harder versions
+
+    /// One suggestion at a time (G1, G2), and the switch you made today with its undo.
+    @ViewBuilder private var stepCard: some View {
+        let live = progressionSteps.filter { $0.deletedAt == nil }
+        if let step = live.first(where: { $0.status == .suggested }),
+           let from = store.exercise(step.exerciseId), let to = store.exercise(step.toExerciseId) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(step.kind == .up ? "Ready for \(to.name.lowercased())?" : "Try \(to.name.lowercased()) for a while?")
+                    .font(.headline).foregroundStyle(Color.ink)
+                Text(step.reason).font(.subheadline).foregroundStyle(Color.mute)
+                Text("Switching changes \(from.name.lowercased()) to \(to.name.lowercased()) in your plan and routines. Same sets and reps.")
+                    .font(.footnote).foregroundStyle(Color.mute)
+                HStack(spacing: 10) {
+                    Button("Switch") { store.accept(step); refresh() }
+                        .buttonStyle(.primary)
+                    Button("Not yet") { store.dismiss(step) }
+                        .buttonStyle(.secondary)
+                }
+                .padding(.top, 4)
+            }
+            .card(padding: 16)
+            .padding(.top, 14)
+        } else if let step = live.last(where: { $0.status == .accepted && $0.decidedAt.map { calendar.isDate($0, inSameDayAs: now) } == true }),
+                  let from = store.exercise(step.exerciseId), let to = store.exercise(step.toExerciseId) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(to.name) replaces \(from.name.lowercased()) in \(step.changedPlannedExerciseIds.count == 1 ? "1 session" : "\(step.changedPlannedExerciseIds.count) sessions").")
+                    .font(.subheadline).foregroundStyle(Color.mute)
+                Button("Undo") { store.undo(step); refresh() }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+            }
+            .padding(.top, 14)
+        }
+    }
+
+    // MARK: Block
+
+    /// Where this week sits in the training block (Phase 8), in one or two lines.
+    @ViewBuilder private var blockLine: some View {
+        if let state = store.blockState(on: now) {
+            let p = state.position
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                if let event = state.forcedBy {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(event.message).font(.subheadline).foregroundStyle(Color.mute)
+                        Button("Undo") { adapter.undo(event); refresh() }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                    }
+                } else {
+                    Text(p.phase.summary).font(.subheadline).foregroundStyle(Color.mute)
+                }
+                if let focus = state.focus {
+                    Text(focus).font(.subheadline).foregroundStyle(Color.mute)
+                }
+                if p.isLastWeek {
+                    Text("This block ends Sunday. Claude can plan the next one.")
+                        .font(.subheadline).foregroundStyle(Color.mute)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     // MARK: Notes
 
     @ViewBuilder private var shoulderNote: some View {
@@ -407,7 +479,7 @@ struct TodayView: View {
         let start = WeekMath.weekStart(for: now, calendar: calendar)
         let todayId = todayScheduled?.id
         let others = events
-            .filter { $0.isActive && $0.createdAt >= start && $0.scheduledSessionId != todayId && !$0.kind.isRecovery }
+            .filter { $0.isActive && $0.createdAt >= start && $0.scheduledSessionId != todayId && !$0.kind.isRecovery && $0.kind != .phase }
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(3)
         if !others.isEmpty {

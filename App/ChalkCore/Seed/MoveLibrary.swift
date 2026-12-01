@@ -100,6 +100,26 @@ enum MoveLibrary {
              cue: "Jump up, land soft and quiet, step down. Stop the set when the landings get loud."),
         Move(name: "Single-leg Romanian deadlift", category: .lift, pattern: .hinge, equipment: "Dumbbell or kettlebell",
              muscles: ["hamstrings", "glutes"], increment: 2.5),
+
+        // Phase 8: the rungs above bodyweight moves.
+        Move(name: "Weighted push-up", category: .lift, pattern: .pushUp, equipment: "Plate or vest", muscles: ["chest", "triceps"],
+             increment: 5, cue: "A plate on the upper back, or a vest. Same straight line as a push-up."),
+        Move(name: "Hanging leg raise", category: .lift, pattern: .trunkFlexion, equipment: "Pull-up bar", muscles: ["abs", "hip flexors"],
+             increment: 0, cue: "Legs straight, lift to the bar's height without swinging."),
+    ]
+
+    /// Easier move, then the harder one it steps up to (rules G1, G2). Names, so moves
+    /// from the first seed, the library and Claude can all be linked.
+    static let ladders: [(String, String)] = [
+        ("Push-up", "Weighted push-up"),
+        ("Close-grip push-up", "Weighted push-up"),
+        ("Pull-up", "Weighted pull-up"),
+        ("Chin-up", "Weighted pull-up"),
+        ("Inverted row", "One-arm dumbbell row"),
+        ("Goblet squat", "Safety-bar squat"),
+        ("Reverse lunge", "Bulgarian split squat"),
+        ("Plank", "Ab wheel rollout"),
+        ("Hanging knee raise", "Hanging leg raise"),
     ]
 
     static func id(for name: String) -> UUID { StableId.named("exercise|\(name.lowercased())") }
@@ -124,6 +144,19 @@ enum MoveLibrary {
             guard let move = moves.first(where: { $0.name == exercise.name }), !move.substitutes.isEmpty else { continue }
             exercise.substitutionIds = move.substitutes.compactMap { byName[$0.lowercased()]?.id }
         }
-        if !added.isEmpty { try? context.save() }
+        var changed = !added.isEmpty
+        // Every move carries its pattern, so the server can group strength by movement.
+        for exercise in byName.values where exercise.patternRaw == nil {
+            exercise.patternRaw = exercise.pattern.rawValue
+            exercise.updatedAt = .now
+            changed = true
+        }
+        // Rungs: only filled where empty, so a link Claude or you set stays.
+        for (easier, harder) in ladders {
+            guard let low = byName[easier.lowercased()], let high = byName[harder.lowercased()] else { continue }
+            if low.harderId == nil { low.harderId = high.id; low.updatedAt = .now; changed = true }
+            if high.easierId == nil { high.easierId = low.id; high.updatedAt = .now; changed = true }
+        }
+        if changed { try? context.save() }
     }
 }

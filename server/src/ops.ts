@@ -1,8 +1,8 @@
 import type { DateTime } from 'luxon';
-import { gradeIndex, importedSessions, oneRepMax, streak, weekScore, type DayState } from './metrics.js';
+import { gradeIndex, importedSessions, oneRepMax, streak, strengthByPattern, weekScore, type DayState } from './metrics.js';
 import { SPORT_LABEL } from './sports.js';
 import type { Data, Entity, Rec, Store } from './store.js';
-import { Clock, newId, scheduledId, UserError } from './time.js';
+import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
 
 /**
  * Every operation Claude can perform, in one place, over the same records the phone syncs.
@@ -17,10 +17,14 @@ export const INTENSITIES = ['hard', 'moderate', 'easy'] as const;
 export const BLOCK_TYPES = [
   'warmup', 'mainLift', 'accessory', 'shoulderAccessory', 'limitBoulder', 'volume', 'routes', 'hangboard', 'board', 'campus', 'cooldown',
 ] as const;
-export const PROGRESSIONS = ['doubleProgression', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
+export const PROGRESSIONS = ['doubleProgression', 'overload', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
 export const CATEGORIES = ['lift', 'climbStrength', 'prehab', 'mobility'] as const;
 export const RISKS = ['none', 'caution', 'avoid'] as const;
 /** Movement patterns; each picks an animated figure in the app (MovementPattern in ChalkKit). */
+/** A training week's phase (ADAPTATION.md section 11). Mirrors ChalkKit `Phase`. */
+export const PHASES = ['build', 'intensify', 'deload', 'maintain'] as const;
+export const DEFAULT_PHASES = ['build', 'build', 'intensify', 'deload'];
+
 export const PATTERNS = [
   'squat', 'hinge', 'lunge', 'horizontalPush', 'pushUp', 'verticalPush', 'horizontalPull', 'verticalPull', 'hang', 'campus',
   'carry', 'curl', 'tricepsExtension', 'lateralRaise', 'externalRotation', 'pullApart', 'trunkFlexion', 'antiRotation', 'plank', 'stretch',
@@ -79,6 +83,10 @@ export interface WeekSpec {
   index: number;
   focus?: string;
   isDeload?: boolean;
+  /** Phase override for this template week. */
+  phase?: (typeof PHASES)[number];
+  /** Also remove sessions with no day (saved sessions and routines). Off by default. */
+  replaceSaved?: boolean;
   sessions: SessionSpec[];
 }
 
@@ -355,12 +363,14 @@ export class Ops {
       startDate: this.clock.dayKey(this.clock.day(plan.data.startDate)),
       isActive: plan.data.isActive,
       notes: plan.data.notes,
-      cycle: 'Weeks repeat in order from the start date.',
+      cycle: 'Template weeks repeat in order from the start date. The block (phases) repeats from blockStart.',
+      block: this.blockSummary(plan),
       weeks: this.weeks(plan.id).map((w) => ({
         id: w.id,
         index: w.data.index,
         focus: w.data.focus,
         isDeload: w.data.isDeload,
+        phase: w.data.phase ?? undefined,
         sessions: this.sessions(w.id).filter((s) => s.data.kind !== 'minimum').map((s) => this.sessionTree(s)),
       })),
       minimumWorkout: minimum ? this.sessionTree(minimum) : null,
@@ -743,6 +753,104 @@ export class Ops {
     return removed;
   }
 
+  // MARK: Blocks (Phase 8)
+
+  /** The phase of the week containing `day`. Mirrors ChalkKit `Periodization.position`; a template week's own phase or deload flag wins. */
+  blockPosition(plan: Rec, day: DateTime) {
+    const phases: string[] = Array.isArray(plan.data.phases) && plan.data.phases.length ? plan.data.phases : DEFAULT_PHASES;
+    const first = this.clock.weekStart(this.clock.instant(plan.data.blockStart ?? plan.data.startDate));
+    const offset = Math.floor(this.clock.weekStart(day).diff(first, 'days').days / 7);
+    const index = offset <= 0 ? 0 : offset % phases.length;
+    const cycleStart = this.clock.weekStart(day).minus({ weeks: offset <= 0 ? 0 : index });
+    const template = this.templateWeek(day);
+    let override = template && template.plan.id === plan.id ? (template.week.data.phase ?? (template.week.data.isDeload ? 'deload' : null)) : null;
+    // B4: the phone turned this week into a deload after a run of red recovery (undoable there).
+    const weekKey = stableId(`week|${this.clock.dayKey(this.clock.weekStart(day))}`);
+    const forced = this.store.where('adaptationEvents', 'scheduledSessionId', weekKey)
+      .some((e) => !e.deletedAt && e.data.kind === 'phase' && !e.data.undoneAt);
+    if (forced) override = 'deload';
+    return { phase: (override ?? phases[index]) as string, week: index, length: phases.length, phases, cycleStart, forcedDeload: forced };
+  }
+
+  blockSummary(plan: Rec) {
+    const p = this.blockPosition(plan, this.clock.now());
+    return {
+      phases: p.phases,
+      blockStart: this.clock.dayKey(this.clock.weekStart(this.clock.instant(plan.data.blockStart ?? plan.data.startDate))),
+      thisWeek: { phase: p.phase, week: p.week + 1, of: p.length },
+      cycleStarted: this.clock.dayKey(p.cycleStart),
+      cycleEnds: this.clock.dayKey(p.cycleStart.plus({ weeks: p.length }).minus({ days: 1 })),
+      focus: plan.data.focusNote ?? undefined,
+    };
+  }
+
+  /** Sets the active plan's block: its phase pattern, the Monday it counts from, and its focus. */
+  setBlock(input: { phases: (typeof PHASES)[number][]; blockStart?: string; focus?: string }) {
+    return this.store.transaction(() => {
+      const plan = this.activePlan();
+      if (!plan) throw new UserError('There is no active plan.');
+      if (!input.phases.length || input.phases.length > 12) throw new UserError('A block has 1 to 12 weeks.');
+      const patch: Data = { phases: input.phases };
+      if (input.blockStart) patch.blockStart = this.clock.iso(this.clock.weekStart(input.blockStart));
+      if (input.focus !== undefined) patch.focusNote = input.focus;
+      this.store.patch('plans', plan.id, patch, 'mcp', 'block set');
+      return this.blockSummary(this.store.get('plans', plan.id)!);
+    });
+  }
+
+  /** Everything Claude needs to judge a block and write the next one. */
+  blockReview(weeks = 8) {
+    const plan = this.activePlan();
+    if (!plan) throw new UserError('There is no active plan.');
+    const now = this.clock.now();
+    const thisWeek = this.clock.weekStart(now);
+    const position = this.blockPosition(plan, now);
+
+    const live = this.liveLogIds();
+    const patternOf = new Map(this.exercises().map((e) => [e.id, (e.data.pattern as string | undefined) ?? null]));
+    const samples = this.store.all('setLogs')
+      .filter((s) => live.has(s.data.workoutLogId) && !s.data.isWarmup)
+      .map((s) => {
+        const ago = Math.floor(thisWeek.diff(this.clock.weekStart(this.clock.instant(s.data.loggedAt)), 'days').days / 7);
+        return { week: weeks - 1 - ago, pattern: patternOf.get(s.data.exerciseId) ?? '', reps: s.data.reps, weight: s.data.weightLb, rpe: s.data.rpe ?? null };
+      })
+      .filter((s) => s.pattern && s.week >= 0);
+    const strength = strengthByPattern(samples, weeks).map((t) => ({
+      pattern: t.pattern,
+      weeklyBestEstimatedMaxLb: t.weekly,
+      change4Weeks: t.change4,
+      change8Weeks: t.change8,
+      stalled: t.stalled,
+    }));
+
+    const weeksOfBlock = Array.from({ length: position.week + 1 }, (_, i) => {
+      const start = position.cycleStart.plus({ weeks: i });
+      const recovery = Array.from({ length: 7 }, (_, d) => this.bestRecovery(start.plus({ days: d }))).filter((r) => r != null);
+      return {
+        weekStart: this.clock.dayKey(start),
+        phase: this.blockPosition(plan, start).phase,
+        score: this.weekScoreFor(start),
+        recoveryAverage: recovery.length ? Math.round(recovery.reduce((s, r) => s + r!.score, 0) / recovery.length) : null,
+      };
+    });
+
+    const since = position.cycleStart.minus({ weeks: position.length }).toMillis();
+    const steps = this.store.all('progressionSteps')
+      .filter((p) => Date.parse(p.data.createdAt) >= since)
+      .map((p) => ({ from: this.exerciseName(p.data.exerciseId), to: this.exerciseName(p.data.toExerciseId), kind: p.data.kind, status: p.data.status, reason: p.data.reason }));
+
+    return {
+      plan: plan.data.name,
+      block: this.blockSummary(plan),
+      weeks: weeksOfBlock,
+      strengthByMovement: strength,
+      stalledMovements: strength.filter((s) => s.stalled).map((s) => s.pattern),
+      progressionSteps: steps,
+      adaptations: this.adaptations(this.clock.dayKey(position.cycleStart), this.clock.dayKey(now)),
+      notes: 'Estimated max counts reps in reserve from RPE. Movements need weighted sets in two weeks to show.',
+    };
+  }
+
   createPlan(input: { name: string; goal?: string; startDate: string; notes?: string; activate?: boolean; weeks: WeekSpec[] }) {
     return this.store.transaction(() => {
       const planId = newId();
@@ -779,13 +887,14 @@ export class Ops {
       if (!this.store.get('plans', planId)) throw new UserError(`No plan ${planId}.`);
       let week = this.weeks(planId).find((w) => w.data.index === spec.index);
       if (week) {
-        this.store.patch('planWeeks', week.id, { focus: spec.focus ?? week.data.focus, isDeload: spec.isDeload ?? week.data.isDeload }, 'mcp');
-        for (const s of this.sessions(week.id).filter((s) => s.data.kind !== 'minimum')) {
+        this.store.patch('planWeeks', week.id, { focus: spec.focus ?? week.data.focus, isDeload: spec.isDeload ?? week.data.isDeload, phase: spec.phase ?? week.data.phase ?? null }, 'mcp');
+        // Saved sessions and routines (no day) stay unless asked: they are the user's library.
+        for (const s of this.sessions(week.id).filter((s) => s.data.kind !== 'minimum' && (spec.replaceSaved || s.data.dayOffset != null))) {
           this.removeSessionContents(s.id);
           this.store.remove('plannedSessions', s.id, 'mcp');
         }
       } else {
-        week = this.put('planWeeks', newId(), { planId, index: spec.index, focus: spec.focus ?? '', isDeload: spec.isDeload ?? false, deletedAt: null });
+        week = this.put('planWeeks', newId(), { planId, index: spec.index, focus: spec.focus ?? '', isDeload: spec.isDeload ?? false, phase: spec.phase ?? null, deletedAt: null });
       }
       spec.sessions.forEach((s, i) => this.writeSession(week!.id, s, i));
       return this.plan(planId).weeks.find((w) => w.index === spec.index);

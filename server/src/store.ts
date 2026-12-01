@@ -26,6 +26,7 @@ export const ENTITIES = [
   'activities',
   'activitySources',
   'workoutLogItems',
+  'progressionSteps',
 ] as const;
 
 export type Entity = (typeof ENTITIES)[number];

@@ -190,6 +190,15 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] Save a workout as a session, from the finish sheet or History
 - [ ] Check the figures and live changes on a device, in dark mode and at large Dynamic Type
 
+### Phase 8: Growth
+- [x] P5 overload (reps hold, weight climbs, bigger step when reps are beaten), with vectors
+- [x] Training blocks: phase pattern on the plan, overlay on steps, B4 forced deload, Today line, plan editor section
+- [x] Harder versions: ladders, G1 and G2 suggestions, accept and undo
+- [x] Strength by movement in Trends, shared vectors with the server
+- [x] MCP `get_block_review`, `set_block`, prompt `review_block`; `set_week` keeps routines
+- [ ] Write the routine library and the snowboard block to the real plan
+- [ ] See a step-up suggestion and a deload week on a device
+
 ---
 
 ## 10. Out of scope for v1

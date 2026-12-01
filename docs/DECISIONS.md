@@ -2,6 +2,17 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Phase 8 (30 November 2026)
+
+1. **Overload replaces double progression for loaded lifts.** The user wants reps to hold while the weight climbs, and beating the reps to mean a bigger step. P5 does that with an RPE-adjusted estimated max, capped at 5% a session. Bodyweight moves keep double progression and feed G1. `ProgressionType.overload` is the default for new lifts; existing prescriptions keep their type until changed in the editor.
+2. **The app runs the block; Claude reviews it.** Phases are a repeating pattern on the plan (`phases`, `blockStart`, `focusNote`), applied as an overlay on steps like recovery scaling, so sessions and routines are never rewritten. At a block's end Claude reads `get_block_review` (prompt `review_block`) and writes the next one with `set_block`. There is no in-app AI.
+3. **Deload weeks don't count for progression**, but only weeks inside the block: workouts from before `blockStart` were never under a phase. (Found in testing: without this, setting week 1 to deload hid all earlier history.)
+4. **A forced deload (B4) hangs on the week.** Weeks have no record, so the event's `scheduledSessionId` is a stable id for the week. The server reads it too, so Claude sees the forced deload in `get_plan` and the review.
+5. **Harder versions are suggested, never applied.** G1 and G2 write a `ProgressionStep`; accepting swaps the move in every session of the active plan, routines included, and keeps the ids for undo. Ladders are seeded by name in `MoveLibrary.ladders` and only filled where empty, so Claude's or the user's links stay. Two new rungs: weighted push-up and hanging leg raise.
+6. **Every move carries its pattern.** The library top-up backfills `pattern` on older moves so the server can group strength by movement; the server has no pattern inference of its own.
+7. **`set_week` keeps the routine library.** It used to delete every session in the week before rewriting it, which would have wiped saved sessions and routines (no day). They stay unless `replaceSaved` is true.
+8. **Not yet:** the step-up card is unit-tested but not yet seen on screen with real history; per-week volume landmarks; season dates as data (seasons are expressed as phase patterns for now).
+
 ## Phase 7 (30 November 2026)
 
 1. **Moves are the unit you build with.** Every exercise has a movement pattern (`MovementPattern` in ChalkKit, 20 of them). The pattern picks its figure, its body-area filter and its default prescription. It is stored on the exercise (`pattern`), and when missing it is inferred from the name, then the muscles, then the category, so moves Claude or older installs added still get one.

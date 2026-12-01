@@ -95,6 +95,8 @@ Each missed session is reshuffled once, in day order, when it is first marked mi
 
 **P4 Adjusted days do not count.** Sets done under R2, R3 or R5 are logged but are not used to trigger P1 or P2.
 
+**P5 Overload: reps hold, the weight climbs** (Phase 8; the default for loaded lifts, progression type `overload`). The target is the bottom of the rep range. Every planned set at the target reps, at or under the RPE target: one increment. Sets that beat the target by 2 or more reps, or come in 1.5 RPE or more under the target: the next weight comes from the estimated max (Epley, counting reps in reserve as 10 minus RPE, 0 to 4), sized for the target reps at the target RPE, rounded down to the increment and capped at 5% of the last weight (never less than one increment). A short set holds the weight; three short sessions in a row deload 10% (P2). Moves with no weight to add (increment 0) keep P1. Deload weeks keep last week's weight and are not used for progression, like P4.
+
 ## 9. Messages
 
 One template per rule, filled with the inputs. Wording follows `DESIGN.md` §6: what changed, then why, with the number. Example for R2: "Eased back a little. Main lifts stop at RPE 7, not 8. Each accessory loses a set. Recovery is 52%."
@@ -126,3 +128,43 @@ Run as Swift tests in `ChalkKit/Tests/ChalkKitTests/AdaptationTests.swift`, name
 | 18 | Pull-up 3×7 at RPE 7, range 5 to 7, on a green day | P1: +5 lb next time, target 5 reps |
 | 19 | Same sets logged on a yellow day | P4: no progression |
 | 20 | Session already in progress when recovery arrives | No events |
+| 21 | Squat 3×5 at 185, RPE 8; target 5, RPE 8, overload | P5: 190 × 5 |
+| 22 | Squat 3×9 at 300, RPE 8 | P5: estimated max 410; 5 at RPE 8 is 332, capped at 315 |
+| 23 | Squat 3×5 at 300, RPE 6 | P5: 315 (easy sets earn the bigger step) |
+| 24 | 5, 5, 4 at 200, three sessions running | P2 under P5: hold, then 180 |
+| 25 | 3×5 at 200 at RPE 9; and an adjusted day before a normal one | Hold at 200; the adjusted day is skipped (P4) |
+| 26 | Default block from Monday 30 November | Weeks: build, build, intensify, deload, then build again; a date before the start is week 1 |
+| 27 | Phase effects | Intensify 4 × RPE 8.5 main → RPE 9; deload 4 sets RPE 8.5 → 2 at 6.5; deload shoulder block unchanged; maintain leg accessory 3 → 2 |
+| 28 | Red, red, yellow, red, red, red, green | B4: deload this week |
+| 29 | Push-up 3×15 at RPE 7, three sessions running, range 10 to 15 | G1: suggest the harder version |
+| 30 | One of those sessions 15, 15, 14, or at RPE 9 | G1: nothing |
+| 31 | An adjusted session between them | G1 still fires: adjusted days are skipped |
+| 32 | Loaded move, 4 of the last 6 sessions short | G2: suggest a different version |
+
+Vectors 21 to 32 run in `ChalkKit/Tests/ChalkKitTests/GrowthTests.swift`. Strength by movement (Trends and `get_block_review`) is checked on both sides against `shared/vectors/strength.json`.
+
+## 11. Training blocks (Phase 8)
+
+A plan carries a phase pattern, one phase per week, repeating from a Monday (`Plan.phases`, `Plan.blockStart`; default build, build, intensify, deload). The phase is an overlay applied to a session's steps before recovery rules; the plan is never rewritten.
+
+**B1 Position.** The week's phase is the pattern's entry for the weeks since the block start (weeks before it count as its first week). A template week's own `phase`, or `isDeload`, overrides it.
+
+**B2 Effects.** Only main-lift and accessory blocks change; warm-ups, shoulder work and mobility never do.
+- build: as written.
+- intensify: main lifts' RPE target +0.5, capped at 9. Reps hold, so P5 carries the weight.
+- deload: sets halved, rounded up, minimum 1; RPE −2 (not below 5); weight held at last week's.
+- maintain (in season): leg-area accessories lose a set (minimum 1); everything else as written.
+
+**B3 Messages.** Today shows "Week 2 of 4: building." with the phase's line, the block's focus, and in the last week "This block ends Sunday. Claude can plan the next one." A changed step says what the phase did: "Deload week: 2 sets instead of 3, stop at RPE 6, not 8. Same weight as last time."
+
+**B4 Forced deload.** Five or more red days in the last seven make the current week a deload, once per week. It is an AdaptationEvent of kind `phase` on the week (its `scheduledSessionId` is `StableId.named("week|yyyy-MM-dd")`), undoable from Today; undoing it does not let it fire again that week.
+
+## 12. Harder versions (Phase 8)
+
+Moves link to a harder and an easier version (`Exercise.harderId`, `easierId`). Suggestions are `ProgressionStep` records; nothing changes until the user accepts.
+
+**G1 Step up.** A move with no weight to add, at the top of its range at or under the RPE target in all planned sets, three unadjusted sessions in a row: suggest its harder version.
+
+**G2 Stalled.** A loaded move with 4 of its last 6 unadjusted sessions short of the target: suggest its first substitute, else its easier version.
+
+Checked after each finished workout. One waiting suggestion per move; a dismissed one waits for three more sessions of that move. Accepting changes the move in every session of the active plan, routines included (sets and reps stay, progression becomes P5) and can be undone the same day.

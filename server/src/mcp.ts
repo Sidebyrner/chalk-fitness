@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  BLOCK_TYPES, CATEGORIES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
+  BLOCK_TYPES, CATEGORIES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PHASES, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
 } from './ops.js';
 import { UserError } from './time.js';
 
@@ -90,6 +90,8 @@ const weekSpec = z.object({
   index: z.number().int().min(0).max(12).describe('0 is the first week of the cycle'),
   focus: z.string().max(120).optional(),
   isDeload: z.boolean().optional(),
+  phase: z.enum(PHASES).optional().describe('Overrides the block pattern for this template week'),
+  replaceSaved: z.boolean().optional().describe('Also remove sessions with no day (saved sessions and routines). Off by default'),
   sessions: z.array(sessionSpec),
 });
 
@@ -181,6 +183,13 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
     annotations: read,
   }, tool(({ weekOf }) => ops.weeklyReview(weekOf)));
 
+  register('get_block_review', {
+    title: 'Block review',
+    description: 'The training block so far: phases and where this week sits, each week\'s score and recovery, strength by movement type (weekly best estimated max, change over 4 and 8 weeks, stalled flags), harder-version suggestions and what was chosen, and every adjustment. Read this before writing the next block.',
+    inputSchema: { weeks: z.number().int().min(4).max(26).optional().describe('Weeks of strength history, default 8') },
+    annotations: read,
+  }, tool(({ weeks }) => ops.blockReview(weeks)));
+
   register('list_adaptations', {
     title: 'Adjustments',
     description: 'Changes the phone made to the plan (eased, swapped, moved, merged, dropped), with rule and reason. Defaults to this week.',
@@ -232,9 +241,20 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
     annotations: write,
   }, tool(({ planId, ...fields }) => ops.updatePlan(planId, fields)));
 
+  register('set_block', {
+    title: 'Set the training block',
+    description: 'Sets the active plan\'s block: one phase per week, repeating (build: as written, weight climbs; intensify: main lifts a half RPE harder; deload: half the sets, easier, same weight; maintain: in season, one fewer leg accessory set). blockStart is the Monday it counts from. The phone applies phases as an overlay and never rewrites sessions.',
+    inputSchema: {
+      phases: z.array(z.enum(PHASES)).min(1).max(12),
+      blockStart: date.optional(),
+      focus: z.string().max(160).optional().describe('What this block is for, in a line'),
+    },
+    annotations: write,
+  }, tool((args) => ops.setBlock(args)));
+
   register('set_week', {
     title: 'Set a template week',
-    description: 'Replaces every session in one template week of a plan (creating the week if needed). The minimum workout is kept.',
+    description: 'Replaces the sessions on days in one template week of a plan (creating the week if needed). The minimum workout and saved sessions with no day (the routine library) are kept unless replaceSaved is true.',
     inputSchema: { planId: z.string(), week: weekSpec },
     annotations: write,
   }, tool(({ planId, week }) => ops.setWeek(planId, week)));
@@ -389,6 +409,19 @@ If this week went badly (adherence under 60% or a run of low recovery), suggest 
       content: {
         type: 'text',
         text: `Review my training week. Read get_weekly_review, get_consistency for 8 weeks and get_prs. Tell me in under 150 words: what got done against the plan, what the phone changed and why, any records, how the shoulder is doing, and one specific thing to try next week. Plain language, no hype, no guilt about missed sessions.`,
+      },
+    }],
+  }));
+
+  server.registerPrompt('review_block', {
+    title: 'Review the block',
+    description: 'Read how the training block went and write the next one.',
+  }, () => ({
+    messages: [{
+      role: 'user',
+      content: {
+        type: 'text',
+        text: `Review my training block. Read get_block_review, get_plan and get_shoulder_status. In under 200 words: what moved (strength by movement, with numbers), what stalled and a likely reason, how recovery and adherence held up by phase, and which harder versions I took. Then propose the next block: its phases, its focus in one line, and any routine changes (sessions with no day are my routine library). Keep the shoulder rules: no behind-the-neck, dips, wide-grip or heavy overhead barbell work. Mobility stays in every week during snowboard season. Ask before writing; once I agree, write it with set_block and upsert_session.`,
       },
     }],
   }));

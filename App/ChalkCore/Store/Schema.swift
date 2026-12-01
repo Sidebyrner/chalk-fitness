@@ -573,22 +573,24 @@ enum ChalkSchemaV1: VersionedSchema {
 }
 
 enum ChalkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self] }
+    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self, ChalkSchemaV5.self] }
     /// Version 2 only adds the imported-activity models: a lightweight migration.
     /// Version 3 adds optional heart-rate fields to the activity models: also lightweight.
     static var stages: [MigrationStage] {
         [.lightweight(fromVersion: ChalkSchemaV1.self, toVersion: ChalkSchemaV2.self),
          .lightweight(fromVersion: ChalkSchemaV2.self, toVersion: ChalkSchemaV3.self),
-         .lightweight(fromVersion: ChalkSchemaV3.self, toVersion: ChalkSchemaV4.self)]
+         .lightweight(fromVersion: ChalkSchemaV3.self, toVersion: ChalkSchemaV4.self),
+         .lightweight(fromVersion: ChalkSchemaV4.self, toVersion: ChalkSchemaV5.self)]
     }
 }
 
 // The app always works with the current version through these names.
 typealias AppSettings = ChalkSchemaV1.AppSettings
-typealias Exercise = ChalkSchemaV4.Exercise
+typealias Exercise = ChalkSchemaV5.Exercise
+typealias ProgressionStep = ChalkSchemaV5.ProgressionStep
 typealias WorkoutLogItem = ChalkSchemaV4.WorkoutLogItem
-typealias Plan = ChalkSchemaV1.Plan
-typealias PlanWeek = ChalkSchemaV1.PlanWeek
+typealias Plan = ChalkSchemaV5.Plan
+typealias PlanWeek = ChalkSchemaV5.PlanWeek
 typealias PlannedSession = ChalkSchemaV1.PlannedSession
 typealias PlannedBlock = ChalkSchemaV1.PlannedBlock
 typealias PlannedExercise = ChalkSchemaV1.PlannedExercise

@@ -11,6 +11,8 @@ enum EventKind: String, Codable {
     case scale, swap, minimum, rest
     // Missed sessions (section 5)
     case move, merge, attach, drop
+    // Blocks (section 11): a week turned into a deload by B4. Hangs on the week, not a session.
+    case phase
 
     var isRecovery: Bool {
         switch self {
@@ -101,7 +103,7 @@ extension Store {
     func effectiveSteps(for scheduled: ScheduledSession, now: Date = .now) -> [SessionStep] {
         guard let planned = plannedSession(scheduled.plannedSessionId) else { return [] }
         if planned.kind == .minimum { return minimumSteps(now: now) }
-        var steps = steps(for: planned)
+        var steps = applyPhase(steps(for: planned), on: scheduled.date)
         let events = events(for: scheduled.id).filter(\.isActive)
 
         for event in events {
@@ -208,7 +210,7 @@ extension Store {
             return effectiveSteps(for: scheduled)
         }
         guard let id = log.plannedSessionId, let planned = plannedSession(id) else { return [] }
-        return substituteRisky(steps(for: planned), now: .now)
+        return substituteRisky(applyPhase(steps(for: planned), on: log.startedAt), now: .now)
     }
 
     private func stableId(_ base: UUID, _ index: Int) -> UUID {

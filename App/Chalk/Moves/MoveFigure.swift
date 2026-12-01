@@ -25,7 +25,8 @@ struct MoveFigure: View {
                     FigureCanvas(animation: animation, pose: animation.keyframes.last ?? animation.keyframes[0], box: box, stroke: stroke)
                 }
             } else {
-                TimelineView(.animation(paused: paused)) { timeline in
+                // 30 frames a second is smooth for a stick figure and half the work of 60.
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { timeline in
                     let t = timeline.date.timeIntervalSinceReferenceDate / animation.seconds
                     FigureCanvas(animation: animation, pose: animation.pose(at: t), box: box, stroke: stroke)
                 }

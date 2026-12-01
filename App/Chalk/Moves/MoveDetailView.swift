@@ -6,7 +6,6 @@ import ChalkKit
 struct MoveDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @Query private var sessions: [PlannedSession]
 
     let exercise: Exercise
     var showsDone = false
@@ -15,6 +14,11 @@ struct MoveDetailView: View {
 
     @State private var choosingSession = false
     @State private var notice: String?
+    // Loaded once on appear, not in body: fetching while rendering kept the Mac
+    // re-rendering the detail in a loop.
+    @State private var past: [SessionSets] = []
+    @State private var substitutes: [Exercise] = []
+    @State private var planSessions: [PlannedSession] = []
 
     private var store: Store { Store(context: context) }
 
@@ -60,7 +64,10 @@ struct MoveDetailView: View {
                 if showsActions {
                     SectionTitle(text: "Use it")
                     VStack(spacing: 10) {
-                        Button("Add to a session") { choosingSession = true }
+                        Button("Add to a session") {
+                        planSessions = loadPlanSessions()
+                        choosingSession = true
+                    }
                             .buttonStyle(.primary)
                         if let notice {
                             Text(notice).font(.footnote).foregroundStyle(Color.mute)
@@ -70,6 +77,11 @@ struct MoveDetailView: View {
             }
             .padding(.horizontal, Metrics.margin)
             .padding(.vertical, 12)
+            #if os(macOS)
+            // A readable column on a wide window, as Mac detail views do.
+            .frame(maxWidth: 620)
+            .frame(maxWidth: .infinity)
+            #endif
         }
         .screenBackground()
         .navigationTitle(exercise.name)
@@ -78,6 +90,10 @@ struct MoveDetailView: View {
             if showsDone {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+        }
+        .onAppear {
+            past = store.history(of: exercise.id, excluding: nil, limit: 3)
+            substitutes = exercise.substitutionIds.compactMap { store.exercise($0) }
         }
         .confirmationDialog("Add \(exercise.name) to which session?", isPresented: $choosingSession, titleVisibility: .visible) {
             ForEach(planSessions) { session in
@@ -91,7 +107,6 @@ struct MoveDetailView: View {
     // MARK: Pieces
 
     @ViewBuilder private var history: some View {
-        let past = store.history(of: exercise.id, excluding: nil, limit: 3)
         if past.isEmpty {
             Text("You haven't logged this one yet.").font(.subheadline).foregroundStyle(Color.mute)
         } else {
@@ -105,13 +120,8 @@ struct MoveDetailView: View {
         }
     }
 
-    private var substitutes: [Exercise] {
-        exercise.substitutionIds.compactMap { store.exercise($0) }
-    }
-
     /// The active plan's sessions, training days first, then the 12 minute version.
-    private var planSessions: [PlannedSession] {
-        _ = sessions.count
+    private func loadPlanSessions() -> [PlannedSession] {
         guard let week = store.editableWeek() else { return [] }
         var list = store.trainingSessions(inWeek: week.id)
         if let minimum = store.minimumSession() { list.append(minimum) }

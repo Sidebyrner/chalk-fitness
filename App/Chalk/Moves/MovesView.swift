@@ -63,6 +63,9 @@ struct MovesView: View {
             appliedStart = true
             area = startArea
         }
+        .navigationDestination(for: MoveRoute.self) { route in
+            if let exercise = exercises.first(where: { $0.id == route.id }) { MoveDetailView(exercise: exercise) }
+        }
         .sheet(item: $detail) { exercise in
             NavigationStack { MoveDetailView(exercise: exercise, showsDone: true) }
         }
@@ -148,7 +151,8 @@ struct MovesView: View {
     @ViewBuilder private func row(_ exercise: Exercise) -> some View {
         switch mode {
         case .browse:
-            NavigationLink { MoveDetailView(exercise: exercise) } label: { MoveRow(exercise: exercise) }
+            // By value, so a detail is built only when opened, not one per row.
+            NavigationLink(value: MoveRoute(id: exercise.id)) { MoveRow(exercise: exercise) }
         case .pick(let multiple, _, _, let onPick):
             HStack(spacing: 8) {
                 Button {
@@ -182,6 +186,8 @@ struct MovesView: View {
         if let i = picked.firstIndex(of: exercise.id) { picked.remove(at: i) } else { picked.append(exercise.id) }
     }
 }
+
+struct MoveRoute: Hashable { let id: UUID }
 
 /// A move in a list: its figure, name, and what it works.
 struct MoveRow: View {

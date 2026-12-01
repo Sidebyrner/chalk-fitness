@@ -161,7 +161,8 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] MCP tools and prompts; OAuth for claude.ai; Funnel guard so only `/mcp`, `/oauth`, `/.well-known` answer publicly
 - [x] Claude writes a plan and a session time; the phone pulls both (checked end to end against a local server)
 - [x] Nightly backup
-- [ ] Deploy to the Proxmox LXC and publish the Funnel paths (`server/README.md`); connect Claude
+- [x] Deploy to the Proxmox LXC and publish the Funnel paths (`server/README.md`)
+- [ ] Connect Claude to the MCP connector and run `plan_next_week` once
 - [ ] See a reminder fire from a time Claude set, on a device
 
 ### Phase 4: Imports and trends
@@ -169,7 +170,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] Deduplication; imported sports count toward consistency
 - [x] Trends with Swift Charts; adherence against recovery
 - [x] Health workouts upload as activity sources; schema version 2 with a lightweight migration
-- [ ] Register Chalk's Whoop and Strava apps, deploy, and connect both (`server/README.md`)
+- [x] Register and connect Chalk's Whoop app (`server/README.md`); Strava skipped for now, its API needs a paid subscription
 - [ ] See one real workout recorded by the watch, Strava and Whoop arrive as one activity
 
 ### Phase 5: Glanceable
@@ -178,7 +179,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] In-app plan builder
 
 ### Phase 6: Mac
-- [x] macOS target: charts, history, plan editing (built; window not yet checked on screen)
+- [x] macOS target: charts, history, plan editing (checked on screen; Release build in /Applications)
 - [x] Weekly summary notification and review polish (tap-to-open not yet seen on a device)
 
 ### Phase 7: Moves and flexible workouts
@@ -196,8 +197,11 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] Harder versions: ladders, G1 and G2 suggestions, accept and undo
 - [x] Strength by movement in Trends, shared vectors with the server
 - [x] MCP `get_block_review`, `set_block`, prompt `review_block`; `set_week` keeps routines
-- [ ] Write the routine library and the snowboard block to the real plan
-- [ ] See a step-up suggestion and a deload week on a device
+- [x] Write the routine library and the snowboard block to the real plan (`server/scripts/routines.py`, `docs/ROUTINES.md`)
+- [x] Change any day of the week from the Plan tab on the phone: swap, move, add a routine, rest day
+- [ ] Show the block line on the Mac's Today screen
+- [ ] Run `review_block` with Claude when the first block ends (around 18 January 2027)
+- [ ] See a step-up suggestion and a deload week (from 14 December) on a device
 
 ---
 

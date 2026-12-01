@@ -6,6 +6,8 @@ sync mutations (missing moves, sessions, blocks, prescriptions) as JSON for POST
 Ids are stable (derived from names the same way StableId.named does), so running it again
 updates the same records instead of adding copies.
 """
+from __future__ import annotations
+
 import hashlib
 import json
 import sys
@@ -193,7 +195,7 @@ def markdown():
     return "\n".join(out)
 
 
-def mutations(week_id: str, existing_names: set[str]):
+def mutations(week_id: str, existing_names: set[str], ids: dict[str, str] | None = None):
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     muts = []
 
@@ -202,7 +204,9 @@ def mutations(week_id: str, existing_names: set[str]):
                      "data": {**data, "updatedAt": now, "deletedAt": None}})
 
     def ex_id(name):
-        return stable_id(f"exercise|{name.lower()}")
+        # The server's own id when the move exists (moves from the first seed have random
+        # ids); otherwise the stable id the app's library uses.
+        return (ids or {}).get(name.lower()) or stable_id(f"exercise|{name.lower()}")
 
     for name, m in NEW_MOVES.items():
         if name.lower() in existing_names:
@@ -236,8 +240,10 @@ def mutations(week_id: str, existing_names: set[str]):
 
 if __name__ == "__main__":
     if len(sys.argv) >= 3 and sys.argv[1] == "--mutations":
-        names = set(json.loads(sys.argv[3])) if len(sys.argv) > 3 else set()
-        print(json.dumps({"mutations": mutations(sys.argv[2], names)}))
+        ids = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
+        if isinstance(ids, list):
+            ids = {n: None for n in ids}
+        print(json.dumps({"mutations": mutations(sys.argv[2], set(ids), {k: v for k, v in ids.items() if v})}))
     else:
         path = Path(__file__).resolve().parents[2] / "docs" / "ROUTINES.md"
         path.write_text(markdown() + "\n")

@@ -99,15 +99,37 @@ struct PlanView: View {
             ForEach(0..<7, id: \.self) { offset in
                 let day = store.calendar.date(byAdding: .day, value: offset, to: weekStart) ?? weekStart
                 if let session = weekSessions.first(where: { $0.dayOffset == offset }) {
-                    NavigationLink(value: session.id) {
-                        DayRow(day: day, session: session, time: time(for: session, on: day))
+                    HStack(spacing: 6) {
+                        NavigationLink(value: session.id) {
+                            DayRow(day: day, session: session, time: time(for: session, on: day))
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { if let week { dayMenu(offset, day: day, current: session, week: week) } }
+                        if let week {
+                            Menu { dayMenu(offset, day: day, current: session, week: week) } label: {
+                                Image(systemName: "arrow.left.arrow.right")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.accent)
+                                    .frame(width: 44, height: 48)
+                                    .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                            }
+                            .accessibilityLabel("Change \(day.formatted(.dateTime.weekday(.wide)))")
+                        }
+                    }
+                } else if let week {
+                    Menu { dayMenu(offset, day: day, current: nil, week: week) } label: {
+                        DayRow(day: day, session: nil, time: nil, canAdd: true)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("\(day.formatted(.dateTime.weekday(.wide))), rest. Add a session")
                 } else {
                     DayRow(day: day, session: nil, time: nil)
                 }
             }
         }
+        Text("Tap a rest day to add a session. Use the arrows, or press and hold a day, to swap in a different session or routine.")
+            .font(.footnote).foregroundStyle(Color.mute)
+            .padding(.top, 8)
 
         if let minimum = store.minimumSession() {
             SectionTitle(text: "When you're short on time")
@@ -136,6 +158,56 @@ struct PlanView: View {
             .padding(.top, 20)
     }
 
+    /// Everything you can do to one day of the split, without opening the plan editor.
+    @ViewBuilder private func dayMenu(_ offset: Int, day: Date, current: PlannedSession?, week: PlanWeek) -> some View {
+        let name = day.formatted(.dateTime.weekday(.wide))
+        let all = store.trainingSessions(inWeek: week.id).filter { $0.id != current?.id }
+        let onDays = all.filter { $0.dayOffset != nil }
+        let routines = all.filter { $0.dayOffset == nil }
+        if !onDays.isEmpty {
+            Section(current == nil ? "Move here from another day" : "Swap with another day") {
+                ForEach(onDays) { other in
+                    Button("\(other.name), \(PlanText.weekday(other.dayOffset ?? 0))") { put(other, on: offset) }
+                }
+            }
+        }
+        if !routines.isEmpty {
+            Section("Put a routine on \(name)") {
+                ForEach(routines) { routine in
+                    Button(routine.name) { put(routine, on: offset) }
+                }
+            }
+        }
+        Section {
+            if let current {
+                Button("Edit \(current.name)", systemImage: "square.and.pencil") { path.append(EditSession(id: current.id)) }
+            }
+            Button("New session on \(name)", systemImage: "plus") {
+                let session = store.addSession(toWeek: week.id, day: offset)
+                rebuildReminders()
+                path.append(EditSession(id: session.id))
+            }
+            if current != nil {
+                Button("Make \(name) a rest day", systemImage: "moon", role: .destructive) {
+                    store.clear(day: offset, inWeek: week.id)
+                    rebuildReminders()
+                }
+            }
+        }
+    }
+
+    /// Puts a session on a day; whatever was there takes the session's old day, or comes
+    /// off the week when the session was a routine.
+    private func put(_ session: PlannedSession, on offset: Int) {
+        store.assign(session, to: offset)
+        rebuildReminders()
+    }
+
+    private func rebuildReminders() {
+        let store = store
+        Task { await Reminders.rebuild(store: store) }
+    }
+
     private func time(for session: PlannedSession, on day: Date) -> Date? {
         scheduled.first { $0.plannedSessionId == session.id && $0.date == day }?.startAt
     }
@@ -146,6 +218,8 @@ private struct DayRow: View {
     let day: Date
     let session: PlannedSession?
     let time: Date?
+    /// A rest day that opens the day menu when tapped.
+    var canAdd = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -192,6 +266,11 @@ private struct DayRow: View {
             } else {
                 Text("Rest").foregroundStyle(Color.mute)
                 Spacer()
+                if canAdd {
+                    Label("Add", systemImage: "plus")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.accent)
+                }
             }
         }
     }

@@ -23,7 +23,7 @@ A personal iOS app (with a Mac companion) that keeps one person consistent with 
   2. Walking in without a plan → the Today screen.
   3. Competing projects → the minimum workout (10 to 15 minutes, always counts).
 
-**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). The step 1 mock is `mock/chalk.html`.
+**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). What it's like to use the app, and what got in the way, goes in `docs/FIELD_NOTES.md`: read it before changing the app, and turn open notes into fixes or Ship Log backlog items. The step 1 mock is `mock/chalk.html`.
 
 ---
 

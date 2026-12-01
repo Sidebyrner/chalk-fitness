@@ -11,6 +11,7 @@ struct SessionEditorView: View {
     let session: PlannedSession
 
     @State private var confirmDelete = false
+    @State private var addingMoves = false
 
     private var store: Store { Store(context: context) }
     private var isMinimum: Bool { session.kind == .minimum }
@@ -39,6 +40,13 @@ struct SessionEditorView: View {
             #if os(iOS)
             EditButton()
             #endif
+        }
+        .sheet(isPresented: $addingMoves) {
+            NavigationStack {
+                MovesView(mode: .pick(multiple: true, title: "Add moves", action: "Add") { picked in
+                    store.addMoves(picked, to: session)
+                })
+            }
         }
         .confirmationDialog("Delete \(session.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete session", role: .destructive) {
@@ -101,6 +109,14 @@ struct SessionEditorView: View {
 
     private var blocksSection: some View {
         Section {
+            Button {
+                addingMoves = true
+            } label: {
+                Label("Add moves", systemImage: "plus.circle.fill")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .touchHeight()
             ForEach(blocks) { block in
                 NavigationLink(value: EditBlock(id: block.id)) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -128,7 +144,7 @@ struct SessionEditorView: View {
         } header: {
             Text("Blocks")
         } footer: {
-            Text("Tap Edit to reorder blocks. Swipe a block to delete it.")
+            Text("Moves you add go to the right block with sets, reps and rest filled in. Tap a block to fine-tune it; tap Edit to reorder, or swipe one to delete it.")
         }
         .listRowBackground(Color.surface)
     }

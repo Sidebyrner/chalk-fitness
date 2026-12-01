@@ -21,7 +21,7 @@ enum SyncTypes {
         AppSettings.self, Exercise.self, Plan.self, PlanWeek.self, PlannedSession.self, PlannedBlock.self,
         PlannedExercise.self, PrehabTrack.self, PrehabStage.self, ScheduledSession.self, AdaptationEvent.self,
         WorkoutLog.self, SetLog.self, ClimbLog.self, HangLog.self, ShoulderCheckIn.self, RecoverySnapshot.self,
-        ActivitySource.self, Activity.self
+        ActivitySource.self, Activity.self, WorkoutLogItem.self
     ]
 
     static func type(named entity: String) -> (any Syncable.Type)? {
@@ -110,7 +110,7 @@ extension Exercise: Syncable {
     func encode() -> [String: Any] {
         ["name": name, "category": categoryRaw, "equipment": equipment, "muscleGroups": muscleGroups, "shoulderRisk": shoulderRiskRaw,
          "substitutionIds": substitutionIds.map(\.uuidString), "cautionNote": cautionNote, "measure": measureRaw,
-         "defaultIncrement": defaultIncrement, "cue": cue]
+         "defaultIncrement": defaultIncrement, "cue": cue, "pattern": Wire.any(patternRaw)]
     }
 
     func apply(_ d: Fields) {
@@ -124,6 +124,7 @@ extension Exercise: Syncable {
         d.set("measure", d.string) { measureRaw = $0 }
         d.set("defaultIncrement", d.double) { defaultIncrement = $0 }
         d.set("cue", d.string) { cue = $0 }
+        d.setOptional("pattern", d.string) { patternRaw = $0 }
     }
 }
 
@@ -541,5 +542,31 @@ extension ActivitySource: Syncable {
         d.setOptional("strain", d.double) { strain = $0 }
         d.setOptional("calories", d.double) { calories = $0 }
         d.setOptional("activityId", d.uuid) { activityId = $0 }
+    }
+}
+
+// MARK: - Workout changes
+
+extension WorkoutLogItem: Syncable {
+    static var entity: String { "workoutLogItems" }
+    static func make(id: UUID) -> WorkoutLogItem { WorkoutLogItem(id: id, workoutLogId: UUID(), kind: .add, order: 0, exerciseId: nil) }
+
+    func encode() -> [String: Any] {
+        ["workoutLogId": workoutLogId.uuidString, "kind": kindRaw, "order": order, "exerciseId": Wire.any(exerciseId),
+         "replacesStepId": Wire.any(replacesStepId), "sets": sets, "repMin": repMin, "repMax": repMax,
+         "rpeTarget": Wire.any(rpeTarget), "restSeconds": restSeconds]
+    }
+
+    func apply(_ d: Fields) {
+        d.set("workoutLogId", d.uuid) { workoutLogId = $0 }
+        d.set("kind", d.string) { kindRaw = $0 }
+        d.set("order", d.int) { order = $0 }
+        d.setOptional("exerciseId", d.uuid) { exerciseId = $0 }
+        d.setOptional("replacesStepId", d.uuid) { replacesStepId = $0 }
+        d.set("sets", d.int) { sets = $0 }
+        d.set("repMin", d.int) { repMin = $0 }
+        d.set("repMax", d.int) { repMax = $0 }
+        d.setOptional("rpeTarget", d.double) { rpeTarget = $0 }
+        d.set("restSeconds", d.int) { restSeconds = $0 }
     }
 }

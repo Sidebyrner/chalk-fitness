@@ -269,6 +269,7 @@ struct Store {
         for set in sets(in: log) { set.deletedAt = now; set.updatedAt = now }
         for climb in climbs(in: log) { climb.deletedAt = now; climb.updatedAt = now }
         for hang in hangs(in: log) { hang.deletedAt = now; hang.updatedAt = now }
+        for item in items(in: log) { item.deletedAt = now; item.updatedAt = now }
         if let id = log.scheduledSessionId, let scheduled = scheduledSession(id) {
             scheduled.status = .planned
         }

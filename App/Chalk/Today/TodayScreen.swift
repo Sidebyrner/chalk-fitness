@@ -21,6 +21,8 @@ struct TodayView: View {
     @State private var showHistory = false
     @State private var showRecovery = false
     @State private var timing: ScheduledSession?
+    @State private var startingOther = false
+    @State private var otherChoice: StartOtherSheet.Choice?
 
     private var store: Store { Store(context: context) }
     private var calendar: Calendar { store.calendar }
@@ -41,6 +43,14 @@ struct TodayView: View {
 
                     hero
                         .padding(.top, 16)
+
+                    if openLog == nil {
+                        Button("Start something else") { startingOther = true }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.accent)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .padding(.top, 4)
+                    }
 
                     shoulderNote
 
@@ -76,6 +86,15 @@ struct TodayView: View {
             .sheet(isPresented: $showHistory, onDismiss: refresh) { HistoryView(showsDone: true) }
             .sheet(isPresented: $showRecovery, onDismiss: refresh) { RecoverySheet(day: now) }
             .sheet(item: $timing, onDismiss: refresh) { TimeSheet(scheduled: $0) }
+            .sheet(isPresented: $startingOther, onDismiss: {
+                // After the sheet is gone, so the live cover can present.
+                if let choice = otherChoice { otherChoice = nil; startOther(choice) }
+            }) {
+                StartOtherSheet { choice in
+                    otherChoice = choice
+                    startingOther = false
+                }
+            }
             .fullScreenCover(item: $live, onDismiss: refresh) { model in
                 LiveSessionView(model: model) { live = nil }
             }
@@ -409,7 +428,20 @@ struct TodayView: View {
     }
 
     private func resume(_ log: WorkoutLog) {
-        guard let id = log.plannedSessionId, let planned = store.plannedSession(id) else { return }
-        live = LiveSessionModel(store: store, log: log, planned: planned, steps: store.steps(forLog: log))
+        live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: store.steps(forLog: log))
+    }
+
+    private func startOther(_ choice: StartOtherSheet.Choice) {
+        switch choice {
+        case .session(let planned):
+            start(planned, scheduled: nil, minimum: false)
+        case .moves(let exercises):
+            let log = store.startUnplanned(now: .now)
+            store.addItems(exercises, to: log)
+            live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: [])
+        case .empty:
+            let log = store.startUnplanned(now: .now)
+            live = LiveSessionModel(store: store, log: log, planned: store.liveSession(for: log), steps: [])
+        }
     }
 }

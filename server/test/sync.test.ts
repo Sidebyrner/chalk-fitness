@@ -202,3 +202,24 @@ describe('ops', () => {
     expect(ops.prs().lifting[0].estimatedOneRepMax).toBe(30);
   });
 });
+
+describe('moves (Phase 7)', () => {
+  test('an exercise keeps its movement pattern through upsert and the list', () => {
+    const { ops } = setup();
+    const added = ops.upsertExercise({ name: 'Hip thrust', category: 'lift', pattern: 'hinge', muscleGroups: ['glutes'] });
+    expect(added?.pattern).toBe('hinge');
+    // Updating without a pattern keeps it.
+    expect(ops.upsertExercise({ name: 'Hip thrust', category: 'lift', cue: 'Ribs down.' })?.pattern).toBe('hinge');
+    expect(ops.exerciseList().find((e) => e.name === 'Hip thrust')?.pattern).toBe('hinge');
+  });
+
+  test('workout changes from the phone sync like logs: last write wins', () => {
+    const { store } = setup();
+    const item = { workoutLogId: 'LOG-1', kind: 'add', order: 0, exerciseId: 'EX-1', replacesStepId: null, sets: 3, repMin: 8, repMax: 12, rpeTarget: null, restSeconds: 90 };
+    expect(push(store, [mutation('workoutLogItems', 'ITEM-1', item, '2026-11-24T15:00:00Z')])[0].status).toBe('applied');
+    push(store, [mutation('workoutLogItems', 'ITEM-1', { ...item, sets: 4 }, '2026-11-24T15:05:00Z')]);
+    push(store, [mutation('workoutLogItems', 'ITEM-1', { ...item, sets: 2 }, '2026-11-24T15:01:00Z')]);
+    expect(store.get('workoutLogItems', 'ITEM-1')?.data.sets).toBe(4);
+    expect(pull(store, 0).records.some((r) => r.entity === 'workoutLogItems')).toBe(true);
+  });
+});

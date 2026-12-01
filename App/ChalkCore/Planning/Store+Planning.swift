@@ -196,11 +196,10 @@ extension Store {
     @discardableResult
     func add(_ exercise: Exercise, to block: PlannedBlock, now: Date = .now) -> PlannedExercise {
         let order = (plannedExercises(of: block).map(\.order).max() ?? -1) + 1
-        let seconds = exercise.measure == .seconds
+        let p = prescription(for: exercise)
         let planned = PlannedExercise(blockId: block.id, order: order, exerciseId: exercise.id,
-                                      sets: seconds ? 2 : 3, repMin: seconds ? 30 : 8, repMax: seconds ? 30 : 10,
-                                      restSeconds: exercise.category == .lift ? 90 : 60,
-                                      progression: exercise.category == .mobility ? .none : .doubleProgression)
+                                      sets: p.sets, repMin: p.repMin, repMax: p.repMax, rpeTarget: p.rpeTarget,
+                                      restSeconds: p.restSeconds, progression: p.progression)
         context.insert(planned)
         block.updatedAt = now
         save()

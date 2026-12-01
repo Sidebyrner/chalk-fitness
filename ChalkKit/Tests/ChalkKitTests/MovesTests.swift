@@ -1,0 +1,91 @@
+import Testing
+@testable import ChalkKit
+
+struct MovesTests {
+    // Every move in the seed library gets the figure a person would expect.
+    @Test(arguments: [
+        ("Weighted pull-up", MovementPattern.verticalPull), ("Chest-supported row", .horizontalPull),
+        ("Lat pulldown, neutral grip", .verticalPull), ("Wide-grip pulldown", .verticalPull), ("Hammer curl", .curl),
+        ("Overhead press", .verticalPush), ("Landmine press", .verticalPush), ("Incline dumbbell press", .horizontalPush),
+        ("Dips", .horizontalPush), ("Close-grip push-up", .pushUp), ("Cable chest press", .horizontalPush),
+        ("Cable lateral raise", .lateralRaise), ("Triceps pushdown", .tricepsExtension), ("Push-up", .pushUp),
+        ("Back squat", .squat), ("Safety-bar squat", .squat), ("Romanian deadlift", .hinge),
+        ("Bulgarian split squat", .lunge), ("Hanging knee raise", .trunkFlexion), ("Pallof press", .antiRotation),
+        ("Face pull", .pullApart), ("Cable external rotation", .externalRotation), ("Side-lying external rotation", .externalRotation),
+        ("Band pull-apart", .pullApart), ("Scapular push-up", .pushUp), ("Scapular pull-up", .hang),
+        ("Prone Y raise", .lateralRaise), ("Isometric external rotation hold", .externalRotation),
+        ("Half-kneeling landmine press", .verticalPush), ("Bottoms-up kettlebell carry", .carry),
+        ("Thoracic opener", .stretch), ("Dead hang", .hang), ("Hip flexor stretch", .stretch), ("Campus ladder", .campus),
+    ])
+    func infersLibraryPatterns(name: String, expected: MovementPattern) {
+        #expect(MovementPattern.infer(name: name) == expected)
+    }
+
+    @Test func fallsBackOnMusclesThenCategory() {
+        #expect(MovementPattern.infer(name: "Mystery machine", muscles: ["hamstrings"]) == .hinge)
+        #expect(MovementPattern.infer(name: "Something", category: .mobility) == .stretch)
+        #expect(MovementPattern.infer(name: "Something") == .squat)
+    }
+
+    // Limbs never stretch or shrink between frames, and the figure stays in its box.
+    @Test(arguments: MovementPattern.allCases)
+    func figuresKeepTheirShape(pattern: MovementPattern) {
+        let animation = MoveAnimation.for(pattern)
+        var lengths: [Double]?
+        for step in 0..<40 {
+            let pose = animation.pose(at: Double(step) / 40)
+            let j = animation.joints(pose)
+            for p in j.all {
+                #expect(p.x > -0.02 && p.x < 1.02 && p.y > 0 && p.y < 1.02, "\(pattern) leaves the frame at \(p)")
+            }
+            // Foreshortened front-view arms change length on purpose; legs and torso never do.
+            let now = [j.hip.distance(to: j.knee), j.knee.distance(to: j.foot), j.hip2.distance(to: j.knee2),
+                       j.knee2.distance(to: j.foot2), j.neck.distance(to: j.head)]
+            if let lengths {
+                for (a, b) in zip(lengths, now) { #expect(abs(a - b) < 1e-9) }
+            } else {
+                lengths = now
+            }
+        }
+    }
+
+    @Test func plantedFeetStayPut() {
+        let squat = MoveAnimation.for(.squat)
+        for t in stride(from: 0.0, to: 1.0, by: 0.05) {
+            let foot = squat.joints(squat.pose(at: t)).foot
+            #expect(abs(foot.x - 0.5) < 1e-9 && abs(foot.y - MoveAnimation.ground) < 1e-9)
+        }
+    }
+
+    @Test func repLoopsBackToTheStart() {
+        let a = MoveAnimation.for(.hinge)
+        #expect(a.pose(at: 0) == a.pose(at: 1))
+        #expect(a.pose(at: 0) == a.keyframes[0])
+        #expect(a.pose(at: 0.5) == a.keyframes[1])
+    }
+
+    @Test func defaultsFitTheMove() {
+        let squat = DefaultPrescription.for(pattern: .squat, category: .lift, measure: .reps)
+        #expect(squat.sets == 3 && squat.repMin == 5 && squat.repMax == 7 && squat.rpeTarget == 8 && squat.role == .main)
+        let curl = DefaultPrescription.for(pattern: .curl, category: .lift, measure: .reps)
+        #expect(curl.repMin == 10 && curl.restSeconds == 60 && curl.role == .accessory)
+        let er = DefaultPrescription.for(pattern: .externalRotation, category: .prehab, measure: .reps)
+        #expect(er.role == .shoulder && er.repMax == 15)
+        let stretch = DefaultPrescription.for(pattern: .stretch, category: .mobility, measure: .seconds)
+        #expect(stretch.progression == .none && stretch.role == .mobility && stretch.repMin == 30)
+        let hang = DefaultPrescription.for(pattern: .hang, category: .climbStrength, measure: .seconds)
+        #expect(hang.role == .main)
+    }
+
+    @Test(arguments: MovementPattern.allCases)
+    func boundsFrameTheWholeRep(_ pattern: MovementPattern) {
+        let a = MoveAnimation.for(pattern)
+        let b = a.bounds()
+        #expect(abs((b.maxX - b.minX) - (b.maxY - b.minY)) < 1e-9)
+        for i in 0..<12 {
+            for p in a.joints(a.pose(at: Double(i) / 12)).all {
+                #expect(p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY)
+            }
+        }
+    }
+}

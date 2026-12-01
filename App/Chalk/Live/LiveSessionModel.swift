@@ -12,7 +12,10 @@ final class LiveSessionModel: Identifiable {
     @ObservationIgnored let store: Store
     let log: WorkoutLog
     let planned: PlannedSession
-    let steps: [SessionStep]
+    /// The steps as planned (after adaptation), before today's own changes.
+    @ObservationIgnored private let baseSteps: [SessionStep]
+    /// What you are doing: the plan with moves added, swapped or skipped today.
+    private(set) var steps: [SessionStep]
 
     var index = 0 { didSet { if index != oldValue { publishActivity() } } }
     /// Bumped after every write so views re-read logged sets.
@@ -41,7 +44,8 @@ final class LiveSessionModel: Identifiable {
         self.store = store
         self.log = log
         self.planned = planned
-        self.steps = steps
+        self.baseSteps = steps
+        self.steps = store.overlay(steps, for: log)
         restoreSwaps()
         index = firstUntouchedIndex()
         publishActivity()
@@ -66,7 +70,7 @@ final class LiveSessionModel: Identifiable {
         }
     }
 
-    var isComplete: Bool { steps.allSatisfy(isTouched) }
+    var isComplete: Bool { !steps.isEmpty && steps.allSatisfy(isTouched) }
 
     private func firstUntouchedIndex() -> Int {
         steps.firstIndex { !isTouched($0) } ?? 0
@@ -105,17 +109,56 @@ final class LiveSessionModel: Identifiable {
     /// Swaps to a substitute, or back to the original when `exerciseId` is nil.
     /// Sets already logged for the step keep the exercise they were logged as.
     func swap(_ step: SessionStep, to exerciseId: UUID?) {
-        swaps[step.id] = exerciseId ?? original(for: step)?.id
+        let target = exerciseId ?? original(for: step)?.id
+        swaps[step.id] = target
         drafts[step.id] = nil
+        // Stored against what the step shows unswapped, which may be an automatic substitute.
+        var shown: UUID?
+        if case .exercise(_, let exercise) = step.kind { shown = exercise.id }
+        store.recordSwap(stepId: step.id, to: target == shown ? nil : target, in: log)
         revision += 1
     }
 
     private func restoreSwaps() {
+        let recorded = store.swaps(in: log)
         for step in steps {
-            if let substituted = store.sets(in: log).first(where: { $0.plannedExerciseId == step.id && $0.substitutedForExerciseId != nil }) {
+            if let exercise = recorded[step.id] {
+                swaps[step.id] = exercise
+            } else if let substituted = store.sets(in: log).first(where: { $0.plannedExerciseId == step.id && $0.substitutedForExerciseId != nil }) {
                 swaps[step.id] = substituted.exerciseId
             }
         }
+    }
+
+    // MARK: Changing today
+
+    /// Adds moves to today's workout and goes to the first of them.
+    func addMoves(_ exercises: [Exercise]) {
+        guard !exercises.isEmpty else { return }
+        let added = store.addItems(exercises, to: log)
+        refreshSteps()
+        if let first = added.first, let i = steps.firstIndex(where: { $0.id == first.id }) { go(to: i) }
+    }
+
+    /// True when the step can come out of today's workout: nothing logged on it yet.
+    func canSkip(_ step: SessionStep) -> Bool { !isTouched(step) }
+
+    /// Takes a step out of today's workout. The plan keeps it.
+    func skip(_ step: SessionStep) {
+        guard canSkip(step), let at = steps.firstIndex(where: { $0.id == step.id }) else { return }
+        store.skip(stepId: step.id, in: log)
+        drafts[step.id] = nil
+        swaps[step.id] = nil
+        refreshSteps()
+        index = min(at, max(0, steps.count - 1))
+    }
+
+    func isAdded(_ step: SessionStep) -> Bool { !baseSteps.contains { $0.id == step.id } }
+
+    private func refreshSteps() {
+        steps = store.overlay(baseSteps, for: log)
+        index = min(index, max(0, steps.count - 1))
+        revision += 1
     }
 
     func loggedSets(_ step: SessionStep) -> [SetLog] {

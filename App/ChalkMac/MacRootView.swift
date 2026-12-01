@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 enum MacSection: String, CaseIterable, Identifiable {
-    case today, plan, history, week, trends
+    case today, plan, moves, history, week, trends
 
     static let storageKey = "ChalkMacSection"
     var id: String { rawValue }
@@ -11,6 +11,7 @@ enum MacSection: String, CaseIterable, Identifiable {
         switch self {
         case .today: "Today"
         case .plan: "Plan"
+        case .moves: "Moves"
         case .history: "History"
         case .week: "Week"
         case .trends: "Trends"
@@ -21,6 +22,7 @@ enum MacSection: String, CaseIterable, Identifiable {
         switch self {
         case .today: "sun.max"
         case .plan: "list.bullet.rectangle"
+        case .moves: "figure.strengthtraining.traditional"
         case .history: "clock.arrow.circlepath"
         case .week: "checkmark.seal"
         case .trends: "chart.xyaxis.line"
@@ -50,6 +52,7 @@ struct MacRootView: View {
                 switch section {
                 case .today: MacTodayView()
                 case .plan: MacPlanView()
+                case .moves: NavigationStack { MovesView() }
                 case .history: HistoryView()
                 case .week: WeekView()
                 case .trends: TrendsView()

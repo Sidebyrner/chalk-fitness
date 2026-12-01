@@ -8,6 +8,8 @@ struct ExerciseStepView: View {
     let step: SessionStep
 
     @State private var editing: Editing?
+    @State private var showingHow = false
+    @State private var choosingSwap = false
 
     private struct Editing: Identifiable {
         enum Target { case draft(Int), logged(SetLog) }
@@ -32,6 +34,16 @@ struct ExerciseStepView: View {
                         }
                     }
                 }
+                .sheet(isPresented: $showingHow) {
+                    NavigationStack { MoveDetailView(exercise: exercise, showsDone: true, showsActions: false) }
+                }
+                .sheet(isPresented: $choosingSwap) {
+                    NavigationStack {
+                        MovesView(mode: .pick(multiple: false, title: "Swap \(exercise.name)", action: "Swap") { picked in
+                            if let other = picked.first { model.swap(step, to: other.id) }
+                        }, startArea: exercise.pattern.area)
+                    }
+                }
         }
     }
 
@@ -45,6 +57,8 @@ struct ExerciseStepView: View {
                 .font(.subheadline).foregroundStyle(Color.mute)
             ScreenTitle(text: exercise.name)
                 .padding(.top, 2)
+
+            actions(exercise)
 
             shoulderNote
 
@@ -103,6 +117,36 @@ struct ExerciseStepView: View {
                     .padding(.top, 12)
             }
         }
+    }
+
+    // MARK: How, swap, skip
+
+    private func actions(_ exercise: Exercise) -> some View {
+        HStack(spacing: 10) {
+            Button { showingHow = true } label: {
+                HStack(spacing: 10) {
+                    MoveThumbnail(pattern: exercise.pattern, size: 40)
+                    Text("How it's done").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Spacer(minLength: 0)
+            Menu {
+                Button { choosingSwap = true } label: { Label("Swap for another move", systemImage: "arrow.left.arrow.right") }
+                if model.canSkip(step) {
+                    Button(role: .destructive) { model.skip(step) } label: {
+                        Label(model.isAdded(step) ? "Remove from today" : "Skip today", systemImage: "forward")
+                    }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(Color.accent)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Change this move")
+        }
+        .padding(.top, 6)
     }
 
     // MARK: Shoulder

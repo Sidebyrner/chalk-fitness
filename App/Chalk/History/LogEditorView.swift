@@ -17,6 +17,7 @@ struct LogEditorView: View {
     @State private var addingClimb = false
     @State private var pickingExercise = false
     @State private var confirmDelete = false
+    @State private var savedNotice: String?
 
     private var store: Store { Store(context: context) }
     private var sets: [SetLog] { allSets.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
@@ -49,7 +50,7 @@ struct LogEditorView: View {
             }
 
             Section {
-                Button("Add an exercise") { pickingExercise = true }
+                Button("Add a move") { pickingExercise = true }
             }
             .listRowBackground(Color.surface)
 
@@ -75,6 +76,19 @@ struct LogEditorView: View {
                         }
                         .swipeActions { Button("Delete", role: .destructive) { store.softDelete(hang) } }
                     }
+                }
+                .listRowBackground(Color.surface)
+            }
+
+            if !sets.isEmpty {
+                Section {
+                    Button("Save as a session") {
+                        if let session = store.saveAsSession(log, name: log.name) {
+                            savedNotice = "Saved as \(session.name) in your plan, off the week. Give it a day in the plan editor, or start it from Today."
+                        }
+                    }
+                } footer: {
+                    Text(savedNotice ?? "Makes a session from these moves, with these sets, reps and top weights.")
                 }
                 .listRowBackground(Color.surface)
             }
@@ -120,9 +134,10 @@ struct LogEditorView: View {
             }
         }
         .sheet(isPresented: $pickingExercise) {
-            ExercisePicker { exercise in
-                pickingExercise = false
-                addSet(exerciseId: exercise.id, copying: nil)
+            NavigationStack {
+                MovesView(mode: .pick(multiple: false, title: "Add a move", action: "Add") { picked in
+                    if let exercise = picked.first { addSet(exerciseId: exercise.id, copying: nil) }
+                })
             }
         }
         .confirmationDialog("Delete this workout?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -250,41 +265,5 @@ struct ClimbEditorSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
-    }
-}
-
-// MARK: - Exercise picker
-
-struct ExercisePicker: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let onPick: (Exercise) -> Void
-    @State private var search = ""
-
-    var body: some View {
-        NavigationStack {
-            List(filtered) { exercise in
-                Button { onPick(exercise) } label: {
-                    HStack {
-                        Text(exercise.name).foregroundStyle(Color.ink)
-                        Spacer()
-                        if exercise.shoulderRisk != .none { ShoulderChip() }
-                    }
-                }
-                .listRowBackground(Color.surface)
-            }
-            .formSurface()
-            .screenBackground()
-            .searchable(text: $search, prompt: "Find an exercise")
-            .navigationTitle("Add an exercise")
-            .inlineTitle()
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-        }
-    }
-
-    private var filtered: [Exercise] {
-        let all = Store(context: context).exercises()
-        guard !search.isEmpty else { return all }
-        return all.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
 }

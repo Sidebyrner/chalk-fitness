@@ -20,6 +20,7 @@ Phase 1 added a few fields not listed below (`PlannedSession.dayOffset`, `detail
 - `equipment`, `muscleGroups[]`
 - `shoulderRisk` (none / caution / avoid), `substitutionIds[]` (ordered), `cautionNote`
 - `isMainLiftEligible`, `defaultIncrement`
+- `pattern` (optional, schema 4): one of the 20 movement patterns (squat, hinge, lunge, horizontalPush, pushUp, verticalPush, horizontalPull, verticalPull, hang, campus, carry, curl, tricepsExtension, lateralRaise, externalRotation, pullApart, trunkFlexion, antiRotation, plank, stretch). Inferred from the name when missing. Picks the figure, the body-area filter and the default prescription.
 
 `ProgressionRule`
 - `type` (doubleProgression / linear / rpeAutoregulated / hangLoadStep / prehabStage)
@@ -79,6 +80,8 @@ The effective session for a day is the planned session with all its events that 
 `HangLog`: `workoutLogId`, `order`, `edgeMm`, `grip` (halfCrimp / openHand / threeFingerDrag / fullCrimp / sloper / jug), `loadLb` (negative for assisted), `hangSeconds`, `restSeconds`, `repsPlanned`, `repsDone`
 
 `ShoulderCheckIn`: `date`, `pain` (0 to 10), `note`, `workoutLogId` (optional)
+
+`WorkoutLogItem` (schema 4): a change made to one workout while doing it, never to the plan. `workoutLogId`, `kind` (add / swap / skip), `order`, `exerciseId` (the move added or swapped in), `replacesStepId` (the step a swap or skip applies to), and for an add: `sets`, `repMin`, `repMax`, `rpeTarget`, `restSeconds`. Sets logged on an added move carry the item's id as `plannedExerciseId`. A workout with no `plannedSessionId` is one started from nothing; all its moves are add items. Phone-written; synced last-write-wins.
 
 ## 6. Recovery
 

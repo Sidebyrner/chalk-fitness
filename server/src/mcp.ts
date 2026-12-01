@@ -3,7 +3,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  BLOCK_TYPES, CATEGORIES, DISCIPLINES, GRIPS, INTENSITIES, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
+  BLOCK_TYPES, CATEGORIES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
 } from './ops.js';
 import { UserError } from './time.js';
 
@@ -296,6 +296,7 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
       measure: z.enum(['reps', 'seconds']).optional(),
       defaultIncrement: z.number().min(0).max(50).optional().describe('Load step in lb; 0 for bodyweight'),
       cue: z.string().max(300).optional(),
+      pattern: z.enum(PATTERNS).optional().describe('Movement pattern; picks the animated figure in the app. Omit to let the app infer it from the name.'),
     },
     annotations: write,
   }, tool((args) => ops.upsertExercise(args)));

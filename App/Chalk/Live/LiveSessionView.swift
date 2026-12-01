@@ -9,6 +9,7 @@ struct LiveSessionView: View {
 
     @State private var showFinish = false
     @State private var confirmCancel = false
+    @State private var addingMoves = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -22,9 +23,13 @@ struct LiveSessionView: View {
                         .padding(.top, 8)
                         .padding(.bottom, 24)
                 } else {
-                    Text("This session has nothing to log. Finish to save it.")
-                        .foregroundStyle(Color.mute)
-                        .padding(Metrics.margin)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Nothing here yet. Add the moves you're doing and log them as you go.")
+                            .foregroundStyle(Color.mute)
+                        Button("Add moves") { addingMoves = true }
+                            .buttonStyle(.primary)
+                    }
+                    .padding(Metrics.margin)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -36,6 +41,13 @@ struct LiveSessionView: View {
             FinishSheet(model: model) { saved in
                 showFinish = false
                 if saved { onClose() }
+            }
+        }
+        .sheet(isPresented: $addingMoves) {
+            NavigationStack {
+                MovesView(mode: .pick(multiple: true, title: "Add to today", action: "Add") { picked in
+                    model.addMoves(picked)
+                })
             }
         }
         .confirmationDialog("Discard this workout?", isPresented: $confirmCancel, titleVisibility: .visible) {
@@ -98,6 +110,14 @@ struct LiveSessionView: View {
                 }
                 .accessibilityLabel("\(step.title), step \(i + 1) of \(model.steps.count)\(model.isTouched(step) ? ", logged" : "")")
             }
+            Button { addingMoves = true } label: {
+                Image(systemName: "plus")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accent)
+                    .frame(width: 32, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Add a move to today")
         }
         .padding(.horizontal, Metrics.margin)
         .padding(.vertical, 6)
@@ -124,7 +144,10 @@ struct LiveSessionView: View {
                         .buttonStyle(.secondary)
                         .frame(width: 96)
                 }
-                if model.isLastStep {
+                if model.steps.isEmpty {
+                    Button("Add moves") { addingMoves = true }
+                        .buttonStyle(.primary)
+                } else if model.isLastStep {
                     Button("Finish and save") { showFinish = true }
                         .buttonStyle(.primary)
                 } else {
@@ -192,6 +215,8 @@ struct FinishSheet: View {
     @State private var notes = ""
     @State private var confirmDiscard = false
     @State private var pain: Int?
+    @State private var keepAsSession = false
+    @State private var sessionName = ""
 
     private var painHint: String {
         guard let pain else { return "0 is no pain, 10 is the worst. Optional, and it steers the prehab." }
@@ -228,8 +253,27 @@ struct FinishSheet: View {
                         .padding(12)
                         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
 
+                    SectionTitle(text: "Do it again")
+                    Toggle("Save as a session in your plan", isOn: $keepAsSession)
+                        .tint(Color.accent)
+                    if keepAsSession {
+                        TextField("Session name", text: $sessionName)
+                            .padding(12)
+                            .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                            .padding(.top, 8)
+                    }
+                    Text(keepAsSession
+                         ? "The moves you logged, with today's sets, reps and top weight. It sits off the week until you give it a day."
+                         : "Keeps what you did here as a session you can start again or put on a day.")
+                        .font(.footnote).foregroundStyle(Color.mute)
+                        .padding(.top, 8)
+
                     Button("Save workout") {
                         model.finish(sessionRPE: rpe, notes: notes, shoulderPain: pain)
+                        if keepAsSession {
+                            let name = sessionName.trimmingCharacters(in: .whitespaces)
+                            model.store.saveAsSession(model.log, name: name.isEmpty ? model.planned.name : name)
+                        }
                         onDone(true)
                     }
                     .buttonStyle(.primary)
@@ -247,6 +291,11 @@ struct FinishSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Keep going") { onDone(false) }
                 }
+            }
+            .onAppear {
+                if sessionName.isEmpty { sessionName = model.planned.name }
+                // A workout built on the spot is the one most worth keeping.
+                if model.log.plannedSessionId == nil { keepAsSession = model.hasLogged }
             }
             .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard workout", role: .destructive) {

@@ -41,9 +41,10 @@ struct BlockEditorView: View {
             #endif
         }
         .sheet(isPresented: $picking) {
-            ExercisePicker { exercise in
-                picking = false
-                store.add(exercise, to: block)
+            NavigationStack {
+                MovesView(mode: .pick(multiple: true, title: "Add moves", action: "Add") { picked in
+                    for exercise in picked { store.add(exercise, to: block) }
+                })
             }
         }
     }
@@ -73,7 +74,7 @@ struct BlockEditorView: View {
             .onDelete { offsets in
                 for i in offsets { store.delete(planned[i]) }
             }
-            Button("Add an exercise") { picking = true }
+            Button("Add moves") { picking = true }
                 .touchHeight()
         } header: {
             Text("Exercises")

@@ -20,6 +20,11 @@ export const BLOCK_TYPES = [
 export const PROGRESSIONS = ['doubleProgression', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
 export const CATEGORIES = ['lift', 'climbStrength', 'prehab', 'mobility'] as const;
 export const RISKS = ['none', 'caution', 'avoid'] as const;
+/** Movement patterns; each picks an animated figure in the app (MovementPattern in ChalkKit). */
+export const PATTERNS = [
+  'squat', 'hinge', 'lunge', 'horizontalPush', 'pushUp', 'verticalPush', 'horizontalPull', 'verticalPull', 'hang', 'campus',
+  'carry', 'curl', 'tricepsExtension', 'lateralRaise', 'externalRotation', 'pullApart', 'trunkFlexion', 'antiRotation', 'plank', 'stretch',
+] as const;
 export const GRIPS = ['halfCrimp', 'openHand', 'threeFingerDrag', 'fullCrimp', 'sloper', 'jug'] as const;
 export const DISCIPLINES = ['boulder', 'topRope', 'lead', 'sprayWall'] as const;
 
@@ -634,6 +639,7 @@ export class Ops {
       shoulderRisk: e.data.shoulderRisk,
       cautionNote: e.data.cautionNote || undefined,
       substitutes: (e.data.substitutionIds ?? []).map((id: string) => this.exerciseName(id)),
+      pattern: e.data.pattern ?? undefined,
     }));
   }
 
@@ -820,7 +826,7 @@ export class Ops {
   upsertExercise(input: {
     id?: string; name: string; category: (typeof CATEGORIES)[number]; equipment?: string; muscleGroups?: string[];
     shoulderRisk?: (typeof RISKS)[number]; cautionNote?: string; substitutes?: string[]; measure?: 'reps' | 'seconds';
-    defaultIncrement?: number; cue?: string;
+    defaultIncrement?: number; cue?: string; pattern?: (typeof PATTERNS)[number];
   }) {
     return this.store.transaction(() => {
       const existing = input.id ? this.store.get('exercises', input.id.toUpperCase()) : this.exercises().find((e) => String(e.data.name).toLowerCase() === input.name.toLowerCase());
@@ -842,6 +848,7 @@ export class Ops {
         measure: input.measure ?? existing?.data.measure ?? 'reps',
         defaultIncrement: input.defaultIncrement ?? existing?.data.defaultIncrement ?? 5,
         cue: input.cue ?? existing?.data.cue ?? '',
+        pattern: input.pattern ?? existing?.data.pattern ?? null,
         deletedAt: null,
       });
       return this.exerciseList().find((e) => e.id === id);

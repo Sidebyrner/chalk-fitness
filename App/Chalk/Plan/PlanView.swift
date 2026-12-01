@@ -42,6 +42,7 @@ struct PlanView: View {
             // Every editor screen is registered here, at the root, and pushed by value through
             // `path`. Mixing an isPresented destination with value links popped the editor.
             .navigationDestination(for: EditPlan.self) { _ in PlanEditorView(path: $path) }
+            .navigationDestination(for: MovesRoute.self) { _ in MovesView() }
             .navigationDestination(for: EditSession.self) { target in
                 if let session = store.plannedSession(target.id) { SessionEditorView(session: session) }
             }
@@ -58,6 +59,8 @@ struct PlanView: View {
                         Button("Edit the plan", systemImage: "square.and.pencil") { path.append(EditPlan()) }
                             .disabled(store.activePlan() == nil)
                         Button("Start from a template", systemImage: "square.stack") { choosingTemplate = true }
+                        Divider()
+                        Button("Browse moves", systemImage: "figure.strengthtraining.traditional") { path.append(MovesRoute()) }
                     } label: {
                         Label("Change the plan", systemImage: "slider.horizontal.3")
                             .frame(minWidth: 44, minHeight: 44)
@@ -325,3 +328,5 @@ struct PlannedSessionDetail: View {
 }
 
 struct EditPlan: Hashable {}
+
+struct MovesRoute: Hashable {}

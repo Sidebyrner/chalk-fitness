@@ -101,6 +101,15 @@ Buttons say what happens: "Start workout", "Log send", "Log, not sent", "Finish 
 
 Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
 
+## 6a. Moves and figures
+
+- **Figure:** a stick figure on a floor line. Near limbs and torso in ink, far limbs in mute at 75%, weights in the accent, fixed props (bar, bench, rungs, cable) in line or mute. Round caps and joins. One rep loops at the move's tempo with a short pause at each end. Each move is framed to the box its rep stays inside.
+- **Thumbnail:** the end of the rep, static, in a 46 pt tile on the tint colour, lines 1.7 times heavier so they read at that size.
+- **Detail:** a 260 pt figure card, "Tap the figure to pause it." under it, then the name, "Squat, barbell. Quads, glutes.", the cue, the shoulder caution, your last three times, and "Add to a session".
+- **Picking:** body-area chips over a searchable list; picked moves show their order in an accent circle; the info button opens the detail. The footer says sets and reps fill in and can be changed after.
+- **Live:** under the exercise name, the thumbnail and "How it's done", and a menu with "Swap for another move" and "Skip today" ("Remove from today" for an added move). A + at the end of the progress bar adds moves.
+- **Copy:** "Added today" under a move added to a planned workout. "Start something else", "Pick the moves", "Start empty". "Save as a session in your plan."
+
 ## 7. Widgets and Live Activity
 
 - **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.
@@ -112,7 +121,7 @@ Widgets use the same tokens and follow the system appearance.
 
 ## 8. Mac
 
-Sidebar (Today, Plan, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right). Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
+Sidebar (Today, Plan, Moves, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right). Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
 
 ## 9. Accessibility
 

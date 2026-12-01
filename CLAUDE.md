@@ -181,6 +181,15 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] macOS target: charts, history, plan editing (built; window not yet checked on screen)
 - [x] Weekly summary notification and review polish (tap-to-open not yet seen on a device)
 
+### Phase 7: Moves and flexible workouts
+- [x] Movement patterns, animated figures and default prescriptions in `ChalkKit`, with tests
+- [x] Schema version 4 (exercise pattern, `WorkoutLogItem`); sync and server support; library top-up
+- [x] Moves library and detail on iOS and Mac; "Add moves" in the session editor fills sets, reps and block
+- [x] In a live workout: add, swap and skip moves, and "How it's done"; changes survive a relaunch
+- [x] "Start something else" on Today: pick moves, start empty, or any plan session
+- [x] Save a workout as a session, from the finish sheet or History
+- [ ] Check the figures and live changes on a device, in dark mode and at large Dynamic Type
+
 ---
 
 ## 10. Out of scope for v1

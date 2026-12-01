@@ -10,12 +10,13 @@ struct ChalkApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: Schema(versionedSchema: ChalkSchemaV3.self),
+                for: Schema(versionedSchema: ChalkSchemaV4.self),
                 migrationPlan: ChalkMigrationPlan.self)
         } catch {
             fatalError("Could not open the Chalk store: \(error)")
         }
         Seed.runIfNeeded(container.mainContext)
+        MoveLibrary.topUp(container.mainContext)
         #if DEBUG
         DemoHistory.runIfRequested(container.mainContext)
         #endif

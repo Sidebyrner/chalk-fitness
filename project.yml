@@ -116,6 +116,7 @@ targets:
           - PlanView.swift
       - App/Chalk/Today/TodayParts.swift
       - App/Chalk/Today/TodayComponents.swift
+      - App/Chalk/Moves
     dependencies:
       - package: ChalkKit
     settings:

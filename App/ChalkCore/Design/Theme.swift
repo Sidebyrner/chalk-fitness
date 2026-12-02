@@ -1,4 +1,5 @@
 import SwiftUI
+import ChalkKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -317,6 +318,12 @@ extension Exercise {
     var isBodyweight: Bool {
         category == .climbStrength || equipment.isEmpty || equipment.contains("Pull-up bar") || equipment.contains("Dip bars")
     }
+
+    /// What the weight goes on, for the picture in the weight picker.
+    var loadTool: LoadTool { isBodyweight ? .plain : LoadTool(equipment: equipment) }
+
+    /// Mobility and stretches carry no weight.
+    var takesWeight: Bool { defaultIncrement > 0 }
 }
 
 extension View {

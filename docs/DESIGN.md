@@ -61,7 +61,8 @@ Sentence case everywhere. No all-caps labels.
 - Answer actions; do not decorate. Ticking a set fills the tick and starts the rest bar. Switching recovery state cross-fades the changed lines.
 - Rest and hang timers move once a second. Nothing else animates on its own.
 - Respect Reduce Motion: replace movement with a fade.
-- Haptics: a light tap on set tick, a firmer one when a rest or hang ends.
+- Haptics: a light tap on set tick, a firmer one when a rest or hang ends, and a selection click at each notch of the weight ruler.
+- Plates slide onto the bar and spring as the weight changes: they answer the drag, so they are allowed to move. Reduce Motion turns them into a fade.
 
 ## 5. Components
 
@@ -70,7 +71,9 @@ Sentence case everywhere. No all-caps labels.
 - **Change note:** a 3 pt bar in the band colour on the leading edge, a short bold line, one or two sentences with the number, and "Do it as planned".
 - **Caution chip:** "Shoulder" on `warnTint`, with the suggested substitute on the line beneath the exercise name.
 - **Set row:** set number, weight, reps, RPE, tick. Pre-filled from the target; tap a cell to change it.
-- **Stepper:** large minus and plus around a big value (grade, attempts).
+- **Stepper:** large minus and plus around a big value (grade, attempts, reps, RPE).
+- **Weight picker:** the set sheet's top half. The weight in display type with "lb", one line saying what it means ("25 + 5 a side on the 45 lb bar", "Each dumbbell", "Under the 65 lb safety bar. The weight counts the bar."), a picture of the load (a bar with its plates, or a dumbbell whose heads grow), a ruler dragged under an accent marker, and jumps: "Last 105", −5, +5, +10. Plates of 25 lb and up are accent, smaller ones ink. Tapping the number types a weight. A bar lift with nothing picked opens at the empty bar.
+- **Load line:** above a bar lift's set rows, a small bar with the next set's plates and "Load 25 + 5 a side."
 - **Hang timer:** phase word, very large seconds, one pill per rep.
 - **Week strip:** seven days, today on `surface`, session kind under each letter, rest days in `mute`.
 - **Stat tile:** large number, one-line label. Used only on the scorecard.

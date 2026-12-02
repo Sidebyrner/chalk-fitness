@@ -17,6 +17,27 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 
 ---
 
+### 2026-12-01: The Live Activity doesn't show the next set
+- **What happened:** during "Legs for the mountain" the Live Activity showed the current exercise, "Set 2 of 3" and the rest timer, but not what the next set is. To see the weight and reps coming up you have to open the app.
+- **Where:** Lock Screen and Dynamic Island Live Activity, iPhone, first real gym session.
+- **How much it mattered:** slowed me.
+- **Idea:** add the next set to `SessionActivityAttributes.ContentState`, for example "Next: 8 × 105 lb", or "Next: Bulgarian split squat" when the exercise changes. Update it when a set is logged, the same way the activity is updated now.
+- **Status:** open.
+
+### 2026-12-01: Picking a weight is slow
+- **What happened:** the set sheet changes weight with a +/− stepper in the exercise's increment (5 lb by default), or a typed field underneath. Getting from the prefilled number to the weight you actually loaded took too many taps or a trip to the keyboard.
+- **Where:** set editor sheet in the live log (`SetEditorSheet`), iPhone.
+- **How much it mattered:** slowed me.
+- **Idea:** the pain was typing. Picking a weight should be easy and fun, and that may change the workout screen too.
+- **Status:** fixed. The set sheet leads with a weight picker: a ruler you drag with a click at every notch, plates loading onto a drawn bar (or a dumbbell that grows), and jumps for last time, −5, +5 and +10. Typing is behind a tap on the number. The workout screen shows what to load for the next set ("Load 25 + 5 a side."). Bar weights count the bar (DECISIONS, "Picking a weight").
+
+### 2026-12-01: Chalk workouts don't reach Garmin or Apple Health
+- **What happened:** the Chalk log didn't appear in Garmin Connect. The only strength workout in Apple Health and Whoop was the one the watch or Whoop auto-detected. The server merged it with the Chalk log correctly ("counted once, as the log").
+- **Where:** after finishing a lift session on the iPhone.
+- **How much it mattered:** minor, but it's confusing that the workout lives in Chalk only.
+- **Idea:** Chalk never writes to Apple Health (a v1 rule in CLAUDE.md §2). Writing finished workouts to Health would make them show up in Fitness and other apps, but it reverses that rule. Garmin Connect doesn't read workouts from Health, so the only way to get a workout into Garmin is to record it on the Garmin watch.
+- **Status:** open; decision needed on writing to Health.
+
 ### 2026-11-30: "New session" leaves an empty session behind
 - **What happened:** "New session on Wednesday" from a day's menu on the Plan tab creates the session the moment it's tapped and opens the editor. Backing out without adding anything leaves an empty "New session" (moderate, 45 min) on Wednesday, and it syncs to the server and Claude's view of the week. The same happens from "Add a session" in the plan editor; an earlier empty one sat in the routine list until it was deleted by hand.
 - **Where:** Plan tab day menu and the plan editor, iPhone; seen in Claude's `get_week` on 30 November.

@@ -32,6 +32,8 @@ struct ClimbRow: View {
 struct SetEditorSheet: View {
     let exercise: Exercise
     @State var value: SetDraft
+    /// Last time's working weight, offered as a one-tap jump.
+    var lastWeight: Double?
     let onSave: (SetDraft) -> Void
     var onDelete: (() -> Void)?
 
@@ -39,41 +41,39 @@ struct SetEditorSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 22) {
-                BigStepper(value: Format.load(value.weight, bodyweight: exercise.isBodyweight), caption: exercise.isBodyweight ? "Added load" : "Weight",
-                           decrement: { value.weight -= weightStep }, increment: { value.weight += weightStep },
-                           decrementLabel: "Less weight", incrementLabel: "More weight")
-                HStack {
-                    Text("Or type it").font(.subheadline).foregroundStyle(Color.mute)
-                    Spacer()
-                    TextField("0", value: $value.weight, format: .number)
-                        .decimalKeyboard()
-                        .multilineTextAlignment(.trailing)
-                        .font(.body.monospacedDigit())
-                        .frame(width: 90)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 40)
-                        .background(Color.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    Text("lb").foregroundStyle(Color.mute)
+            ScrollView {
+                VStack(spacing: 22) {
+                    if exercise.takesWeight || value.weight != 0 {
+                        WeightPicker(weight: $value.weight, tool: exercise.loadTool,
+                                     step: PlateMath.step(increment: exercise.defaultIncrement),
+                                     bodyweight: exercise.isBodyweight, lastWeight: lastWeight)
+                        Divider().overlay(Color.line)
+                    }
+                    BigStepper(value: "\(value.reps)", caption: exercise.measure == .seconds ? "Seconds" : "Reps",
+                               decrement: { value.reps = max(0, value.reps - repStep) }, increment: { value.reps += repStep },
+                               decrementLabel: "Fewer", incrementLabel: "More")
+                    BigStepper(value: Format.rpe(value.rpe), caption: "RPE",
+                               decrement: { value.rpe = max(5, (value.rpe ?? 8) - 0.5) },
+                               increment: { value.rpe = min(10, (value.rpe ?? 7) + 0.5) },
+                               decrementLabel: "Lower RPE", incrementLabel: "Higher RPE")
                 }
-                .padding(.top, -10)
-                BigStepper(value: "\(value.reps)", caption: exercise.measure == .seconds ? "Seconds" : "Reps",
-                           decrement: { value.reps = max(0, value.reps - repStep) }, increment: { value.reps += repStep },
-                           decrementLabel: "Fewer", incrementLabel: "More")
-                BigStepper(value: Format.rpe(value.rpe), caption: "RPE",
-                           decrement: { value.rpe = max(5, (value.rpe ?? 8) - 0.5) },
-                           increment: { value.rpe = min(10, (value.rpe ?? 7) + 0.5) },
-                           decrementLabel: "Lower RPE", incrementLabel: "Higher RPE")
-                Spacer()
-                Button("Save") { onSave(value); dismiss() }
-                    .buttonStyle(.primary)
-                if let onDelete {
-                    Button("Remove this set", role: .destructive) { onDelete(); dismiss() }
-                        .foregroundStyle(Color.bad)
-                        .frame(minHeight: 44)
-                }
+                .padding(Metrics.margin)
             }
-            .padding(Metrics.margin)
+            .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 4) {
+                    Button("Save") { onSave(value); dismiss() }
+                        .buttonStyle(.primary)
+                    if let onDelete {
+                        Button("Remove this set", role: .destructive) { onDelete(); dismiss() }
+                            .foregroundStyle(Color.bad)
+                            .frame(minHeight: 44)
+                    }
+                }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.top, 8)
+                .background(Color.paper)
+            }
             .navigationTitle(exercise.name)
             .inlineTitle()
             .toolbar {
@@ -81,9 +81,8 @@ struct SetEditorSheet: View {
             }
             .screenBackground()
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(exercise.takesWeight || value.weight != 0 ? [.large] : [.medium, .large])
     }
 
-    private var weightStep: Double { exercise.defaultIncrement > 0 ? exercise.defaultIncrement : 5 }
     private var repStep: Int { exercise.measure == .seconds ? 5 : 1 }
 }

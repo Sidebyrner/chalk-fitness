@@ -2,6 +2,15 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Picking a weight (1 December 2026)
+
+1. **Drag, don't type.** Typing weights mid-set was the main pain in the first real session (FIELD_NOTES, 1 December). The set sheet now leads with a ruler that clicks at each notch, quick jumps (last time, −5, +5, +10), and a picture of the load. Typing is still there behind a tap on the number.
+2. **A bar's weight is the total, bar included; a dumbbell's is one dumbbell.** Nothing said this before, and the first trap-bar log (50 lb) reads like plates only. The picker now says it in words ("Under the 65 lb safety bar. The weight counts the bar.").
+3. **Bar weights are assumed from the equipment name** (`LoadTool` in ChalkKit): barbell 45, trap bar 45, safety squat bar 65, EZ bar 25. Gyms differ; if the user's trap bar or safety bar weighs something else, these become a setting.
+4. **Plate maths lives in ChalkKit** (`PlateMath`), greedy over 45, 35, 25, 10, 5 and 2.5, rounding down to what can be loaded, with tests.
+5. **The ruler steps by the move's increment, at most 5 lb,** so a 10 lb increment still lets you pick any loadable weight.
+6. **Not yet:** a per-gym plate set or bar weight, kilograms, cable stacks (shown as a plain ruler), and seeing it on the Mac (it builds; not checked on screen).
+
 ## Climbing circuits (30 November 2026)
 
 1. **Climbing routines come from the research, labelled by strength of evidence.** `docs/CLIMBING.md` lists each protocol with [R] (a study supports it) or [C] (coaching convention). Eight routines: limit bouldering with max hangs, 4x4s, on the minute, linked circuits, ARC, route intervals, hangboard repeaters and open climbing, each with the same warm-up and cool-down.

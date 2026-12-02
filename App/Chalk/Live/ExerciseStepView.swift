@@ -22,7 +22,8 @@ struct ExerciseStepView: View {
         if let exercise = model.exercise(for: step), case .exercise(let planned, _) = step.kind {
             content(exercise, planned)
                 .sheet(item: $editing) { edit in
-                    SetEditorSheet(exercise: exercise, value: edit.value) { newValue in
+                    SetEditorSheet(exercise: exercise, value: edit.value,
+                                   lastWeight: model.lastTime(step)?.working.first?.weight) { newValue in
                         switch edit.target {
                         case .draft(let i): model.updateDraft(step, at: i, to: newValue)
                         case .logged(let set): model.update(set, to: newValue)
@@ -86,6 +87,9 @@ struct ExerciseStepView: View {
             .padding(.top, 8)
 
             VStack(spacing: 8) {
+                if let next = pending.first, next.weight > 0, case .bar(let name, let bar) = exercise.loadTool {
+                    LoadLine(load: PlateMath.load(next.weight, bar: bar), barName: name, bar: bar)
+                }
                 ForEach(Array(logged.enumerated()), id: \.element.id) { i, set in
                     SetRow(number: i + 1, exercise: exercise,
                            value: SetDraft(weight: set.weightLb, reps: set.reps, rpe: set.rpe), done: true,
@@ -242,6 +246,38 @@ struct ExerciseStepView: View {
         case .overload(let by, let reps, let weight):
             return "You got \(reps) at \(Format.weight(weight)) lb against a target of \(prescriptionTarget), so today is \(Format.weight(by)) lb heavier."
         }
+    }
+}
+
+// MARK: - Load line
+
+/// What to put on the bar for the next set: a small bar with its plates and the
+/// plates a side in words.
+private struct LoadLine: View {
+    let load: PlateMath.Load
+    let barName: String
+    let bar: Double
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BarView(load: load)
+                .scaleEffect(0.42, anchor: .center)
+                .frame(width: 144, height: 40)
+                .clipped()
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Color.mute)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var text: String {
+        if load.underBar { return "Under the \(Format.weight(bar)) lb \(barName)." }
+        if load.perSide.isEmpty { return "Just the \(barName)." }
+        return "Load \(load.perSide.map(Format.weight).joined(separator: " + ")) a side."
     }
 }
 

@@ -17,11 +17,11 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 
 ---
 
-### 2026-12-07: The Live Activity Done button works on the phone
-- **What happened:** tapped Done on the Live Activity during a workout, and it logged the set without opening the app.
+### 2026-12-07: The Live Activity Done and Skip rest buttons work on the phone
+- **What happened:** tapped Done on the Live Activity during a workout, and it logged the set without opening the app. Skip rest works too.
 - **Where:** Live Activity, iPhone 16 Pro, Debug build of 478517d.
 - **How much it mattered:** minor (confirmation, nothing in the way).
-- **Status:** works. Skip rest and Next move not yet tried on the phone.
+- **Status:** works. Next move not yet tried on the phone.
 
 ### 2026-12-01: The Live Activity doesn't show the next set
 - **What happened:** during "Legs for the mountain" the Live Activity showed the current exercise, "Set 2 of 3" and the rest timer, but not what the next set is. To see the weight and reps coming up you have to open the app.

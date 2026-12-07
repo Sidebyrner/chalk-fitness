@@ -106,6 +106,7 @@ targets:
       - path: App/Shared
         excludes:
           - SessionActivityAttributes.swift
+          - SessionActivityIntents.swift
           - WidgetSnapshot.swift
       - App/ChalkMac
       - App/Chalk/History

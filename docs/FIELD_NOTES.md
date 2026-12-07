@@ -22,7 +22,7 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 - **Where:** Lock Screen and Dynamic Island Live Activity, iPhone, first real gym session.
 - **How much it mattered:** slowed me.
 - **Idea:** add the next set to `SessionActivityAttributes.ContentState`, for example "Next: 8 × 105 lb", or "Next: Bulgarian split squat" when the exercise changes. Update it when a set is logged, the same way the activity is updated now.
-- **Status:** open.
+- **Status:** fixed. The Live Activity shows the set coming up ("6 × 95 lb") and, for a bar lift, the plates a side; once a move is done it shows the next move and its first set. It updates whenever a set is ticked or its weight changes. It also has buttons: Done logs the set shown, Skip rest ends the timer, and Next move moves on once a move is done, all without opening the app (DECISIONS, "Live Activity buttons"). Seen on the Lock Screen and Dynamic Island in the simulator, including with the app closed; not yet on a phone.
 
 ### 2026-12-01: Picking a weight is slow
 - **What happened:** the set sheet changes weight with a +/− stepper in the exercise's increment (5 lb by default), or a typed field underneath. Getting from the prefilled number to the weight you actually loaded took too many taps or a trip to the keyboard.

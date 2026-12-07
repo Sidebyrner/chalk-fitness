@@ -132,7 +132,8 @@ Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
 - **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.
 - **Medium widget:** the same plus the change note's first line and the first three exercises.
 - **Lock screen:** session name and time; circular: recovery dial.
-- **Live Activity:** exercise name, "Set 2 of 3", rest timer counting down. Dynamic Island compact: timer; expanded: exercise and set.
+- **Live Activity:** exercise name, "Set 2 of 3", the set to load in accent ("6 × 95 lb") with the plates under it in mute ("25 a side"), and the rest timer counting down. When the move is done, the next move and its first set ("Next: Romanian deadlift, 8 × 95 lb"). Dynamic Island compact: timer; expanded: exercise, set, and the set and plates on one line.
+- **Live Activity buttons:** at most two, under the details on the Lock Screen and in the expanded Dynamic Island. "Done" (accent fill) while a set is waiting logs it as shown and starts the rest. "Skip rest" (outlined) while resting. "Next move" (accent fill) once the move's sets are all ticked. With buttons showing, the progress bar is left out and lines stay single, to fit the Lock Screen's height.
 
 Widgets use the same tokens and follow the system appearance.
 

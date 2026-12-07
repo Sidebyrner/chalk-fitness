@@ -48,6 +48,7 @@ final class LiveSessionModel: Identifiable {
         self.steps = store.overlay(steps, for: log)
         restoreSwaps()
         index = firstUntouchedIndex()
+        LiveActivityRouter.register(self)
         publishActivity()
         WidgetPublisher.publish(store: store)
     }
@@ -493,13 +494,28 @@ final class LiveSessionModel: Identifiable {
         let step = current
         var title = planned.name
         var progress = ""
+        var next: String?
+        var plates: String?
+        var shown: SetDraft?
+        var doneCount = 0
+        var stepDone = true
         if let step {
             switch step.kind {
             case .exercise:
                 title = exercise(for: step)?.name ?? step.title
                 let done = loggedSets(step).count
-                let total = done + pending(step).count
+                let upcoming = pending(step)
+                let total = done + upcoming.count
+                doneCount = done
+                stepDone = upcoming.isEmpty
                 progress = total == 0 ? "" : done >= total ? "All \(total) sets done" : "Set \(done + 1) of \(total)"
+                if let set = upcoming.first, let exercise = exercise(for: step) {
+                    next = describe(set, exercise)
+                    plates = plateLine(set, exercise)
+                    shown = set
+                } else {
+                    next = nextMoveLine
+                }
             case .climb:
                 title = step.title
                 let n = climbs().count
@@ -511,7 +527,65 @@ final class LiveSessionModel: Identifiable {
             }
         }
         return .init(title: title, progress: progress, step: min(index + 1, steps.count), stepCount: steps.count,
-                     restStartedAt: restEndsAt.map { $0.addingTimeInterval(-restLength) }, restEndsAt: restEndsAt)
+                     restStartedAt: restEndsAt.map { $0.addingTimeInterval(-restLength) }, restEndsAt: restEndsAt,
+                     next: next, plates: plates,
+                     stepId: step?.id.uuidString,
+                     setWeight: shown?.weight, setReps: shown?.reps, setRPE: shown?.rpe,
+                     doneCount: doneCount,
+                     canAdvance: step != nil && stepDone && !isLastStep)
+    }
+
+    // MARK: Live Activity buttons
+
+    /// "Done" on the Live Activity: logs the set it showed. Ignored when this step's
+    /// sets have changed since the activity was drawn (ticked in the app meanwhile).
+    func logFromActivity(stepId: UUID, weight: Double, reps: Int, rpe: Double?, doneCount: Int) {
+        guard let i = steps.firstIndex(where: { $0.id == stepId }) else { return publishActivity() }
+        let step = steps[i]
+        index = i
+        guard loggedSets(step).count == doneCount, !pending(step).isEmpty else { return publishActivity() }
+        updateDraft(step, at: 0, to: SetDraft(weight: weight, reps: reps, rpe: rpe))
+        tick(step, draftAt: 0)
+    }
+
+    /// "Next move" on the Live Activity: moves on once the step has nothing pending.
+    func advanceFromActivity(stepId: UUID) {
+        guard let i = steps.firstIndex(where: { $0.id == stepId }) else { return publishActivity() }
+        let step = steps[i]
+        if case .exercise = step.kind, !pending(step).isEmpty { index = i; return publishActivity() }
+        go(to: i + 1)
+        publishActivity()
+    }
+
+    /// Re-sends the current state, for a button that turned out to be stale.
+    func refreshActivity() { publishActivity() }
+
+    /// "Next: Romanian deadlift, 8 × 95 lb" for the step after this one, when it is a move.
+    private var nextMoveLine: String? {
+        let after = index + 1
+        guard steps.indices.contains(after) else { return nil }
+        let step = steps[after]
+        guard case .exercise = step.kind, let exercise = exercise(for: step) else { return "Next: \(step.title)" }
+        guard let set = pending(step).first else { return "Next: \(exercise.name)" }
+        return "Next: \(exercise.name), \(describe(set, exercise))"
+    }
+
+    /// "8 × 105 lb", "8 reps, bodyweight", "45 s".
+    private func describe(_ set: SetDraft, _ exercise: Exercise) -> String {
+        if exercise.measure == .seconds {
+            return set.weight > 0 ? "\(set.reps) s at \(Format.load(set.weight, bodyweight: exercise.isBodyweight))" : "\(set.reps) s"
+        }
+        if exercise.isBodyweight && set.weight == 0 { return "\(set.reps) reps, bodyweight" }
+        if set.weight == 0 { return "\(set.reps) reps" }
+        return "\(set.reps) × \(Format.load(set.weight, bodyweight: exercise.isBodyweight))"
+    }
+
+    /// "25 + 5 a side" or "Just the bar" for a bar lift; nil for anything else.
+    private func plateLine(_ set: SetDraft, _ exercise: Exercise) -> String? {
+        guard set.weight > 0, case .bar(_, let bar) = exercise.loadTool else { return nil }
+        let load = PlateMath.load(set.weight, bar: bar)
+        if load.underBar { return nil }
+        return load.perSide.isEmpty ? "Just the bar" : "\(load.perSide.map(Format.weight).joined(separator: " + ")) a side"
     }
 
     private func publishActivity() {

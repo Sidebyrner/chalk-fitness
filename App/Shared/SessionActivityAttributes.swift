@@ -15,6 +15,25 @@ struct SessionActivityAttributes: ActivityAttributes {
         var stepCount: Int
         var restStartedAt: Date?
         var restEndsAt: Date?
+        /// What the next set is, so it can be read from the Lock Screen during rest:
+        /// "8 × 105 lb", or "Next: Romanian deadlift, 8 × 95 lb" once this move is done.
+        /// Nil when there is nothing to show (climbs, hangs, the end).
+        var next: String? = nil
+        /// The plates for that set on a bar lift: "25 + 5 a side", "Just the bar".
+        var plates: String? = nil
+
+        // What the buttons need (SessionActivityIntents.swift). A button carries the set it
+        // shows, so it logs exactly that even if the app was closed and its drafts are gone.
+        /// The current step's id.
+        var stepId: String? = nil
+        /// The set shown as next on this step; nil when the step has none pending.
+        var setWeight: Double? = nil
+        var setReps: Int? = nil
+        var setRPE: Double? = nil
+        /// Sets already logged on this step, so a stale tap can be told apart.
+        var doneCount: Int = 0
+        /// This step is done and another follows.
+        var canAdvance: Bool = false
     }
 
     /// The workout log's id, so a relaunched app finds its own activity.

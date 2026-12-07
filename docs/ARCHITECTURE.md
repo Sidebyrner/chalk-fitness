@@ -128,7 +128,7 @@ Local only. `NotificationScheduler` rebuilds from `ScheduledSession` on every sy
 
 ## 11. Widgets and Live Activity
 
-Widgets read a snapshot the app writes to the App Group (`App/Shared/WidgetSnapshot.swift`; see DECISIONS.md, Phase 5), covering today as adjusted and the next six days, and are reloaded when it changes. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`.
+Widgets read a snapshot the app writes to the App Group (`App/Shared/WidgetSnapshot.swift`; see DECISIONS.md, Phase 5), covering today as adjusted and the next six days, and are reloaded when it changes. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`. Its buttons (Done, Skip rest, Next move) are `LiveActivityIntent`s in `App/Shared/SessionActivityIntents.swift`: the widget draws them, and they run in the app's process, where `LiveActivityRouter` hands them to the open `LiveSessionModel`, or builds one from the store when the app wasn't showing the workout.
 
 ## 12. Privacy and backup
 

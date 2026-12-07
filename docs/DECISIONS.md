@@ -2,6 +2,15 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Live Activity buttons (1 December 2026)
+
+1. **Done, Skip rest and Next move work from the Lock Screen,** without opening the app. They are App Intents (`LiveActivityIntent`), which run in the app's process; the system launches the app in the background if it isn't running.
+2. **A button logs the set it shows.** The Live Activity carries the set's weight, reps and RPE, the step's id, and how many sets were done. The weights picked for upcoming sets are only kept in memory, so after iOS closes the app they would be gone; carrying them keeps a tap exact.
+3. **Stale taps do nothing.** If the step's logged sets no longer match the count the button carried (it was ticked in the app meanwhile), the tap only refreshes the activity. A tap on a finished or discarded workout ends the activity.
+4. **The open session is reused when there is one** (`LiveActivityRouter`), so the app on screen stays in step. Otherwise a session is built from the store, the same way Today resumes a workout, and actions find their step by id, not by position.
+5. **They work without unlocking,** like any Live Activity button. That is fine for a workout log; a wrong tick can be removed in the app.
+6. **Not yet:** changing weight or reps from the Lock Screen; buttons for climbing and hangboard steps beyond Next move; seeing it on a real phone.
+
 ## Picking a weight (1 December 2026)
 
 1. **Drag, don't type.** Typing weights mid-set was the main pain in the first real session (FIELD_NOTES, 1 December). The set sheet now leads with a ruler that clicks at each notch, quick jumps (last time, −5, +5, +10), and a picture of the load. Typing is still there behind a tap on the number.

@@ -22,6 +22,11 @@ struct ChalkApp: App {
         #endif
         SyncEngine.shared.configure(container)
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+        // Done, Skip rest and Next move on the Live Activity land here, even when the
+        // system launches the app in the background for them.
+        LiveActivityActions.handler = { [container] action in
+            LiveActivityRouter.handle(action, container: container)
+        }
     }
 
     var body: some Scene {

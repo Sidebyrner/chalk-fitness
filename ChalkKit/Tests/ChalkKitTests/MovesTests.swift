@@ -193,6 +193,11 @@ struct MovesTests {
         }
     }
 
+    @Test func stretchMusclesLightTheirParts() {
+        #expect(MuscleRegion.regions(muscles: ["glutes", "hip flexors"], pattern: .stretch) == [.glutes, .quads])
+        #expect(MuscleRegion.regions(muscles: ["back", "upper back"], pattern: .stretch) == [.lowerBack, .upperBack])
+    }
+
     @Test func catCowRoundsAndArchesTheBack() {
         let a = MoveAnimation.catCow
         let cow = a.joints(a.keyframes[0]), cat = a.joints(a.keyframes[1])

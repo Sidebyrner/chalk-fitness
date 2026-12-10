@@ -78,8 +78,8 @@ enum MoveLibrary {
 
         // Mobility
         Move(name: "Couch stretch", category: .mobility, pattern: .stretch, measure: .seconds, increment: 0),
-        Move(name: "Pigeon stretch", category: .mobility, pattern: .stretch, measure: .seconds, increment: 0),
-        Move(name: "Cat-cow", category: .mobility, pattern: .stretch, increment: 0),
+        Move(name: "Pigeon stretch", category: .mobility, pattern: .stretch, muscles: ["glutes", "hip flexors"], measure: .seconds, increment: 0),
+        Move(name: "Cat-cow", category: .mobility, pattern: .stretch, muscles: ["back", "upper back"], increment: 0),
         Move(name: "Shoulder pass-through", category: .mobility, pattern: .pullApart, equipment: "Band or dowel", increment: 0),
 
         // Snowboard season. Same names and fields as NEW_MOVES in server/scripts/routines.py,
@@ -148,6 +148,14 @@ enum MoveLibrary {
         // Every move carries its pattern, so the server can group strength by movement.
         for exercise in byName.values where exercise.patternRaw == nil {
             exercise.patternRaw = exercise.pattern.rawValue
+            exercise.updatedAt = .now
+            changed = true
+        }
+        // Muscles: only filled where empty, so a list Claude or you wrote stays. Lets moves
+        // added before they had muscles pick them up, and their figures glow.
+        for move in moves where !move.muscles.isEmpty {
+            guard let exercise = byName[move.name.lowercased()], exercise.muscleGroups.isEmpty else { continue }
+            exercise.muscleGroups = move.muscles
             exercise.updatedAt = .now
             changed = true
         }

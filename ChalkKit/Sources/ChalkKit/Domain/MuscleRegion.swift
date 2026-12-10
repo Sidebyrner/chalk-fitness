@@ -31,7 +31,7 @@ public enum MuscleRegion: String, Sendable, CaseIterable {
         case "lats", "upper back", "traps", "lower traps", "rhomboids", "rear delts": .upperBack
         case "back", "lower back", "erectors", "spinal erectors": .lowerBack
         case "glutes", "hips": .glutes
-        case "quads", "quadriceps": .quads
+        case "quads", "quadriceps", "hip flexors": .quads
         case "hamstrings": .hamstrings
         case "calves", "ankles": .calves
         case "shoulders", "delts", "front delts", "side delts", "rotator cuff": .shoulders

@@ -321,6 +321,8 @@ struct FigureCanvas: View {
                 case .rungs(let x):
                     line([.init(x, 0.4), .init(x, 0.98)], .line, 0.014)
                     for k in 0..<7 { line([.init(x - 0.03, 0.5 + Double(k) * 0.075), .init(x + 0.005, 0.5 + Double(k) * 0.075)], .mute, 0.012) }
+                case .wall(let x):
+                    rect(x - 0.02, ground, x, 0.48, .line)
                 case .cable(let anchor):
                     dot(anchor, 0.022, .mute)
                     line([anchor, j.hand], .mute, 0.008)

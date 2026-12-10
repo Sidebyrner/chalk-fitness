@@ -138,6 +138,8 @@ public struct MoveAnimation: Sendable {
         case bench(x0: Double, x1: Double, y: Double)
         /// A campus board standing at `x`.
         case rungs(x: Double)
+        /// A wall standing at `x`, behind the figure (couch stretch).
+        case wall(x: Double)
     }
 
     public static let ground = 0.06
@@ -311,6 +313,7 @@ public struct MoveAnimation: Sendable {
             case .bar(let y): take(.init(lo.x, y), 0.02); take(.init(hi.x, y), 0.02)
             case .bench(let x0, let x1, let y): take(.init(x0, y)); take(.init(x1, y))
             case .rungs(let x): take(.init(x, 0.4)); take(.init(x, 0.98))
+            case .wall(let x): take(.init(x - 0.02, Self.ground)); take(.init(x, 0.48))
             default: break
             }
         }
@@ -383,6 +386,7 @@ public struct MoveAnimation: Sendable {
         if n.contains("90/90") || n.contains("90-90") { return hipSwitch }
         if n.contains("cat-cow") || n.contains("cat cow") || n.contains("cat/cow") { return catCow }
         if n.contains("pigeon") { return pigeon }
+        if n.contains("couch") { return couch }
         return .for(pattern)
     }
 
@@ -400,6 +404,24 @@ public struct MoveAnimation: Sendable {
         }
         return .init(view: .side, keyframes: [pose(-20), pose(24)], props: [],
                      tempo: .init(out: 1.6, holdEnd: 0.8, back: 1.6, holdStart: 0.8))
+    }()
+
+    /// Couch stretch, from the side: the back knee down at a wall with that shin running up
+    /// it, the front foot planted. Leaning over the front knee, the hips drive forward and
+    /// the chest comes up, which opens the front of the back hip. The back knee and front
+    /// foot stay put: each keyframe was solved from them (the back thigh's angle sets the
+    /// hip, the front leg reaches the planted foot).
+    public static let couch: MoveAnimation = {
+        func pose(_ hip: FigurePoint, torso: Double, arm: (Double, Double), leg: (Double, Double), back: Double) -> Pose {
+            // The stretched back leg is the near one, so it reads in front and carries the glow.
+            Pose(anchor: .hip(hip), torso: torso, arm: arm, arm2: (arm.0 - 4, arm.1 - 4),
+                 leg: (back, 180), leg2: leg)
+        }
+        return .init(view: .side, keyframes: [
+            pose(.init(0.3374, 0.2601), torso: 24, arm: (-11.5, 51.8), leg: (89.0, 13.7), back: -12),
+            pose(.init(0.3732, 0.2484), torso: 10, arm: (15.3, 49.8), leg: (94.3, 2.3), back: -24),
+            pose(.init(0.4058, 0.2296), torso: -2, arm: (42.8, 43.1), leg: (99.9, -7.4), back: -36),
+        ], props: [.wall(x: 0.262)], tempo: .init(out: 2.0, holdEnd: 2.5, back: 1.8, holdStart: 0.8))
     }()
 
     /// Pigeon, from the side: the front shin folded under the body, the back leg long

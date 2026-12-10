@@ -77,7 +77,7 @@ enum MoveLibrary {
         Move(name: "Wall slide", category: .prehab, pattern: .verticalPush, muscles: ["serratus", "lower traps"], increment: 0),
 
         // Mobility
-        Move(name: "Couch stretch", category: .mobility, pattern: .stretch, measure: .seconds, increment: 0),
+        Move(name: "Couch stretch", category: .mobility, pattern: .stretch, muscles: ["quads", "hip flexors"], measure: .seconds, increment: 0),
         Move(name: "Pigeon stretch", category: .mobility, pattern: .stretch, muscles: ["glutes", "hip flexors"], measure: .seconds, increment: 0),
         Move(name: "Cat-cow", category: .mobility, pattern: .stretch, muscles: ["back", "upper back"], increment: 0),
         Move(name: "Shoulder pass-through", category: .mobility, pattern: .pullApart, equipment: "Band or dowel", increment: 0),

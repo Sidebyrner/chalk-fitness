@@ -174,7 +174,7 @@ struct MovesTests {
         let start = a.joints(a.keyframes[0]), end = a.joints(a.keyframes[4])
         #expect(abs((start.knee.x - 0.5) + (end.knee2.x - 0.5)) < 1e-9)
     }
-    @Test(arguments: ["Cat-cow", "Pigeon stretch"])
+    @Test(arguments: ["Cat-cow", "Pigeon stretch", "Couch stretch"])
     func namedStretchesStayOnTheFloor(_ name: String) {
         let a = MoveAnimation.for(.stretch, named: name)
         #expect(a.view == .side && a.keyframes != MoveAnimation.for(.stretch).keyframes)
@@ -184,6 +184,13 @@ struct MovesTests {
             for p in j.all {
                 #expect(p.y > MoveAnimation.ground - 1e-6, "\(name) goes below the floor at \(p)")
                 #expect(p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY)
+            }
+            if name == "Couch stretch" {
+                // The back knee stays down by the wall, the front foot planted.
+                #expect(abs(j.knee.y - (MoveAnimation.ground + 0.024)) < 0.004, "back knee lifts at step \(i): \(j.knee)")
+                #expect(abs(j.knee.x - 0.30) < 0.006 && j.foot.x > 0.262, "back leg leaves the wall at step \(i)")
+                #expect(abs(j.foot2.y - (MoveAnimation.ground + MoveAnimation.ankleHeight)) < 0.004, "front foot lifts at step \(i): \(j.foot2)")
+                #expect(abs(j.foot2.x - 0.56) < 0.006, "front foot slides at step \(i): \(j.foot2)")
             }
             if name == "Cat-cow" {
                 // Hands and knees stay planted while the back moves.

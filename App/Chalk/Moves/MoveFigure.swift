@@ -393,10 +393,12 @@ private extension FigurePoint {
 /// A move's figure in a small rounded tile, for lists.
 struct MoveThumbnail: View {
     let pattern: MovementPattern
+    /// The exercise's muscle names, which glow on the figure. Nil draws no glow.
+    var muscles: [String]? = nil
     var size: CGFloat = 46
 
     var body: some View {
-        MoveFigure(pattern: pattern, animated: false, stroke: 1.7)
+        MoveFigure(pattern: pattern, muscles: muscles, animated: false, stroke: 1.7)
             .padding(3)
             .frame(width: size, height: size)
             .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

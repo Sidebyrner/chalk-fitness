@@ -17,13 +17,13 @@ public struct FigurePoint: Sendable, Equatable {
 
 public struct Pose: Sendable, Equatable {
     public enum Anchor: Sendable, Equatable {
-        /// The near foot stays here.
+        /// The near foot stands here: its sole on this point, the ankle `ankleHeight` above.
         case foot(FigurePoint)
         /// The near hand stays here (hanging, push-ups).
         case hand(FigurePoint)
         /// The hip stays here.
         case hip(FigurePoint)
-        /// The hip stays at this x, and the body sits so the lower foot touches the floor (walking).
+        /// The hip stays at this x, and the body sits so the lower foot stands on the floor (walking).
         case ground(Double)
     }
 
@@ -75,8 +75,34 @@ public struct FigureJoints: Sendable, Equatable {
     public var shoulder2: FigurePoint, elbow2: FigurePoint, hand2: FigurePoint
     public var hip: FigurePoint, knee: FigurePoint, foot: FigurePoint
     public var hip2: FigurePoint, knee2: FigurePoint, foot2: FigurePoint
+    /// The sole: `foot` is the ankle, and the foot runs from the heel to the toe. A foot
+    /// near the floor keeps its toe down and lifts its heel as the ankle rises; a foot in
+    /// the air hangs relaxed from the shin.
+    public var heel: FigurePoint, toe: FigurePoint
+    public var heel2: FigurePoint, toe2: FigurePoint
 
-    public var all: [FigurePoint] { [head, neck, shoulder, elbow, hand, shoulder2, elbow2, hand2, hip, knee, foot, hip2, knee2, foot2] }
+    /// The middle of the near foot, where a loaded bar should stay over.
+    public var midfoot: FigurePoint { .init((heel.x + toe.x) / 2, (heel.y + toe.y) / 2) }
+
+    public var all: [FigurePoint] {
+        [head, neck, shoulder, elbow, hand, shoulder2, elbow2, hand2, hip, knee, foot, hip2, knee2, foot2, heel, toe, heel2, toe2]
+    }
+}
+
+/// How long each part of a rep takes, in seconds: out from the first keyframe to the
+/// last, a hold there, back, and a hold at the start. Lowering slower than lifting, a
+/// squeeze at the top or a pause at the bottom shows here.
+public struct Tempo: Sendable, Equatable {
+    public var out: Double
+    public var holdEnd: Double
+    public var back: Double
+    public var holdStart: Double
+
+    public init(out: Double, holdEnd: Double = 0, back: Double, holdStart: Double = 0) {
+        self.out = out; self.holdEnd = holdEnd; self.back = back; self.holdStart = holdStart
+    }
+
+    public var total: Double { out + holdEnd + back + holdStart }
 }
 
 public struct MoveAnimation: Sendable {
@@ -110,12 +136,27 @@ public struct MoveAnimation: Sendable {
     /// Half the shoulder and hip width in front view.
     static let shoulderHalf = 0.065
     static let hipHalf = 0.04
+    /// The ankle's height above the sole when the foot is flat.
+    public static let ankleHeight = 0.022
+    /// The foot's centre line sits this far above the floor (half its thickness).
+    public static let soleHeight = 0.009
+    /// Ankle to toe and ankle to heel along a flat foot.
+    static let toeReach = 0.046
+    static let heelReach = 0.014
 
     public var view: View
     public var keyframes: [Pose]
     public var props: [Prop]
-    /// One rep, there and back.
-    public var seconds: Double
+    public var tempo: Tempo
+    /// Lying on the back: the chest faces up, not toward the floor as it does when a
+    /// standing figure leans all the way forward (push-ups, planks).
+    public var faceUp: Bool
+    /// One rep, there and back, holds included.
+    public var seconds: Double { tempo.total }
+
+    public init(view: View, keyframes: [Pose], props: [Prop], tempo: Tempo, faceUp: Bool = false) {
+        self.view = view; self.keyframes = keyframes; self.props = props; self.tempo = tempo; self.faceUp = faceUp
+    }
 
     // MARK: Solving
 
@@ -152,20 +193,67 @@ public struct MoveAnimation: Sendable {
         let (k1, f1) = limb(from: hp1, p.thigh, p.shin, s.thighLength, s.shinLength, left: false)
         let (k2, f2) = limb(from: hp2, p.thigh2, p.shin2, s.thighLength, s.shinLength, left: mirror)
         var j = FigureJoints(head: head, neck: neck, shoulder: sh1, elbow: e1, hand: h1, shoulder2: sh2, elbow2: e2, hand2: h2,
-                             hip: hp1, knee: k1, foot: f1, hip2: hp2, knee2: k2, foot2: f2)
+                             hip: hp1, knee: k1, foot: f1, hip2: hp2, knee2: k2, foot2: f2,
+                             heel: f1, toe: f1, heel2: f2, toe2: f2)
         let offset: FigurePoint
         switch p.anchor {
-        case .foot(let at): offset = at - f1
+        case .foot(let at): offset = at + .init(0, s.ankleHeight) - f1
         case .hand(let at): offset = at - h1
         case .hip(let at): offset = at - hip
-        case .ground(let x): offset = .init(x, s.ground - min(f1.y, f2.y))
+        case .ground(let x): offset = .init(x, s.ground + s.ankleHeight - min(f1.y, f2.y))
         }
         j.head = j.head + offset; j.neck = j.neck + offset
         j.shoulder = j.shoulder + offset; j.elbow = j.elbow + offset; j.hand = j.hand + offset
         j.shoulder2 = j.shoulder2 + offset; j.elbow2 = j.elbow2 + offset; j.hand2 = j.hand2 + offset
         j.hip = j.hip + offset; j.knee = j.knee + offset; j.foot = j.foot + offset
         j.hip2 = j.hip2 + offset; j.knee2 = j.knee2 + offset; j.foot2 = j.foot2 + offset
+        (j.heel, j.toe) = foot(ankle: j.foot, knee: j.knee, outward: 1)
+        (j.heel2, j.toe2) = foot(ankle: j.foot2, knee: j.knee2, outward: mirror ? -1 : 1)
         return j
+    }
+
+    /// Heel and toe for an ankle. Side view: within reach of the floor the toe stays down
+    /// and the foot pivots on it, so the heel lifts as the ankle rises; out of reach it
+    /// eases into hanging relaxed from the shin. Front view: a short, foreshortened foot
+    /// turned a little outward.
+    private func foot(ankle: FigurePoint, knee: FigurePoint, outward: Double) -> (FigurePoint, FigurePoint) {
+        let s = Self.self
+        let sole = s.ground + s.soleHeight
+        if view == .front {
+            return (.init(ankle.x - outward * 0.004, sole), .init(ankle.x + outward * 0.016, sole))
+        }
+        // The flat foot, relative to the toe: the ankle sits back and up, the heel back.
+        let restAnkle = FigurePoint(-s.toeReach, s.ankleHeight - s.soleHeight)
+        let reach = hypot(restAnkle.x, restAnkle.y)
+        let restAngle = atan2(restAnkle.y, restAnkle.x)
+        let heelFromToe = FigurePoint(-(s.toeReach + s.heelReach), 0)
+        func rotate(_ p: FigurePoint, _ a: Double) -> FigurePoint {
+            .init(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a))
+        }
+        // Angle (degrees from straight down, positive toward +x) the toe points from the ankle.
+        func pointing(_ toe: FigurePoint) -> Double { atan2(toe.x - ankle.x, ankle.y - toe.y) * 180 / .pi }
+
+        let rise = max(ankle.y - sole, 0)
+        // An ankle at or below its standing height: the foot stays flat on the floor.
+        if rise <= restAnkle.y {
+            return (.init(ankle.x - s.heelReach, sole), .init(ankle.x + s.toeReach, sole))
+        }
+        let onFloor: Double = {
+            let d = min(rise, reach)
+            let toe = FigurePoint(ankle.x + (reach * reach - d * d).squareRoot(), ankle.y - d)
+            return pointing(toe)
+        }()
+        // A relaxed foot in the air points down and forward, about 60 degrees past the shin.
+        let shin = atan2(ankle.x - knee.x, knee.y - ankle.y) * 180 / .pi
+        let hanging = shin + 60
+        var u = min(1, max(0, (rise - reach) / 0.05))
+        u = u * u * (3 - 2 * u)
+        let angle = (onFloor + (hanging - onFloor) * u) * .pi / 180
+        let toe = ankle + .init(sin(angle) * reach, -cos(angle) * reach)
+        // Turn the flat foot so its ankle lands on this ankle, pivoting on the toe.
+        let turn = atan2(ankle.y - toe.y, ankle.x - toe.x) - restAngle
+        let heel = toe + rotate(heelFromToe, turn)
+        return (heel, toe)
     }
 
     // MARK: Framing
@@ -214,20 +302,31 @@ public struct MoveAnimation: Sendable {
 
     // MARK: Timing
 
-    /// The pose `t` of the way through a rep (0 to 1, wrapping): out through the keyframes
-    /// and back, easing in and out of each, with a short pause at either end.
+    /// The pose `t` of the way through a rep (0 to 1, wrapping), following the tempo: out
+    /// through the keyframes, hold, back, hold.
     public func pose(at t: Double) -> Pose {
         guard keyframes.count > 1 else { return keyframes[0] }
-        let path = keyframes + keyframes.dropFirst().dropLast().reversed()
-        let segments = path.count
-        let wrapped = t - floor(t)
-        let position = wrapped * Double(segments)
-        let index = min(segments - 1, Int(position))
-        var local = position - Double(index)
-        local = min(1, max(0, (local - 0.12) / 0.76))
-        local = local * local * (3 - 2 * local)
-        return Self.blend(path[index], path[(index + 1) % segments], local)
+        let last = keyframes.count - 1
+        var u = (t - floor(t)) * tempo.total
+        // Eased once over the whole phase, then straight between keyframes, so a move
+        // with in-between keyframes (to keep a bar path straight) doesn't stop at each one.
+        func along(_ path: [Pose], _ f: Double) -> Pose {
+            var e = min(max(f, 0), 1)
+            e = e * e * (3 - 2 * e)
+            let position = e * Double(last)
+            let index = min(last - 1, Int(position))
+            return Self.blend(path[index], path[index + 1], position - Double(index))
+        }
+        if u < tempo.out { return along(keyframes, u / tempo.out) }
+        u -= tempo.out
+        if u < tempo.holdEnd { return keyframes[last] }
+        u -= tempo.holdEnd
+        if u < tempo.back { return along(keyframes.reversed(), u / tempo.back) }
+        return keyframes[0]
     }
+
+    /// Where in the rep (0 to 1) the hold at the last keyframe is halfway through.
+    public var endHold: Double { (tempo.out + tempo.holdEnd / 2) / tempo.total }
 
     private static func blend(_ a: Pose, _ b: Pose, _ u: Double) -> Pose {
         func mix(_ x: Double, _ y: Double) -> Double { x + (y - x) * u }
@@ -256,42 +355,53 @@ public struct MoveAnimation: Sendable {
         let bar = 0.92
         switch pattern {
         case .squat:
+            // Solved so the bar on the back stays over the middle of the foot.
             return .init(view: .side, keyframes: [
-                Pose(anchor: foot, torso: 5, arm: (-35, 170)),
-                Pose(anchor: foot, torso: 38, arm: (-5, 205), leg: (85, -30)),
-            ], props: [.barbell], seconds: 3.2)
+                Pose(anchor: foot, torso: 14.6, arm: (9.3, 207.6), leg: (6, -2)),
+                Pose(anchor: foot, torso: 24.7, arm: (-0.8, 197.5), leg: (26.5, -9.5)),
+                Pose(anchor: foot, torso: 32.6, arm: (-8.7, 189.6), leg: (47, -17)),
+                Pose(anchor: foot, torso: 36.3, arm: (-12.4, 185.9), leg: (67.5, -24.5)),
+                Pose(anchor: foot, torso: 34.2, arm: (-10.3, 188), leg: (88, -32)),
+            ], props: [.barbell], tempo: .init(out: 1.5, holdEnd: 0.2, back: 1.0, holdStart: 0.5))
         case .hinge:
+            // Hips back, arms hanging just behind vertical, so the bar runs down the legs.
             return .init(view: .side, keyframes: [
-                Pose(anchor: foot, arm: (0, 0)),
-                Pose(anchor: foot, torso: 70, arm: (0, 0), leg: (18, -2)),
-            ], props: [.barbell], seconds: 3.2)
+                Pose(anchor: foot, arm: (3.7, 3.7)),
+                Pose(anchor: foot, torso: 27.5, arm: (-3.1, -3.1), leg: (24, 4)),
+                Pose(anchor: foot, torso: 55, arm: (-6.9, -6.9), leg: (48, 8)),
+            ], props: [.barbell], tempo: .init(out: 1.5, holdEnd: 0.1, back: 1.0, holdStart: 0.5))
         case .lunge:
             return .init(view: .side, keyframes: [
                 Pose(anchor: foot, leg: (15, -10), leg2: (-20, -20)),
-                Pose(anchor: foot, torso: 4, leg: (80, -15), leg2: (-10, -95)),
-            ], props: [.dumbbells], seconds: 3.0)
+                Pose(anchor: foot, torso: 4, leg: (85, -15), leg2: (-5, -96)),
+            ], props: [.dumbbells], tempo: .init(out: 1.3, holdEnd: 0.2, back: 0.9, holdStart: 0.4))
         case .horizontalPush:
-            let hip = Pose.Anchor.hip(.init(0.3, 0.37))
+            let hip = Pose.Anchor.hip(.init(0.3, 0.39))
             return .init(view: .side, keyframes: [
                 Pose(anchor: hip, torso: 90, arm: (180, 180), leg: (-45, 0), leg2: (-40, 4)),
                 Pose(anchor: hip, torso: 90, arm: (-70, 175), leg: (-45, 0), leg2: (-40, 4)),
-            ], props: [.bench(x0: 0.2, x1: 0.72, y: 0.33), .barbell], seconds: 3.0)
+            ], props: [.bench(x0: 0.2, x1: 0.72, y: 0.35), .barbell], tempo: .init(out: 1.4, holdEnd: 0.3, back: 0.9, holdStart: 0.4),
+                         faceUp: true)
         case .pushUp:
-            let hand = Pose.Anchor.hand(.init(0.7, ground))
+            // Solved so the body pivots on the toes: they stay put while the chest lowers.
+            let hand = Pose.Anchor.hand(.init(0.7, ground + 0.012))
             return .init(view: .side, keyframes: [
-                Pose(anchor: hand, torso: 67, arm: (0, 0), leg: (-67, -67), leg2: (-67, -67)),
-                Pose(anchor: hand, torso: 72, arm: (-55, 25), leg: (-72, -72), leg2: (-72, -72)),
-            ], props: [], seconds: 2.6)
+                Pose(anchor: hand, torso: 69.6, arm: (0, 0), arm2: (0, 0), leg: (-69.6, -69.6), leg2: (-69.6, -69.6)),
+                Pose(anchor: hand, torso: 86.2, arm: (-89, 50.9), arm2: (-89, 50.9), leg: (-86.2, -86.2), leg2: (-86.2, -86.2)),
+            ], props: [], tempo: .init(out: 1.1, holdEnd: 0.2, back: 0.8, holdStart: 0.4))
         case .verticalPush:
+            // Head back as the bar passes, then through: the bar goes straight up over midfoot.
             return .init(view: .side, keyframes: [
-                Pose(anchor: foot, arm: (25, 165)),
-                Pose(anchor: foot, arm: (178, 179)),
-            ], props: [.barbell], seconds: 2.8)
+                Pose(anchor: foot, torso: -8, arm: (-7.6, 145.5)),
+                Pose(anchor: foot, torso: -6, arm: (101.1, 225.4)),
+                Pose(anchor: foot, torso: -2, arm: (133.8, 215.1)),
+                Pose(anchor: foot, arm: (167.1, 186.2)),
+            ], props: [.barbell], tempo: .init(out: 1.0, holdEnd: 0.4, back: 1.3, holdStart: 0.2))
         case .horizontalPull:
             return .init(view: .side, keyframes: [
                 Pose(anchor: foot, torso: 60, arm: (0, 0), leg: (20, -5)),
                 Pose(anchor: foot, torso: 60, arm: (-60, 5), leg: (20, -5)),
-            ], props: [.dumbbells], seconds: 2.6)
+            ], props: [.dumbbells], tempo: .init(out: 0.9, holdEnd: 0.5, back: 1.2, holdStart: 0.2))
         case .verticalPull:
             // A lower bar than a dead hang: at the top the head clears it.
             let low = 0.84
@@ -299,70 +409,73 @@ public struct MoveAnimation: Sendable {
             return .init(view: .side, keyframes: [
                 Pose(anchor: hand, arm: (178, 179), leg: (15, -60)),
                 Pose(anchor: hand, torso: -5, arm: (-10, 172), leg: (20, -65)),
-            ], props: [.bar(y: low)], seconds: 3.0)
+            ], props: [.bar(y: low)], tempo: .init(out: 1.0, holdEnd: 0.4, back: 1.4, holdStart: 0.3))
         case .hang:
             let hand = Pose.Anchor.hand(.init(0.5, bar))
             return .init(view: .side, keyframes: [
-                Pose(anchor: hand, arm: (180, 180), leg: (5, -10)),
-                Pose(anchor: hand, torso: -4, arm: (174, 180), leg: (10, -15)),
-            ], props: [.bar(y: bar)], seconds: 4.0)
+                Pose(anchor: hand, arm: (180, 180), leg: (10, -50)),
+                Pose(anchor: hand, torso: -4, arm: (174, 180), leg: (14, -55)),
+            ], props: [.bar(y: bar)], tempo: .init(out: 2.0, back: 2.0))
         case .campus:
             return .init(view: .side, keyframes: [
                 Pose(anchor: .hip(.init(0.42, 0.42)), torso: 5, arm: (160, 165), arm2: (120, 150), leg: (20, -20), leg2: (10, -30)),
                 Pose(anchor: .hip(.init(0.42, 0.47)), torso: 5, arm: (120, 150), arm2: (165, 170), leg: (10, -30), leg2: (20, -20)),
-            ], props: [.rungs(x: 0.55)], seconds: 2.2)
+            ], props: [.rungs(x: 0.55)], tempo: .init(out: 0.45, holdEnd: 0.65, back: 0.45, holdStart: 0.65))
         case .carry:
             return .init(view: .side, keyframes: [
                 Pose(anchor: .ground(0.48), arm: (2, 2), arm2: (-8, -8), leg: (20, -5), leg2: (-15, -15)),
                 Pose(anchor: .ground(0.48), arm: (-4, -4), arm2: (4, 4), leg: (-15, -15), leg2: (20, -5)),
-            ], props: [.kettlebell], seconds: 1.3)
+            ], props: [.kettlebell], tempo: .init(out: 0.65, back: 0.65))
         case .curl:
             return .init(view: .side, keyframes: [
                 Pose(anchor: foot, arm: (0, 0)),
                 Pose(anchor: foot, arm: (8, 150)),
-            ], props: [.dumbbells], seconds: 2.4)
+            ], props: [.dumbbells], tempo: .init(out: 0.9, holdEnd: 0.4, back: 1.4, holdStart: 0.2))
         case .tricepsExtension:
             return .init(view: .side, keyframes: [
                 Pose(anchor: foot, torso: 10, arm: (5, 120)),
                 Pose(anchor: foot, torso: 10, arm: (5, 5)),
-            ], props: [.cable(anchor: .init(0.78, 0.92))], seconds: 2.4)
+            ], props: [.cable(anchor: .init(0.78, 0.92))], tempo: .init(out: 0.9, holdEnd: 0.4, back: 1.2, holdStart: 0.2))
         case .lateralRaise:
             return .init(view: .front, keyframes: [
                 Pose(anchor: foot, arm: (8, 8), arm2: (8, 8), leg: (4, 4), leg2: (4, 4)),
                 Pose(anchor: foot, arm: (85, 88), arm2: (85, 88), leg: (4, 4), leg2: (4, 4)),
-            ], props: [.dumbbells], seconds: 2.6)
+            ], props: [.dumbbells], tempo: .init(out: 1.0, holdEnd: 0.3, back: 1.4, holdStart: 0.2))
         case .externalRotation:
             return .init(view: .front, keyframes: [
                 Pose(anchor: foot, arm: (6, 90), arm2: (6, 90), leg: (4, 4), leg2: (4, 4), forearmScale: 0.15),
                 Pose(anchor: foot, arm: (6, 90), arm2: (6, 90), leg: (4, 4), leg2: (4, 4), forearmScale: 1),
-            ], props: [.band], seconds: 2.6)
+            ], props: [.band], tempo: .init(out: 1.0, holdEnd: 0.3, back: 1.3, holdStart: 0.2))
         case .pullApart:
             return .init(view: .front, keyframes: [
                 Pose(anchor: foot, arm: (90, 90), arm2: (90, 90), leg: (4, 4), leg2: (4, 4), upperArmScale: 0.2, forearmScale: 0.2),
                 Pose(anchor: foot, arm: (90, 90), arm2: (90, 90), leg: (4, 4), leg2: (4, 4)),
-            ], props: [.band], seconds: 2.4)
+            ], props: [.band], tempo: .init(out: 0.9, holdEnd: 0.4, back: 1.2, holdStart: 0.2))
         case .trunkFlexion:
-            let hand = Pose.Anchor.hand(.init(0.5, bar))
+            // A higher bar than a dead hang, so straight legs clear the floor.
+            let high = 0.98
+            let hand = Pose.Anchor.hand(.init(0.5, high))
             return .init(view: .side, keyframes: [
                 Pose(anchor: hand, arm: (180, 180), leg: (0, 0)),
                 Pose(anchor: hand, torso: -5, arm: (178, 180), leg: (100, 10)),
-            ], props: [.bar(y: bar)], seconds: 2.8)
+            ], props: [.bar(y: high)], tempo: .init(out: 1.0, holdEnd: 0.3, back: 1.4, holdStart: 0.3))
         case .antiRotation:
             return .init(view: .side, keyframes: [
                 Pose(anchor: foot, arm: (25, 160), leg: (15, -15), leg2: (-10, -10)),
                 Pose(anchor: foot, arm: (90, 90), leg: (15, -15), leg2: (-10, -10)),
-            ], props: [.cable(anchor: .init(0.08, 0.62))], seconds: 3.0)
+            ], props: [.cable(anchor: .init(0.08, 0.62))], tempo: .init(out: 0.8, holdEnd: 1.0, back: 0.8, holdStart: 0.4))
         case .plank:
             return .init(view: .side, keyframes: [
-                Pose(anchor: .hip(.init(0.4, 0.14)), torso: 76, arm: (0, 90), leg: (-76, -76), leg2: (-76, -76)),
-                Pose(anchor: .hip(.init(0.4, 0.146)), torso: 76, arm: (0, 90), leg: (-76, -76), leg2: (-76, -76)),
-            ], props: [], seconds: 3.0)
+                // A straight line from the shoulders to the toes, elbows under the shoulders.
+                Pose(anchor: .hip(.init(0.4, 0.16)), torso: 80.4, arm: (0, 90), arm2: (0, 90), leg: (-80.4, -80.4), leg2: (-80.4, -80.4)),
+                Pose(anchor: .hip(.init(0.4, 0.166)), torso: 80.4, arm: (0, 90), arm2: (0, 90), leg: (-80.4, -80.4), leg2: (-80.4, -80.4)),
+            ], props: [], tempo: .init(out: 1.5, back: 1.5))
         case .stretch:
             let front = Pose.Anchor.foot(.init(0.58, ground))
             return .init(view: .side, keyframes: [
                 Pose(anchor: front, arm: (0, 0), leg: (85, 0), leg2: (-10, -95)),
                 Pose(anchor: front, torso: -5, arm: (170, 175), leg: (75, -5), leg2: (-25, -100)),
-            ], props: [], seconds: 4.0)
+            ], props: [], tempo: .init(out: 1.8, holdEnd: 1.0, back: 1.6, holdStart: 0.6))
         }
     }
 }

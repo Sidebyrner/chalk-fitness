@@ -2,6 +2,19 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Figures with a body (10 December 2026)
+
+Borrowed from a 3D mannequin rig (the "stickfit-reel" skill: Python poses with 2-bone IK, rendered in Blender) without bringing in 3D, video or Blender. Phase 7 §2 still holds: figures are drawn, not filmed.
+
+1. **The body has volume.** Limbs are tapered capsules, thicker at the hip and shoulder than at the knee and wrist. The torso is a smooth outline with chest, waist and seat from the side, and shoulders wider than the waist from the front. Drawn in `MoveFigure.swift`; ChalkKit still only knows joints.
+2. **Feet.** `FigureJoints` has a heel and toe for each foot. Near the floor the toe stays down and the foot pivots on it, so the heel lifts as the ankle rises (the back foot of a lunge, push-up toes); in the air it hangs relaxed from the shin. A `.foot` anchor now places the sole on the point, with the ankle `ankleHeight` above.
+3. **Tempo has four parts.** `Tempo(out:holdEnd:back:holdStart:)` replaces one rep length, so a figure lowers slower than it lifts and holds a squeeze or a pause. Moves with in-between keyframes are eased once across the whole phase, so they don't stop at each keyframe.
+4. **Loaded bars travel over midfoot.** Squat, hinge and overhead press keyframes were solved (squat 5, hinge 3, press 4) so the bar stays over the middle of the foot; a test holds it within 0.04 of the frame. Push-ups pivot on fixed toes, the plank is a straight line from shoulder to toe, and a test keeps every point above the floor.
+5. **Depth without shading.** A soft shadow sits under whatever touches the floor and fades as the body lifts. Near limbs cut a thin gap in whatever is behind them, starting a third of the way down the upper arm so the shoulder stays joined. Front views are one colour, since nothing is behind anything. `faceUp` draws the bench press lying on its back.
+6. **Not taken from the rig:** real 3D, glossy shading and spotlights (they don't read at thumbnail size and would fight the palette), and rewriting poses around IK (angles plus an anchor already keep feet and hands planted).
+7. **Considered, not used: AI-generated mannequin videos.** An X article (magsimich, "Create free GYM training animation using AI", 15 November 2026) describes making a faceless white mannequin in an image model, posing it per exercise with the target muscle glowing, and animating it in Google Flow. It would mean bundled video per move, a look that isn't Chalk & Slate or Night Shift, and form that a video model only claims is accurate. The idea worth keeping is the glowing target muscle; it could be a later addition to the drawn figures.
+8. **Not yet:** the target-muscle highlight; seeing the figures on a device at large Dynamic Type.
+
 ## Live Activity buttons (1 December 2026)
 
 1. **Done, Skip rest and Next move work from the Lock Screen,** without opening the app. They are App Intents (`LiveActivityIntent`), which run in the app's process; the system launches the app in the background if it isn't running.

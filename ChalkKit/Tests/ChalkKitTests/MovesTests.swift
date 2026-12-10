@@ -55,16 +55,53 @@ struct MovesTests {
     @Test func plantedFeetStayPut() {
         let squat = MoveAnimation.for(.squat)
         for t in stride(from: 0.0, to: 1.0, by: 0.05) {
-            let foot = squat.joints(squat.pose(at: t)).foot
-            #expect(abs(foot.x - 0.5) < 1e-9 && abs(foot.y - MoveAnimation.ground) < 1e-9)
+            let j = squat.joints(squat.pose(at: t))
+            #expect(abs(j.foot.x - 0.5) < 1e-9 && abs(j.foot.y - MoveAnimation.ground - MoveAnimation.ankleHeight) < 1e-9)
+            // Flat on the floor: heel and toe both down.
+            let sole = MoveAnimation.ground + MoveAnimation.soleHeight
+            #expect(abs(j.heel.y - sole) < 1e-6 && abs(j.toe.y - sole) < 1e-6)
         }
     }
 
-    @Test func repLoopsBackToTheStart() {
+    @Test func repFollowsItsTempo() {
         let a = MoveAnimation.for(.hinge)
         #expect(a.pose(at: 0) == a.pose(at: 1))
         #expect(a.pose(at: 0) == a.keyframes[0])
-        #expect(a.pose(at: 0.5) == a.keyframes[1])
+        #expect(a.pose(at: a.endHold) == a.keyframes.last)
+        // The lowering takes longer than the lift.
+        #expect(a.tempo.out > a.tempo.back)
+        #expect(abs(a.seconds - a.tempo.total) < 1e-12)
+    }
+
+    // A heel lifts when the ankle rises: the back foot of a lunge stands on its toes.
+    @Test func backFootOfALungeIsOnItsToes() {
+        let lunge = MoveAnimation.for(.lunge)
+        let j = lunge.joints(lunge.keyframes[1])
+        let sole = MoveAnimation.ground + MoveAnimation.soleHeight
+        #expect(abs(j.toe2.y - sole) < 1e-6)
+        #expect(j.heel2.y > sole + 0.01)
+    }
+
+    // Nothing sinks into the floor or the bench.
+    @Test(arguments: MovementPattern.allCases)
+    func nothingGoesThroughTheFloor(_ pattern: MovementPattern) {
+        let a = MoveAnimation.for(pattern)
+        for i in 0..<40 {
+            let j = a.joints(a.pose(at: Double(i) / 40))
+            for p in j.all {
+                #expect(p.y > MoveAnimation.ground - 1e-6, "\(pattern) goes below the floor at \(p)")
+            }
+        }
+    }
+
+    // A loaded bar travels in a line over the middle of the foot, as it does when the lift is balanced.
+    @Test(arguments: [MovementPattern.squat, .hinge, .verticalPush])
+    func barStaysOverMidfoot(_ pattern: MovementPattern) {
+        let a = MoveAnimation.for(pattern)
+        for i in 0..<40 {
+            let j = a.joints(a.pose(at: Double(i) / 40))
+            #expect(abs(j.hand.x - j.midfoot.x) < 0.04, "\(pattern) bar is \(j.hand.x - j.midfoot.x) off midfoot at step \(i)")
+        }
     }
 
     @Test func defaultsFitTheMove() {

@@ -150,4 +150,4 @@ Server setup, including Tailscale, the Claude connector and Whoop, is in [`serve
 
 ---
 
-Chalk is a personal project. It makes no medical claims; the shoulder work is prehab, not physiotherapy.
+Chalk is a personal project, released under the [MIT License](LICENSE). It makes no medical claims; the shoulder work is prehab, not physiotherapy.

@@ -151,4 +151,27 @@ struct MovesTests {
         #expect(a.effort(at: 0.999) < 0.05)
         for i in 0...40 { let e = a.effort(at: Double(i) / 40); #expect(e >= 0 && e <= 1) }
     }
+    // The 90/90 hip switch is seated on the floor, not the kneeling lunge the other stretches share.
+    @Test func hipSwitchHasItsOwnSeatedFigure() {
+        let a = MoveAnimation.for(.stretch, named: "90/90 hip switch")
+        #expect(a.view == .front && a.keyframes.count == 5)
+        #expect(MoveAnimation.for(.stretch, named: "Couch stretch").view == .side)
+        #expect(MoveAnimation.for(.squat, named: "90/90 squat").view == .side)
+        let b = a.bounds()
+        for i in 0..<48 {
+            let j = a.joints(a.pose(at: Double(i) / 48))
+            // Seated: the hips sit low, the knees and ankles stay just clear of the floor.
+            #expect(j.hip.y < MoveAnimation.ground + 0.06)
+            for p in [j.knee, j.knee2, j.foot, j.foot2] {
+                #expect(p.y >= MoveAnimation.ground + 0.012, "a leg sinks into the floor at step \(i): \(p)")
+            }
+            for p in j.all {
+                #expect(p.y > MoveAnimation.ground - 1e-6)
+                #expect(p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY)
+            }
+        }
+        // It switches sides: the knees end up mirrored.
+        let start = a.joints(a.keyframes[0]), end = a.joints(a.keyframes[4])
+        #expect(abs((start.knee.x - 0.5) + (end.knee2.x - 0.5)) < 1e-9)
+    }
 }

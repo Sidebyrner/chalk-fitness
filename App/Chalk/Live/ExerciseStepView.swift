@@ -132,7 +132,7 @@ struct ExerciseStepView: View {
         HStack(spacing: 10) {
             Button { showingHow = true } label: {
                 HStack(spacing: 10) {
-                    MoveThumbnail(pattern: exercise.pattern, muscles: exercise.muscleGroups, size: 40)
+                    MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 40)
                     Text("How it's done").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
                 }
                 .frame(minHeight: 44)

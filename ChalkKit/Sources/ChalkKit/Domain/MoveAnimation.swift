@@ -45,11 +45,16 @@ public struct Pose: Sendable, Equatable {
     /// Front view only: a limb pointing at the viewer draws shorter.
     public var upperArmScale: Double
     public var forearmScale: Double
+    /// Front view only: a thigh or shin pointing at or away from the viewer draws
+    /// shorter (thigh, shin), for each leg.
+    public var legScale: (Double, Double)
+    public var legScale2: (Double, Double)
 
     public init(anchor: Anchor, torso: Double = 0,
                 arm: (Double, Double) = (0, 0), arm2: (Double, Double)? = nil,
                 leg: (Double, Double) = (0, 0), leg2: (Double, Double)? = nil,
-                upperArmScale: Double = 1, forearmScale: Double = 1) {
+                upperArmScale: Double = 1, forearmScale: Double = 1,
+                legScale: (Double, Double) = (1, 1), legScale2: (Double, Double)? = nil) {
         self.anchor = anchor
         self.torso = torso
         upperArm = arm.0; forearm = arm.1
@@ -58,12 +63,15 @@ public struct Pose: Sendable, Equatable {
         thigh2 = leg2?.0 ?? leg.0 - 4; shin2 = leg2?.1 ?? leg.1 - 4
         self.upperArmScale = upperArmScale
         self.forearmScale = forearmScale
+        self.legScale = legScale
+        self.legScale2 = legScale2 ?? legScale
     }
 
     public static func == (a: Pose, b: Pose) -> Bool {
         a.anchor == b.anchor && a.torso == b.torso && a.upperArm == b.upperArm && a.forearm == b.forearm
             && a.upperArm2 == b.upperArm2 && a.forearm2 == b.forearm2 && a.thigh == b.thigh && a.shin == b.shin
             && a.thigh2 == b.thigh2 && a.shin2 == b.shin2 && a.upperArmScale == b.upperArmScale && a.forearmScale == b.forearmScale
+            && a.legScale == b.legScale && a.legScale2 == b.legScale2
     }
 }
 
@@ -190,8 +198,10 @@ public struct MoveAnimation: Sendable {
                             scaleA: p.upperArmScale, scaleB: p.forearmScale)
         let (e2, h2) = limb(from: sh2, p.upperArm2, p.forearm2, s.upperArmLength, s.forearmLength, left: mirror,
                             scaleA: p.upperArmScale, scaleB: p.forearmScale)
-        let (k1, f1) = limb(from: hp1, p.thigh, p.shin, s.thighLength, s.shinLength, left: false)
-        let (k2, f2) = limb(from: hp2, p.thigh2, p.shin2, s.thighLength, s.shinLength, left: mirror)
+        let (k1, f1) = limb(from: hp1, p.thigh, p.shin, s.thighLength, s.shinLength, left: false,
+                            scaleA: p.legScale.0, scaleB: p.legScale.1)
+        let (k2, f2) = limb(from: hp2, p.thigh2, p.shin2, s.thighLength, s.shinLength, left: mirror,
+                            scaleA: p.legScale2.0, scaleB: p.legScale2.1)
         var j = FigureJoints(head: head, neck: neck, shoulder: sh1, elbow: e1, hand: h1, shoulder2: sh2, elbow2: e2, hand2: h2,
                              hip: hp1, knee: k1, foot: f1, hip2: hp2, knee2: k2, foot2: f2,
                              heel: f1, toe: f1, heel2: f2, toe2: f2)
@@ -220,7 +230,8 @@ public struct MoveAnimation: Sendable {
         let s = Self.self
         let sole = s.ground + s.soleHeight
         if view == .front {
-            return (.init(ankle.x - outward * 0.004, sole), .init(ankle.x + outward * 0.016, sole))
+            let y = max(sole, ankle.y - (s.ankleHeight - s.soleHeight))
+            return (.init(ankle.x - outward * 0.004, y), .init(ankle.x + outward * 0.016, y))
         }
         // The flat foot, relative to the toe: the ankle sits back and up, the heel back.
         let restAnkle = FigurePoint(-s.toeReach, s.ankleHeight - s.soleHeight)
@@ -345,10 +356,44 @@ public struct MoveAnimation: Sendable {
         p.thigh = mix(a.thigh, b.thigh); p.shin = mix(a.shin, b.shin)
         p.thigh2 = mix(a.thigh2, b.thigh2); p.shin2 = mix(a.shin2, b.shin2)
         p.upperArmScale = mix(a.upperArmScale, b.upperArmScale); p.forearmScale = mix(a.forearmScale, b.forearmScale)
+        p.legScale = (mix(a.legScale.0, b.legScale.0), mix(a.legScale.1, b.legScale.1))
+        p.legScale2 = (mix(a.legScale2.0, b.legScale2.0), mix(a.legScale2.1, b.legScale2.1))
         return p
     }
 
     // MARK: The figures
+
+    /// The figure for a named exercise: its pattern's, unless the move is one the
+    /// pattern's figure would show wrongly.
+    public static func `for`(_ pattern: MovementPattern, named name: String) -> MoveAnimation {
+        let n = name.lowercased()
+        if pattern == .stretch, n.contains("90/90") || n.contains("90-90") { return hipSwitch }
+        return .for(pattern)
+    }
+
+    /// The 90/90 hip switch, face on: seated, one thigh forward and one to the side, both
+    /// knees bent square; the knees lift and swing over to the other side.
+    public static let hipSwitch: MoveAnimation = {
+        let seat = Pose.Anchor.hip(.init(0.5, ground + 0.04))
+        // Knees to the figure's right (+x): the right thigh lies out to the side with its
+        // shin running back, the left thigh points forward with its shin across the front.
+        // The feet stay on the floor while the knees lift, pass straight up and come down
+        // on the other side. Solved from where each knee and foot should be; the left side
+        // mirrors the right, and the angles carry on round (up and over, not down through
+        // the floor).
+        func pose(_ torso: Double, _ leg: (Double, Double), _ leg2: (Double, Double),
+                  _ scale: (Double, Double), _ scale2: (Double, Double)) -> Pose {
+            Pose(anchor: seat, torso: torso, arm: (25, 15), arm2: (25, 15), leg: leg, leg2: leg2,
+                 upperArmScale: 0.75, forearmScale: 0.6, legScale: scale, legScale2: scale2)
+        }
+        let right = pose(4, (83, 141), (-72, -96), (0.90, 0.36), (0.35, 0.78))
+        let liftRight = pose(2, (120, 51), (-150, -60), (0.77, 0.53), (0.39, 0.74))
+        let up = pose(0, (162, 7), (-198, 7), (0.64, 0.66), (0.64, 0.66))
+        let liftLeft = pose(-2, (210, -60), (-240, 51), (0.39, 0.74), (0.77, 0.53))
+        let left = pose(-4, (288, -96), (-277, 141), (0.35, 0.78), (0.90, 0.36))
+        return .init(view: .front, keyframes: [right, liftRight, up, liftLeft, left], props: [],
+                     tempo: .init(out: 1.8, holdEnd: 0.8, back: 1.8, holdStart: 0.8))
+    }()
 
     public static func `for`(_ pattern: MovementPattern) -> MoveAnimation {
         let foot = Pose.Anchor.foot(.init(0.5, ground))

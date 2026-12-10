@@ -25,7 +25,7 @@ struct MoveDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                MoveFigure(pattern: exercise.pattern, muscles: exercise.muscleGroups)
+                MoveFigure(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups)
                     .frame(maxWidth: .infinity)
                     .frame(height: 260)
                     .padding(12)
@@ -159,7 +159,7 @@ struct AddMoveView: View {
     var body: some View {
         Form {
             Section {
-                MoveFigure(pattern: pattern, muscles: muscles.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+                MoveFigure(pattern: pattern, name: name, muscles: muscles.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
                     .frame(height: 150)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.surface)

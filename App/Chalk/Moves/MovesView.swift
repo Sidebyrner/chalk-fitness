@@ -195,7 +195,7 @@ struct MoveRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            MoveThumbnail(pattern: exercise.pattern, muscles: exercise.muscleGroups)
+            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(exercise.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)

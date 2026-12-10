@@ -8,6 +8,8 @@ import ChalkKit
 /// body they belong to glow, brightest at the hardest point of the rep.
 struct MoveFigure: View {
     let pattern: MovementPattern
+    /// The exercise's name, for the few moves drawn differently from their pattern.
+    var name: String? = nil
     /// The exercise's muscle names. Nil draws no glow; empty uses the pattern's usual ones.
     var muscles: [String]? = nil
     var animated = true
@@ -18,7 +20,7 @@ struct MoveFigure: View {
     @State private var paused = false
 
     var body: some View {
-        let animation = MoveAnimation.for(pattern)
+        let animation = name.map { MoveAnimation.for(pattern, named: $0) } ?? MoveAnimation.for(pattern)
         let box = animation.bounds()
         let regions = muscles.map { MuscleRegion.regions(muscles: $0, pattern: pattern) } ?? []
         let first = animation.keyframes[0], last = animation.keyframes.last ?? first
@@ -393,12 +395,13 @@ private extension FigurePoint {
 /// A move's figure in a small rounded tile, for lists.
 struct MoveThumbnail: View {
     let pattern: MovementPattern
+    var name: String? = nil
     /// The exercise's muscle names, which glow on the figure. Nil draws no glow.
     var muscles: [String]? = nil
     var size: CGFloat = 46
 
     var body: some View {
-        MoveFigure(pattern: pattern, muscles: muscles, animated: false, stroke: 1.7)
+        MoveFigure(pattern: pattern, name: name, muscles: muscles, animated: false, stroke: 1.7)
             .padding(3)
             .frame(width: size, height: size)
             .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

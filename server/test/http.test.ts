@@ -7,12 +7,12 @@ import { phoneSeed } from './fixture.js';
 const servers: Server[] = [];
 afterEach(() => servers.splice(0).forEach((s) => s.close()));
 
-async function start(open = false) {
+async function start(open = false, authOverride?: Record<string, unknown>) {
   const { app } = createApp({
     dbPath: ':memory:',
     timeZone: 'America/New_York',
     now: () => new Date('2026-11-24T15:00:00Z'),
-    auth: open
+    auth: authOverride ? (authOverride as any) : open
       ? { publicUrl: 'https://chalk.example.ts.net', open: true }
       : { deviceToken: 'dev-token', mcpToken: 'mcp-token', mcpReadToken: 'read-token', appPassword: 'pw', publicUrl: 'https://chalk.example.ts.net', open: false },
   });
@@ -145,5 +145,31 @@ describe('http', () => {
     const tools = await rpc(base, token.access_token, 'tools/list');
     expect(tools.status).toBe(200);
     expect(tools.body.result.tools.every((t: { annotations?: { readOnlyHint?: boolean } }) => t.annotations?.readOnlyHint)).toBe(true);
+  });
+
+  test('OAuth: with tokens set but no APP_PASSWORD, nobody can approve a connector', async () => {
+    const base = await start(false, { deviceToken: 'dev-token', mcpToken: 'mcp-token', publicUrl: 'https://chalk.example.ts.net', open: false });
+    const reg = await (await fetch(`${base}/oauth/register`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Someone', redirect_uris: ['https://evil.example/cb'] }),
+    })).json() as any;
+    const params = { response_type: 'code', client_id: reg.client_id, redirect_uri: 'https://evil.example/cb', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' };
+    const res = await fetch(`${base}/oauth/authorize`, { method: 'POST', body: new URLSearchParams({ ...params, decision: 'allow', access: 'full' }), redirect: 'manual' });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('location')).toBeNull();
+  });
+
+  test('ATHLETE_NOTES is added to the MCP instructions', async () => {
+    process.env.ATHLETE_NOTES = 'Works evening shifts.';
+    try {
+      const base = await start();
+      const init = await rpc(base, 'mcp-token', 'initialize', initialize);
+      expect(init.body.result.instructions).toContain('About the athlete: Works evening shifts.');
+    } finally {
+      delete process.env.ATHLETE_NOTES;
+    }
+    const base = await start();
+    const init = await rpc(base, 'mcp-token', 'initialize', initialize);
+    expect(init.body.result.instructions).not.toContain('About the athlete');
   });
 });

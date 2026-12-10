@@ -10,6 +10,7 @@ import { dedup } from './dedup.js';
  *   MCP_TOKEN        Full-access bearer token for /mcp (Claude Code)
  *   MCP_READ_TOKEN   Optional read-only bearer token for /mcp
  *   APP_PASSWORD     Approves claude.ai connectors on the OAuth page
+ *   ATHLETE_NOTES    Optional personal details added to Claude's instructions (job, injuries)
  *   DATABASE_PATH    SQLite file (default ./chalk.db)
  *   BACKUP_DIR       Nightly copies go here; BACKUP_KEEP how many (default 14)
  *   HOST, PORT       Default 127.0.0.1:8787; Tailscale serve proxies to it
@@ -27,9 +28,13 @@ if (!timeZone) {
 }
 
 const open = !env.DEVICE_TOKEN && !env.MCP_TOKEN && !env.APP_PASSWORD;
-if (open && env.NODE_ENV === 'production') {
-  console.error('Refusing to start in production with no tokens set. Set DEVICE_TOKEN, MCP_TOKEN and APP_PASSWORD.');
-  process.exit(1);
+if (env.NODE_ENV === 'production') {
+  // Each one guards something public: without APP_PASSWORD, anyone could approve a connector.
+  const missing = ['DEVICE_TOKEN', 'MCP_TOKEN', 'APP_PASSWORD'].filter((k) => !env[k]);
+  if (missing.length) {
+    console.error(`Refusing to start in production without ${missing.join(', ')}.`);
+    process.exit(1);
+  }
 }
 
 const port = Number(env.PORT ?? 8787);

@@ -20,6 +20,12 @@ Scheduling: times live in the person's Planner. To schedule, find free time and 
 
 Before planning, read get_week, get_consistency and get_recovery. Write plainly in any text you add: second person, no exclamation marks, no hype.`;
 
+/** Personal details (job, injury history) stay out of the repo: set ATHLETE_NOTES on the server. */
+function instructions(): string {
+  const notes = process.env.ATHLETE_NOTES?.trim();
+  return notes ? `${INSTRUCTIONS}\n\nAbout the athlete: ${notes}` : INSTRUCTIONS;
+}
+
 function ok(data: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] };
 }
@@ -108,7 +114,7 @@ const weekSpec = z.object({
 });
 
 export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer {
-  const server = new McpServer({ name: 'chalk', version: '0.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'chalk', version: '0.1.0' }, { instructions: instructions() });
   const read = { readOnlyHint: true };
   const write = { readOnlyHint: false };
   const register: typeof server.registerTool = (name, config, cb) => {

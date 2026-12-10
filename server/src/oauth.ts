@@ -140,6 +140,9 @@ ${auth.config.appPassword ? '<label>Chalk password<input type="password" name="p
       back.searchParams.set('error', 'access_denied');
       return void res.redirect(302, back.toString());
     }
+    if (!auth.config.open && !auth.config.appPassword) {
+      return void page(`<h1>Can't connect</h1><p class="err">Set APP_PASSWORD on the server to approve connectors.</p>`, 403)(res);
+    }
     if (auth.config.appPassword) {
       const result = auth.checkPassword(req, String(req.body.password ?? ''));
       if (result !== 'ok') {

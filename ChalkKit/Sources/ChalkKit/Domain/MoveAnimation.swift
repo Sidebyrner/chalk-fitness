@@ -49,12 +49,15 @@ public struct Pose: Sendable, Equatable {
     /// shorter (thigh, shin), for each leg.
     public var legScale: (Double, Double)
     public var legScale2: (Double, Double)
+    /// Side view only: degrees the back bends between the hips and the neck. Positive
+    /// rounds it (flexion, the "cat"); negative arches it (the "cow"). The head follows.
+    public var spine: Double
 
     public init(anchor: Anchor, torso: Double = 0,
                 arm: (Double, Double) = (0, 0), arm2: (Double, Double)? = nil,
                 leg: (Double, Double) = (0, 0), leg2: (Double, Double)? = nil,
                 upperArmScale: Double = 1, forearmScale: Double = 1,
-                legScale: (Double, Double) = (1, 1), legScale2: (Double, Double)? = nil) {
+                legScale: (Double, Double) = (1, 1), legScale2: (Double, Double)? = nil, spine: Double = 0) {
         self.anchor = anchor
         self.torso = torso
         upperArm = arm.0; forearm = arm.1
@@ -65,13 +68,14 @@ public struct Pose: Sendable, Equatable {
         self.forearmScale = forearmScale
         self.legScale = legScale
         self.legScale2 = legScale2 ?? legScale
+        self.spine = spine
     }
 
     public static func == (a: Pose, b: Pose) -> Bool {
         a.anchor == b.anchor && a.torso == b.torso && a.upperArm == b.upperArm && a.forearm == b.forearm
             && a.upperArm2 == b.upperArm2 && a.forearm2 == b.forearm2 && a.thigh == b.thigh && a.shin == b.shin
             && a.thigh2 == b.thigh2 && a.shin2 == b.shin2 && a.upperArmScale == b.upperArmScale && a.forearmScale == b.forearmScale
-            && a.legScale == b.legScale && a.legScale2 == b.legScale2
+            && a.legScale == b.legScale && a.legScale2 == b.legScale2 && a.spine == b.spine
     }
 }
 
@@ -88,6 +92,9 @@ public struct FigureJoints: Sendable, Equatable {
     /// the air hangs relaxed from the shin.
     public var heel: FigurePoint, toe: FigurePoint
     public var heel2: FigurePoint, toe2: FigurePoint
+    /// Halfway along the spine from the hips to the neck. Off the straight line between
+    /// them when the back is rounded or arched.
+    public var spineMid: FigurePoint
 
     /// The middle of the near foot, where a loaded bar should stay over.
     public var midfoot: FigurePoint { .init((heel.x + toe.x) / 2, (heel.y + toe.y) / 2) }
@@ -179,9 +186,13 @@ public struct MoveAnimation: Sendable {
     public func joints(_ p: Pose) -> FigureJoints {
         let s = Self.self
         let hip = FigurePoint(0, 0)
-        let up = FigurePoint(sin(p.torso * .pi / 180), cos(p.torso * .pi / 180))
-        let neck = hip + s.scaled(up, s.torsoLength)
-        let head = neck + s.scaled(up, s.neckLength + s.headRadius)
+        func toward(_ degrees: Double) -> FigurePoint { .init(sin(degrees * .pi / 180), cos(degrees * .pi / 180)) }
+        // A bent back is two halves turned apart by `spine`: the lower half back, the
+        // upper half forward, for a rounded back. Straight, it is one line.
+        let bend = view == .side ? p.spine / 2 : 0
+        let spineMid = hip + s.scaled(toward(p.torso - bend), s.torsoLength / 2)
+        let neck = spineMid + s.scaled(toward(p.torso + bend), s.torsoLength / 2)
+        let head = neck + s.scaled(toward(p.torso + bend * 3), s.neckLength + s.headRadius)
         let mirror = view == .front
         func limb(from root: FigurePoint, _ a: Double, _ b: Double, _ la: Double, _ lb: Double, left: Bool,
                   scaleA: Double = 1, scaleB: Double = 1) -> (FigurePoint, FigurePoint) {
@@ -204,7 +215,7 @@ public struct MoveAnimation: Sendable {
                             scaleA: p.legScale2.0, scaleB: p.legScale2.1)
         var j = FigureJoints(head: head, neck: neck, shoulder: sh1, elbow: e1, hand: h1, shoulder2: sh2, elbow2: e2, hand2: h2,
                              hip: hp1, knee: k1, foot: f1, hip2: hp2, knee2: k2, foot2: f2,
-                             heel: f1, toe: f1, heel2: f2, toe2: f2)
+                             heel: f1, toe: f1, heel2: f2, toe2: f2, spineMid: spineMid)
         let offset: FigurePoint
         switch p.anchor {
         case .foot(let at): offset = at + .init(0, s.ankleHeight) - f1
@@ -212,7 +223,7 @@ public struct MoveAnimation: Sendable {
         case .hip(let at): offset = at - hip
         case .ground(let x): offset = .init(x, s.ground + s.ankleHeight - min(f1.y, f2.y))
         }
-        j.head = j.head + offset; j.neck = j.neck + offset
+        j.head = j.head + offset; j.neck = j.neck + offset; j.spineMid = j.spineMid + offset
         j.shoulder = j.shoulder + offset; j.elbow = j.elbow + offset; j.hand = j.hand + offset
         j.shoulder2 = j.shoulder2 + offset; j.elbow2 = j.elbow2 + offset; j.hand2 = j.hand2 + offset
         j.hip = j.hip + offset; j.knee = j.knee + offset; j.foot = j.foot + offset
@@ -358,6 +369,7 @@ public struct MoveAnimation: Sendable {
         p.upperArmScale = mix(a.upperArmScale, b.upperArmScale); p.forearmScale = mix(a.forearmScale, b.forearmScale)
         p.legScale = (mix(a.legScale.0, b.legScale.0), mix(a.legScale.1, b.legScale.1))
         p.legScale2 = (mix(a.legScale2.0, b.legScale2.0), mix(a.legScale2.1, b.legScale2.1))
+        p.spine = mix(a.spine, b.spine)
         return p
     }
 
@@ -367,9 +379,42 @@ public struct MoveAnimation: Sendable {
     /// pattern's figure would show wrongly.
     public static func `for`(_ pattern: MovementPattern, named name: String) -> MoveAnimation {
         let n = name.lowercased()
-        if pattern == .stretch, n.contains("90/90") || n.contains("90-90") { return hipSwitch }
+        guard pattern == .stretch else { return .for(pattern) }
+        if n.contains("90/90") || n.contains("90-90") { return hipSwitch }
+        if n.contains("cat-cow") || n.contains("cat cow") || n.contains("cat/cow") { return catCow }
+        if n.contains("pigeon") { return pigeon }
         return .for(pattern)
     }
+
+    /// Cat-cow, from the side: on hands and knees, the back arches with the head up, then
+    /// rounds with the head down. Hands under the shoulders and knees under the hips stay
+    /// on the floor: the torso's lean is solved for each bend so both reach it.
+    public static let catCow: MoveAnimation = {
+        let hands = Pose.Anchor.hand(.init(0.62, ground + 0.016))
+        // Shoulders sit 0.062 above the hips when the arms and thighs are upright, so
+        // cos(lean) * cos(bend / 2) = 0.062 / torsoLength.
+        func pose(_ spine: Double) -> Pose {
+            let lean = acos(0.062 / torsoLength / cos(spine / 2 * .pi / 180)) * 180 / .pi
+            return Pose(anchor: hands, torso: lean, arm: (0, 0), arm2: (2, 2),
+                        leg: (0, -90), leg2: (-3, -90), spine: spine)
+        }
+        return .init(view: .side, keyframes: [pose(-20), pose(24)], props: [],
+                     tempo: .init(out: 1.6, holdEnd: 0.8, back: 1.6, holdStart: 0.8))
+    }()
+
+    /// Pigeon, from the side: the front shin folded under the body, the back leg long
+    /// behind, sitting tall with the hands on the floor, then folding forward over the
+    /// front leg.
+    public static let pigeon: MoveAnimation = {
+        let seat = Pose.Anchor.hip(.init(0.42, ground + 0.05))
+        // The front shin runs across the body, so from the side it is short.
+        let tall = Pose(anchor: seat, torso: -3, arm: (8, 8), arm2: (14, 14),
+                        leg: (84, -90), leg2: (-87, -89), legScale: (1, 0.35), legScale2: (1, 1))
+        let folded = Pose(anchor: seat, torso: 65, arm: (57, 57), arm2: (60, 60),
+                          leg: (84, -90), leg2: (-87, -89), legScale: (1, 0.35), legScale2: (1, 1))
+        return .init(view: .side, keyframes: [tall, folded], props: [],
+                     tempo: .init(out: 2.0, holdEnd: 2.0, back: 1.8, holdStart: 1.0))
+    }()
 
     /// The 90/90 hip switch, face on: seated, one thigh forward and one to the side, both
     /// knees bent square; the knees lift and swing over to the other side.

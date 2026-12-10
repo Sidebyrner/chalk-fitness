@@ -147,10 +147,20 @@ struct FigureCanvas: View {
             // The torso: a profile with chest, waist and seat from the side; shoulders
             // wider than the waist from the front.
             let base = front ? FigurePoint((j.hip.x + j.hip2.x) / 2, (j.hip.y + j.hip2.y) / 2) : j.hip
-            let spine = j.neck - base
-            let length = max(hypot(spine.x, spine.y), 1e-6)
-            let up = spine * (1 / length)
-            let facing = animation.faceUp ? FigurePoint(-up.y, up.x) : FigurePoint(up.y, -up.x)
+            // The spine: a curve from the hips through its middle to the neck, straight
+            // unless the back is rounded or arched. `f` runs 0 at the hips to 1 at the neck.
+            let control = j.spineMid * 2 - (base + j.neck) * 0.5
+            func along(_ f: Double) -> FigurePoint {
+                let a = 1 - f
+                return base * (a * a) + control * (2 * a * f) + j.neck * (f * f)
+            }
+            /// The way the chest faces at `f` along the spine.
+            func facing(_ f: Double) -> FigurePoint {
+                let d = (control - base) * (2 * (1 - f)) + (j.neck - control) * (2 * f)
+                let len = max(hypot(d.x, d.y), 1e-6)
+                let up = d * (1 / len)
+                return animation.faceUp ? FigurePoint(-up.y, up.x) : FigurePoint(up.y, -up.x)
+            }
             let torso: Path = {
                 // (along the spine, toward the front, toward the back), in figure units.
                 let stations: [(Double, Double, Double)] = front
@@ -158,8 +168,8 @@ struct FigureCanvas: View {
                        (0.92, 0.084, 0.084), (1.02, 0.046, 0.046), (1.07, 0.018, 0.018)]
                     : [(-0.06, 0.032, 0.036), (0.08, 0.044, 0.058), (0.42, 0.039, 0.040), (0.72, 0.056, 0.046),
                        (0.93, 0.044, 0.041), (1.06, 0.018, 0.020)]
-                let frontSide = stations.map { base + up * ($0.0 * length) + facing * ($0.1 * bulk) }
-                let backSide = stations.reversed().map { base + up * ($0.0 * length) - facing * ($0.2 * bulk) }
+                let frontSide = stations.map { along($0.0) + facing($0.0) * ($0.1 * bulk) }
+                let backSide = stations.reversed().map { along($0.0) - facing($0.0) * ($0.2 * bulk) }
                 return smooth(frontSide + backSide)
             }()
             let neckToHead = j.head - j.neck
@@ -209,8 +219,8 @@ struct FigureCanvas: View {
                 let fs = [from, (from + to) / 2, to]
                 func lens(_ dir: Double, _ lo: Double, _ hi: Double) -> Path {
                     let back = dir < 0
-                    let edge = fs.map { f in base + up * (f * length) + facing * (dir * width(f, back: back) * hi * bulk) }
-                    let rim = fs.reversed().map { f in base + up * (f * length) + facing * (dir * width(f, back: back) * lo * bulk) }
+                    let edge = fs.map { f in along(f) + facing(f) * (dir * width(f, back: back) * hi * bulk) }
+                    let rim = fs.reversed().map { f in along(f) + facing(f) * (dir * width(f, back: back) * lo * bulk) }
                     return smooth(edge + rim)
                 }
                 if !front { return [lens(sideOf, inner, outer)] }

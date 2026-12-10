@@ -174,4 +174,31 @@ struct MovesTests {
         let start = a.joints(a.keyframes[0]), end = a.joints(a.keyframes[4])
         #expect(abs((start.knee.x - 0.5) + (end.knee2.x - 0.5)) < 1e-9)
     }
+    @Test(arguments: ["Cat-cow", "Pigeon stretch"])
+    func namedStretchesStayOnTheFloor(_ name: String) {
+        let a = MoveAnimation.for(.stretch, named: name)
+        #expect(a.view == .side && a.keyframes != MoveAnimation.for(.stretch).keyframes)
+        let b = a.bounds()
+        for i in 0..<40 {
+            let j = a.joints(a.pose(at: Double(i) / 40))
+            for p in j.all {
+                #expect(p.y > MoveAnimation.ground - 1e-6, "\(name) goes below the floor at \(p)")
+                #expect(p.x > b.minX && p.x < b.maxX && p.y > b.minY && p.y < b.maxY)
+            }
+            if name == "Cat-cow" {
+                // Hands and knees stay planted while the back moves.
+                #expect(abs(j.knee.y - (MoveAnimation.ground + 0.024)) < 0.002, "knee lifts at step \(i): \(j.knee)")
+                #expect(abs(j.hand.x - j.shoulder.x) < 0.001)
+            }
+        }
+    }
+
+    @Test func catCowRoundsAndArchesTheBack() {
+        let a = MoveAnimation.catCow
+        let cow = a.joints(a.keyframes[0]), cat = a.joints(a.keyframes[1])
+        func lift(_ j: FigureJoints) -> Double { j.spineMid.y - (j.hip.y + j.neck.y) / 2 }
+        #expect(lift(cow) < -0.01 && lift(cat) > 0.01)
+        // The head comes up in the cow and drops in the cat.
+        #expect(cow.head.y > cow.neck.y && cat.head.y < cat.neck.y)
+    }
 }

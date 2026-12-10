@@ -223,7 +223,7 @@ struct SessionsChart: View {
     private var finding: String {
         let past = data.weeks.dropLast().filter { $0.score.target > 0 || $0.score.done + $0.score.imported > 0 }
         guard past.count >= 2 else { return "The line is each week's target. A few weeks in, this shows how often you hit it." }
-        let hit = past.filter { $0.score.target > 0 && $0.score.done >= $0.score.target }.count
+        let hit = past.filter { $0.score.metTarget }.count
         let days = past.map { Double($0.score.trainingDays) }
         let avg = (TrendMath.mean(days) ?? 0).formatted(.number.precision(.fractionLength(1)))
         return "You met the target in \(Words.number(hit).lowercased()) of the last \(Words.number(past.count).lowercased()) weeks, training \(avg) days a week on average."

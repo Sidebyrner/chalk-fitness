@@ -40,6 +40,11 @@ public enum Consistency {
         public var minutes: Int
         public var trainingDays: Int
 
+        /// Sessions per week (DATA_MODEL.md section 9): planned sessions done plus imported ones.
+        public var sessions: Int { done + imported }
+        /// The week reached its session target, counting other sports. Adherence stays plan-only.
+        public var metTarget: Bool { target > 0 && sessions >= target }
+
         /// Against the adjusted plan.
         public var adherence: Double { target == 0 ? 0 : min(1, Double(done) / Double(target)) }
         /// Against the plan as written.

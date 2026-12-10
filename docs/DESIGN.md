@@ -21,6 +21,7 @@ Every colour is a named asset with a light and a dark value. Views use the names
 | `good` / `goodTint` | `#3F7A58` / `#D8E9DD` | `#7FC29B` / `#1F3A30` | Sent, done, green recovery |
 | `warn` / `warnTint` | `#9A6A12` / `#F3E7CB` | `#E3A43C` / `#3A3020` | Shoulder caution, yellow recovery |
 | `bad` / `badTint` | `#A6432F` / `#F2DAD3` | `#EE8A72` / `#40282A` | Red recovery only |
+| `muscle` | `#E5482B` | `#FF7A57` | The glow on a move figure's working muscles only |
 
 Rules:
 - One accent per mode. The accent changes hue between modes on purpose: blue chalk-bag in daylight, amber bar light at night.

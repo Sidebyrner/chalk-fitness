@@ -23,6 +23,8 @@ extension Color {
     static let warnTint = Color(light: 0xF3E7CB, dark: 0x3A3020)
     static let bad = Color(light: 0xA6432F, dark: 0xEE8A72)
     static let badTint = Color(light: 0xF2DAD3, dark: 0x40282A)
+    /// The glow on the muscles a move figure works. Only used there.
+    static let muscle = Color(light: 0xE5482B, dark: 0xFF7A57)
 
     init(light: UInt32, dark: UInt32) {
         #if canImport(UIKit)

@@ -128,4 +128,27 @@ struct MovesTests {
             }
         }
     }
+    @Test func musclesLightTheRightParts() {
+        #expect(MuscleRegion.regions(muscles: ["quads", "glutes"], pattern: .squat) == [.quads, .glutes])
+        #expect(MuscleRegion.regions(muscles: ["Upper back", "lats"], pattern: .horizontalPull) == [.upperBack])
+        #expect(MuscleRegion.regions(muscles: ["grip", "traps"], pattern: .carry) == [.forearms, .upperBack])
+        // Nothing it can draw: the pattern's usual muscles.
+        #expect(MuscleRegion.regions(muscles: [], pattern: .verticalPull) == [.upperBack, .biceps])
+        #expect(MuscleRegion.regions(muscles: ["thoracic spine"], pattern: .stretch).isEmpty)
+        #expect(MuscleRegion.triceps.isBack && !MuscleRegion.biceps.isBack)
+    }
+
+    @Test(arguments: MovementPattern.allCases.filter { $0 != .stretch })
+    func everyWorkingPatternLightsSomething(_ pattern: MovementPattern) {
+        #expect(!MuscleRegion.defaults(for: pattern).isEmpty)
+    }
+
+    @Test(arguments: MovementPattern.allCases)
+    func effortPeaksAtTheHold(_ pattern: MovementPattern) {
+        let a = MoveAnimation.for(pattern)
+        #expect(a.effort(at: 0) == 0)
+        #expect(a.effort(at: a.endHold) == 1)
+        #expect(a.effort(at: 0.999) < 0.05)
+        for i in 0...40 { let e = a.effort(at: Double(i) / 40); #expect(e >= 0 && e <= 1) }
+    }
 }

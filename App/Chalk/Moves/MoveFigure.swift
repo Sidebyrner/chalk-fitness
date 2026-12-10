@@ -4,9 +4,12 @@ import ChalkKit
 /// The animated figure for a move: one pattern's `MoveAnimation`, looping at its tempo.
 /// Tap to pause. With Reduce Motion on it shows the start and end of the rep side by
 /// side instead. The near limbs are ink, the far ones muted, weights in the accent.
-/// Each rep follows the move's tempo, holds included.
+/// Each rep follows the move's tempo, holds included. Given muscles, the parts of the
+/// body they belong to glow, brightest at the hardest point of the rep.
 struct MoveFigure: View {
     let pattern: MovementPattern
+    /// The exercise's muscle names. Nil draws no glow; empty uses the pattern's usual ones.
+    var muscles: [String]? = nil
     var animated = true
     /// Thicker lines for small sizes, where the detail-view weight reads as hairlines.
     var stroke: Double = 1
@@ -17,19 +20,22 @@ struct MoveFigure: View {
     var body: some View {
         let animation = MoveAnimation.for(pattern)
         let box = animation.bounds()
+        let regions = muscles.map { MuscleRegion.regions(muscles: $0, pattern: pattern) } ?? []
+        let first = animation.keyframes[0], last = animation.keyframes.last ?? first
         Group {
             if !animated {
-                FigureCanvas(animation: animation, pose: animation.keyframes.last ?? animation.keyframes[0], box: box, stroke: stroke)
+                FigureCanvas(animation: animation, pose: last, box: box, stroke: stroke, regions: regions, effort: 1)
             } else if reduceMotion {
                 HStack(spacing: 0) {
-                    FigureCanvas(animation: animation, pose: animation.keyframes[0], box: box, stroke: stroke)
-                    FigureCanvas(animation: animation, pose: animation.keyframes.last ?? animation.keyframes[0], box: box, stroke: stroke)
+                    FigureCanvas(animation: animation, pose: first, box: box, stroke: stroke, regions: regions, effort: 0)
+                    FigureCanvas(animation: animation, pose: last, box: box, stroke: stroke, regions: regions, effort: 1)
                 }
             } else {
                 // 30 frames a second is smooth for a stick figure and half the work of 60.
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { timeline in
                     let t = timeline.date.timeIntervalSinceReferenceDate / animation.seconds
-                    FigureCanvas(animation: animation, pose: animation.pose(at: t), box: box, stroke: stroke)
+                    FigureCanvas(animation: animation, pose: animation.pose(at: t), box: box, stroke: stroke,
+                                 regions: regions, effort: animation.effort(at: t))
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { paused.toggle() }
@@ -38,7 +44,19 @@ struct MoveFigure: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(pattern.label) movement")
+        .accessibilityLabel(regions.isEmpty ? "\(pattern.label) movement" : "\(pattern.label) movement, working the \(Self.names(regions))")
+    }
+}
+
+extension MoveFigure {
+    static func names(_ regions: Set<MuscleRegion>) -> String {
+        MuscleRegion.allCases.filter(regions.contains).map { r -> String in
+            switch r {
+            case .upperBack: "upper back"
+            case .lowerBack: "lower back"
+            default: r.rawValue
+            }
+        }.formatted(.list(type: .and))
     }
 }
 
@@ -52,6 +70,9 @@ struct FigureCanvas: View {
     let pose: Pose
     let box: (minX: Double, minY: Double, maxX: Double, maxY: Double)
     var stroke: Double = 1
+    /// Parts of the body that glow, and how strongly (0 to 1) through the rep.
+    var regions: Set<MuscleRegion> = []
+    var effort: Double = 1
 
     var body: some View {
         Canvas { ctx, size in
@@ -150,6 +171,105 @@ struct FigureCanvas: View {
                 capsule(shoulder + (elbow - shoulder) * from, elbow, 0.024, 0.018) + capsule(elbow, hand, 0.018, 0.013)
                     + [circle(hand, 0.016 * bulk)]
             }
+            // Muscle patches. A limb's front is the side that faces forward when it hangs
+            // at the figure's side; the front view shows every patch across the whole part.
+            let turn: Double = animation.faceUp ? -1 : 1
+            func frontOf(_ a: FigurePoint, _ b: FigurePoint) -> FigurePoint {
+                let d = b - a, len = max(hypot(d.x, d.y), 1e-6)
+                return FigurePoint(-d.y * turn / len, d.x * turn / len)
+            }
+            /// A soft lens along a limb from `from` to `to` of the way from `a` to `b`, on
+            /// its front (+1) or back (-1), or across it (0).
+            func limbPatch(_ a: FigurePoint, _ b: FigurePoint, _ ra: Double, _ rb: Double,
+                           _ sideOf: Double, _ from: Double, _ to: Double) -> Path {
+                let n = frontOf(a, b)
+                let ts = [from, (from + to) / 2, to]
+                func at(_ t: Double) -> (FigurePoint, Double) { (a + (b - a) * t, (ra + (rb - ra) * t) * bulk) }
+                let (outer, inner): (Double, Double) = sideOf == 0 ? (0.8, -0.8) : (0.85 * sideOf, -0.2 * sideOf)
+                let edge = ts.map { t in let (c, r) = at(t); return c + n * (r * outer) }
+                let back = ts.reversed().map { t in let (c, r) = at(t); return c + n * (r * inner) }
+                return smooth(edge + back)
+            }
+            /// A patch on the torso between two fractions of the spine. From the side it
+            /// sits on the front or back; face on, `sideOf` 0 is the middle and 1 both edges.
+            func torsoPatch(_ from: Double, _ to: Double, _ sideOf: Double, inner: Double = 0.1, outer: Double = 0.85) -> [Path] {
+                let stations: [(Double, Double, Double)] = front
+                    ? [(0, 0.06), (0.42, 0.052), (0.74, 0.07), (0.92, 0.084), (1.02, 0.046)].map { ($0.0, $0.1, $0.1) }
+                    : [(0.08, 0.044, 0.058), (0.42, 0.039, 0.040), (0.72, 0.056, 0.046), (0.93, 0.044, 0.041)]
+                func width(_ f: Double, back: Bool) -> Double {
+                    let w = { (s: (Double, Double, Double)) in back ? s.2 : s.1 }
+                    guard f > stations[0].0 else { return w(stations[0]) }
+                    for (s, t) in zip(stations, stations.dropFirst()) where f <= t.0 {
+                        return w(s) + (w(t) - w(s)) * (f - s.0) / (t.0 - s.0)
+                    }
+                    return w(stations[stations.count - 1])
+                }
+                let fs = [from, (from + to) / 2, to]
+                func lens(_ dir: Double, _ lo: Double, _ hi: Double) -> Path {
+                    let back = dir < 0
+                    let edge = fs.map { f in base + up * (f * length) + facing * (dir * width(f, back: back) * hi * bulk) }
+                    let rim = fs.reversed().map { f in base + up * (f * length) + facing * (dir * width(f, back: back) * lo * bulk) }
+                    return smooth(edge + rim)
+                }
+                if !front { return [lens(sideOf, inner, outer)] }
+                // Face on, `facing` runs across the body, so +1 and -1 are the two sides.
+                if sideOf == 0 { return [lens(1, -outer * 0.6, outer * 0.6)] }
+                return [lens(1, inner, outer), lens(-1, inner, outer)]
+            }
+            func torsoGlow() -> [Path] {
+                var out: [Path] = []
+                for r in regions {
+                    switch r {
+                    case .chest: out += front ? torsoPatch(0.64, 0.9, 1, inner: 0.08, outer: 0.75) : torsoPatch(0.6, 0.92, 1)
+                    case .abs: out += front ? torsoPatch(0.12, 0.6, 0) : torsoPatch(0.12, 0.58, 1)
+                    case .upperBack: out += front ? torsoPatch(0.45, 0.85, 1, inner: 0.6, outer: 1.0) : torsoPatch(0.5, 0.92, -1)
+                    case .lowerBack: out += front ? torsoPatch(0.1, 0.45, 0) : torsoPatch(0.1, 0.48, -1)
+                    case .glutes: out += front ? [] : torsoPatch(-0.05, 0.22, -1, inner: 0.05, outer: 0.9)
+                    default: break
+                    }
+                }
+                return out
+            }
+            func legGlow(_ hip: FigurePoint, _ knee: FigurePoint, _ ankle: FigurePoint) -> [Path] {
+                var out: [Path] = []
+                let s: (Double) -> Double = { front ? 0 : $0 }
+                for r in regions {
+                    switch r {
+                    case .quads: out.append(limbPatch(hip, knee, 0.036, 0.024, s(1), 0.12, 0.85))
+                    case .hamstrings: out.append(limbPatch(hip, knee, 0.036, 0.024, s(-1), 0.15, 0.85))
+                    case .glutes where front: out.append(limbPatch(hip, knee, 0.036, 0.024, 0, 0, 0.3))
+                    case .calves: out.append(limbPatch(knee, ankle, 0.026, 0.016, s(-1), 0.1, 0.6))
+                    default: break
+                    }
+                }
+                return out
+            }
+            func armGlow(_ shoulder: FigurePoint, _ elbow: FigurePoint, _ hand: FigurePoint) -> [Path] {
+                var out: [Path] = []
+                let s: (Double) -> Double = { front ? 0 : $0 }
+                for r in regions {
+                    switch r {
+                    case .shoulders: out.append(limbPatch(shoulder, elbow, 0.024, 0.018, 0, -0.08, 0.38))
+                    case .biceps: out.append(limbPatch(shoulder, elbow, 0.024, 0.018, s(1), 0.3, 0.9))
+                    case .triceps: out.append(limbPatch(shoulder, elbow, 0.024, 0.018, s(-1), 0.3, 0.9))
+                    case .forearms: out.append(limbPatch(elbow, hand, 0.018, 0.013, 0, 0.1, 0.8))
+                    default: break
+                    }
+                }
+                return out
+            }
+            /// Paints patches only where the figure is already drawn, soft at the edges.
+            func glow(_ shapes: [Path], in c: inout GraphicsContext) {
+                guard !shapes.isEmpty else { return }
+                var g = c
+                g.blendMode = .sourceAtop
+                g.opacity = 0.7 + 0.3 * min(max(effort, 0), 1)
+                g.drawLayer { l in
+                    l.addFilter(.blur(radius: 0.006 * side * bulk))
+                    for p in shapes { l.fill(p, with: .color(.muscle)) }
+                }
+            }
+
             let nearLeg = leg(j.hip, j.knee, j.foot, j.heel, j.toe)
             let farLeg = leg(j.hip2, j.knee2, j.foot2, j.heel2, j.toe2)
             let nearArm = arm(j.shoulder, j.elbow, j.hand)
@@ -202,22 +322,38 @@ struct FigureCanvas: View {
                     // Face on, nothing is behind anything else: one colour, and a gap only
                     // where an arm passes the body.
                     fill([torso] + head + farLeg + nearLeg, near, in: &fig)
+                    glow(torsoGlow() + legGlow(j.hip, j.knee, j.foot) + legGlow(j.hip2, j.knee2, j.foot2), in: &fig)
                     cut(arm(j.shoulder2, j.elbow2, j.hand2, from: 0.35), in: &fig)
                     cut(arm(j.shoulder, j.elbow, j.hand, from: 0.35), in: &fig)
-                    fill(farArm + nearArm, near, in: &fig)
+                    fig.drawLayer { a in
+                        fill(farArm + nearArm, near, in: &a)
+                        glow(armGlow(j.shoulder, j.elbow, j.hand) + armGlow(j.shoulder2, j.elbow2, j.hand2), in: &a)
+                    }
                 } else {
                     var back = fig
                     back.opacity = 0.8
                     back.drawLayer { b in
                         fill(farArm, far, in: &b)
                         fill(farLeg, far, in: &b)
+                        glow(armGlow(j.shoulder2, j.elbow2, j.hand2) + legGlow(j.hip2, j.knee2, j.foot2), in: &b)
                     }
                     cut(leg(j.hip + (j.knee - j.hip) * 0.3, j.knee, j.foot, j.heel, j.toe), in: &fig)
-                    fill([torso] + head, near, in: &fig)
-                    fill(nearLeg, near, in: &fig)
+                    // Each near part in its own layer, so its glow lands on it and not on
+                    // what is behind it.
+                    fig.drawLayer { b in
+                        fill([torso] + head, near, in: &b)
+                        glow(torsoGlow(), in: &b)
+                    }
+                    fig.drawLayer { l in
+                        fill(nearLeg, near, in: &l)
+                        glow(legGlow(j.hip, j.knee, j.foot), in: &l)
+                    }
                     // The gap starts a little way down the upper arm, so the shoulder stays joined.
                     cut(arm(j.shoulder, j.elbow, j.hand, from: 0.35), in: &fig)
-                    fill(nearArm, near, in: &fig)
+                    fig.drawLayer { a in
+                        fill(nearArm, near, in: &a)
+                        glow(armGlow(j.shoulder, j.elbow, j.hand), in: &a)
+                    }
                 }
             }
 

@@ -6,6 +6,15 @@ Chalk is built for one person: someone who trains five days a week (climbing twi
 
 **Swift 6 · SwiftUI · SwiftData · WidgetKit · ActivityKit · HealthKit · TypeScript · SQLite · MCP**
 
+<p align="center">
+  <img src="docs/screenshots/today-light.png" width="260" alt="Today in light mode: recovery 63, a lower body session eased back a little, with Start workout and a 12 minute version">
+  &nbsp;
+  <img src="docs/screenshots/today-dark.png" width="260" alt="The same Today screen in the dark Night Shift theme">
+  &nbsp;
+  <img src="docs/screenshots/week-light.png" width="260" alt="The Week scorecard: two of five planned sessions done, 155 minutes, a six day streak">
+</p>
+<p align="center"><sub>Today, in Chalk & Slate (light) and Night Shift (dark), and the weekly scorecard. Demo data.</sub></p>
+
 ---
 
 ## Chalk and Planner work as one system
@@ -40,6 +49,15 @@ The calendar stays in one place, the training stays in another, and Claude keeps
 ---
 
 ## What it does
+
+<p align="center">
+  <img src="docs/screenshots/weight-light.png" width="260" alt="The weight picker: 95 lb on a drag ruler, with plates drawn on the bar and 10 + 5 a side on the 65 lb safety bar">
+  &nbsp;
+  <img src="docs/screenshots/move-figure.gif" width="260" alt="An animated figure doing a safety-bar squat, with the quads and glutes glowing">
+  &nbsp;
+  <img src="docs/screenshots/trends-dark.png" width="260" alt="Trends: sessions each week against the target, and adherence against recovery">
+</p>
+<p align="center"><sub>The weight picker, a move figure that lights up the muscles worked, and Trends.</sub></p>
 
 **Today.** The scheduled session, adjusted for recovery, with what changed and why in one sentence and an undo. One tap to start, and the minimum workout (shoulder prehab and mobility, about 12 minutes) as the second button. It always counts.
 

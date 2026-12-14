@@ -28,6 +28,9 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var note: String?
         /// Up to three exercises, in order.
         var exercises: [String]
+        /// The session kind's raw value ("lift", "climb", "swim", "prehab", "minimum").
+        /// Optional so snapshots written before it existed still load.
+        var session: String? = nil
     }
 
     struct Recovery: Codable, Equatable, Sendable {

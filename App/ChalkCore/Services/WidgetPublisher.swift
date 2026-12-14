@@ -70,7 +70,8 @@ enum WidgetPublisher {
                      minutes: minimum?.estimatedMinutes ?? planned.estimatedMinutes,
                      place: planned.place,
                      note: isToday ? (scheduled.status == .inProgress ? "In progress." : own.last.map { firstSentence($0.message) }) : nil,
-                     exercises: Array(steps.prefix(3).map(\.title)))
+                     exercises: Array(steps.prefix(3).map(\.title)),
+                     session: (isMinimum ? SessionKind.minimum : planned.kind).rawValue)
     }
 
     /// "Eased back a little. Main lifts stop at..." becomes "Eased back a little."

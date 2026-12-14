@@ -38,14 +38,21 @@ struct WidgetStone: View {
 
 // MARK: - Session kind
 
-/// What a day is, for its glow and its pill. The snapshot carries no session kind, so it
-/// is read from the place and name the plan gives every session.
+/// What a day is, for its glow and its pill, from the session kind the app writes.
 enum WidgetKind {
     case lift, climb, swim, mobility, rest
 
     init(_ day: WidgetSnapshot.Day?) {
         guard let day else { self = .rest; return }
         if day.kind == .rest { self = .rest; return }
+        switch day.session {
+        case "lift": self = .lift; return
+        case "climb": self = .climb; return
+        case "swim": self = .swim; return
+        case "prehab", "minimum": self = .mobility; return
+        default: break
+        }
+        // Snapshots written before the kind was carried: read it from the place and name.
         let place = day.place.lowercased()
         let name = day.name.lowercased()
         if place.contains("pool") || name.contains("swim") { self = .swim }

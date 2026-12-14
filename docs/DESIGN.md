@@ -22,8 +22,12 @@ Every colour is a named asset with a light and a dark value. Views use the names
 | `warn` / `warnTint` | `#9A6A12` / `#F3E7CB` | `#E3A43C` / `#3A3020` | Shoulder caution, yellow recovery |
 | `bad` / `badTint` | `#A6432F` / `#F2DAD3` | `#EE8A72` / `#40282A` | Red recovery only |
 | `muscle` | `#E5482B` | `#FF7A57` | The glow on a move figure's working muscles only |
+| `lift` | `#7A4F8F` | `#C59BDD` | Lifting sessions: kind mark, week strip word, chart bars |
+| `climb` | `#2C7A77` | `#63C3B9` | Climbing sessions, the same places, and hardest sends in Trends |
+| `mobility` | `#8A7240` | `#C8B488` | Prehab and the minimum workout |
 
 Rules:
+- Kind colours mark, they don't fill: a 4 pt upright bar at a row's leading edge, the kind word, or a chart series. The kind is always written as well.
 - One accent per mode. The accent changes hue between modes on purpose: blue chalk-bag in daylight, amber bar light at night.
 - `bad` is for red recovery and destructive actions. A missed session is shown in `mute`, never red.
 - In dark mode `warn` equals `accent`. A caution chip is told apart by its tint background and its word, not by hue. Never rely on colour alone.
@@ -53,6 +57,7 @@ Sentence case everywhere. No all-caps labels.
 - Screen margin 18, card padding 16, 12 between cards, 26 above a section heading.
 - Corner radius: cards 22 light / 16 dark is a mock artefact; the app uses **20 for cards, 14 for buttons and inputs, full for chips** in both modes.
 - Cards are `surface` on `paper`. Light mode adds a very soft shadow; dark mode uses no shadow and no border.
+- One card per screen, for the thing you act on: Today's session, the weekly split, Week's planned and done. Everything else is rows between hairlines on `paper` (`.ruled()`), so screens don't read as stacks of identical boxes.
 - Left-aligned text. Numbers that belong to a row sit right-aligned on the same baseline.
 - Minimum touch target 44 pt. Set ticks, steppers and the start button are deliberately larger: they are used with chalky or tired hands.
 - One primary button per screen. The minimum workout is always the secondary button directly beneath it.
@@ -63,7 +68,8 @@ Sentence case everywhere. No all-caps labels.
 - Rest and hang timers move once a second. Nothing else animates on its own.
 - Respect Reduce Motion: replace movement with a fade.
 - Haptics: a light tap on set tick, a firmer one when a rest or hang ends, and a selection click at each notch of the weight ruler.
-- Plates slide onto the bar and spring as the weight changes: they answer the drag, so they are allowed to move. Reduce Motion turns them into a fade.
+- Plates slide onto the bar and spring as the weight changes: they answer the drag, so they are allowed to move. Reduce Motion turns them into a fade. On a dip belt they drop onto the chain from above.
+- Three small moments, each once: the tick's checkmark bounces; a record set's "Best yet" line gets one accent sweep and a medium tap; the finish sheet's numbers count up from zero and saving gives a success tap. Reduce Motion fades them in.
 
 ## 5. Components
 
@@ -74,11 +80,14 @@ Sentence case everywhere. No all-caps labels.
 - **Set row:** set number, weight, reps, RPE, tick. Pre-filled from the target; tap a cell to change it.
 - **Stepper:** large minus and plus around a big value (grade, attempts, reps, RPE).
 - **Weight picker:** the set sheet's top half. The weight in display type with "lb", one line saying what it means ("25 + 5 a side on the 45 lb bar", "Each dumbbell", "Under the 65 lb safety bar. The weight counts the bar."), a picture of the load (a bar with its plates, or a dumbbell whose heads grow), a ruler dragged under an accent marker, and jumps: "Last 105", −5, +5, +10. Plates of 25 lb and up are accent, smaller ones ink. Tapping the number types a weight. A bar lift with nothing picked opens at the empty bar.
-- **Load line:** above a bar lift's set rows, a small bar with the next set's plates and "Load 25 + 5 a side."
+- **Load line:** above a bar lift's set rows, a small bar with the next set's plates and "Load 25 + 5 a side." For a weighted pull-up or dip, a small belt and "Hang 25 + 10 on the belt."
+- **Best yet:** under a lift's sets after a record set, on `tint` with an accent arrow: "Best yet: 8 × 55 lb."
+- **Kind mark:** a 4 pt capsule in the session kind's colour at a row's leading edge.
 - **Hang timer:** phase word, very large seconds, one pill per rep.
-- **Week strip:** seven days, today on `surface`, session kind under each letter, rest days in `mute`.
-- **Stat tile:** large number, one-line label. Used only on the scorecard.
-- **Charts:** Swift Charts, `ink` bars, `accent` lines, one sentence of plain-language finding under each.
+- **Week strip:** seven days, today on `surface`, session kind under each letter in its kind colour, rest days in `mute`.
+- **Stat tile:** large number in display type, short label, a thin rule on its leading edge; four across, two by two at accessibility sizes. Used only on the scorecard, and hidden until something is logged.
+- **Step list:** each step with its move's figure at 36 pt (a climbing or hand symbol for climbs and hangs), rows between hairlines.
+- **Charts:** Swift Charts, `ink` bars, `accent` lines, kind colours where a chart splits by kind, one sentence of plain-language finding under each. On the Mac, the week under the pointer shows its numbers.
 
 ## 6. Copy in the UI
 
@@ -140,7 +149,7 @@ Widgets use the same tokens and follow the system appearance.
 
 ## 8. Mac
 
-Sidebar (Today, Plan, Moves, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right). Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
+Sidebar (Today, Plan, Moves, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right), and so does Moves (library on the left, the move on the right). Today puts recovery, the block line, the session and the week strip on the left and the step list on the right. History keeps to a readable column. Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
 
 ## 9. Accessibility
 

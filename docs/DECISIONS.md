@@ -2,6 +2,16 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Visual pass (14 December 2026)
+
+1. **Session kinds have their own colours:** plum for lifting, teal for climbing, sand for prehab and the minimum (DESIGN.md §1). They mark a row with a short upright bar (`KindMark`) or colour the kind word in the week strip and the Trends minutes bars. Never a fill behind text, and never the only cue: the kind is always also written.
+2. **One card per screen.** The weekly split is one card with ruled rows; prehab, the minimum, Week's other sports, changes and records, and Today's step list are rows between hairlines on the background (`.ruled()`). Week's stat tiles are a row of numbers with a thin rule, not four cards.
+3. **Week before anything is logged** reads "Five planned this week. Nothing logged yet." with no numbers and no comparison.
+4. **Moves show their figure wherever they are listed:** Today's step list, a plan session's detail and the prehab stage, as well as the Moves library and the live screen.
+5. **Weighted pull-ups, chin-ups and dips load a dip belt.** `LoadTool.belt` and `PlateMath.stack` (ChalkKit, tested) give the fewest plates for the added weight. The set sheet draws the plates hanging from a belt with the bar's spring, the load line says "Hang 25 + 10 on the belt.", and the Live Activity says the same. The app picks the belt for bodyweight moves on a pull-up bar or dip bars, or named pull-up, chin-up or dip; nothing in the data model changed.
+6. **Moments, kept small.** A ticked set's checkmark bounces once. A set that beats every earlier one, this workout's included, shows "Best yet: 8 × 55 lb." with one accent sweep and a medium tap. The finish sheet opens on two or three numbers counting up once (minutes, then sets and pounds or climbs and sends), and saving gives a success tap. Reduce Motion fades each in instead. No confetti, no streak language.
+7. **Mac.** Today adds the block line, the week strip and the week's count in its left column (the Phase 8 item). Moves is a list with the chosen move beside it, in explicitly sized columns so the figure can't push the list off screen. History keeps to a 760 pt column. Trends' sessions, minutes and adherence charts show a week's numbers under the pointer (also with a pointer on iPad); not yet seen with a real pointer, since screenshots were taken without one.
+
 ## Display font (14 December 2026)
 
 1. **Bricolage Grotesque is bundled as one static cut**, `App/Shared/Fonts/BricolageGrotesque-SemiBold.ttf`, with its licence (OFL, no reserved name) beside it. Google Fonts ships only the variable font, whose named instances pin optical size to 14, which reads loose and wide at title sizes. The cut was made with fontTools from the variable font at weight 650 (DESIGN.md §2), width 100 and optical size 24, the middle of the 19 to 31 pt title range, and named `BricolageGrotesque-SemiBold` so `Font.display` finds it unchanged. 90 KB.

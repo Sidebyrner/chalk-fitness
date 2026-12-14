@@ -201,7 +201,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] MCP `get_block_review`, `set_block`, prompt `review_block`; `set_week` keeps routines
 - [x] Write the routine library and the snowboard block to the real plan (`server/scripts/routines.py`, `docs/ROUTINES.md`)
 - [x] Change any day of the week from the Plan tab on the phone: swap, move, add a routine, rest day
-- [ ] Show the block line on the Mac's Today screen
+- [x] Show the block line on the Mac's Today screen
 - [ ] Run `review_block` with Claude when the first block ends (around 18 January 2027)
 - [ ] See a step-up suggestion and a deload week (from 14 December) on a device
 

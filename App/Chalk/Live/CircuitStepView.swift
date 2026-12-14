@@ -18,44 +18,45 @@ struct CircuitStepView: View {
     var body: some View {
         let climbs = model.climbs(in: block)
         VStack(alignment: .leading, spacing: 0) {
-            Text([subtitle, block.targetGrade.map { "around \($0)" }].compactMap { $0 }.joined(separator: ", "))
-                .font(.subheadline).foregroundStyle(Color.mute)
-            ScreenTitle(text: block.circuitTitle)
-                .padding(.top, 2)
-            if !block.notes.isEmpty {
-                Text(block.notes).font(.subheadline).foregroundStyle(Color.mute).padding(.top, 6)
-            }
+            VStack(alignment: .leading, spacing: 0) {
+                LiveTitle(eyebrow: [subtitle, block.targetGrade.map { "around \($0)" }].compactMap { $0 }.joined(separator: ", "),
+                          title: block.circuitTitle,
+                          notes: block.notes)
 
-            VStack(spacing: 14) {
-                if circuit.style == .rounds {
-                    roundsCounter(logged: climbs.count)
-                } else {
-                    clock
+                VStack(spacing: 16) {
+                    if circuit.style == .rounds {
+                        roundsCounter(logged: climbs.count)
+                    } else {
+                        clock
+                    }
                 }
-                gradeAndLog
+                .frame(maxWidth: .infinity)
+                .padding(.top, 20)
+
+                GradeStepper(grade: grade,
+                             easier: { grade = Grades.step(grade, by: -1, in: discipline.gradeSystem) },
+                             harder: { grade = Grades.step(grade, by: 1, in: discipline.gradeSystem) })
+                    .padding(.top, 18)
+
+                ButtonPair {
+                    Button("Sent") { log(sent: true) }
+                        .buttonStyle(.primary)
+                    Button("Fell") { log(sent: false) }
+                        .buttonStyle(.secondary)
+                }
+                .padding(.top, 16)
             }
-            .frame(maxWidth: .infinity)
-            .card(padding: 20)
-            .padding(.top, 16)
+            .stone(glow: Glow.climb, padding: 20)
             .sensoryFeedback(.impact(weight: .light), trigger: logged)
 
             if !climbs.isEmpty {
                 let sent = climbs.filter(\.sent).count
                 Text("\(climbs.count) logged, \(sent) sent.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                    .padding(.top, 12)
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Color.ink.opacity(0.8))
+                    .padding(.top, 16)
+                    .padding(.horizontal, 4)
                 SectionTitle(text: "This circuit")
-                VStack(spacing: 0) {
-                    ForEach(Array(climbs.reversed().enumerated()), id: \.element.id) { i, climb in
-                        if i > 0 { Divider().overlay(Color.line) }
-                        ClimbRow(climb: climb)
-                            .padding(.vertical, 10)
-                            .contextMenu {
-                                Button("Delete climb", systemImage: "trash", role: .destructive) { model.delete(climb) }
-                            }
-                    }
-                }
-                .card()
+                ClimbList(climbs: Array(climbs.reversed())) { model.delete($0) }
             }
         }
         .onAppear(perform: setUp)
@@ -73,31 +74,44 @@ struct CircuitStepView: View {
 
     @ViewBuilder private func roundsCounter(logged: Int) -> some View {
         let p = circuit.position(logged: logged)
-        VStack(spacing: 8) {
+        VStack(spacing: 10) {
             Text(p.finished ? "Circuit done" : "Round \(p.round) of \(circuit.rounds)")
-                .font(.headline).foregroundStyle(p.finished ? Color.good : Color.mute)
-            Text(p.finished ? "✓" : "Problem \(p.problem) of \(circuit.perRound)")
-                .font(.system(size: 40, weight: .bold).monospacedDigit())
-                .foregroundStyle(Color.ink)
+                .font(.headline)
+                .foregroundStyle(p.finished ? Color.good : Color.mute)
+            if p.finished {
+                ChalkTick(on: true, color: .good, size: 64, lineWidth: 6)
+                    .frame(height: 80)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Problem").font(.display(22, relativeTo: .title3)).foregroundStyle(Color.ink)
+                    Text("\(p.problem)")
+                        .font(.numerals(80, relativeTo: .largeTitle).monospacedDigit())
+                        .foregroundStyle(Color.ink)
+                        .contentTransition(.numericText())
+                        .animation(Motion.snappy, value: p.problem)
+                    Text("of \(circuit.perRound)").font(.display(22, relativeTo: .title3)).foregroundStyle(Color.mute)
+                }
+                .lineLimit(1)
                 .minimumScaleFactor(0.5)
-            HStack(spacing: 12) {
+            }
+            FlowRow(spacing: 14) {
                 ForEach(0..<circuit.rounds, id: \.self) { r in
-                    HStack(spacing: 4) {
-                        ForEach(0..<circuit.perRound, id: \.self) { i in
-                            Capsule()
-                                .fill(r * circuit.perRound + i < logged ? Color.ink : Color.line)
-                                .frame(maxWidth: 22, minHeight: 8, maxHeight: 8)
-                        }
-                    }
+                    let base = r * circuit.perRound
+                    let current = p.finished || p.roundDone ? nil : (logged >= base && logged < base + circuit.perRound ? logged - base : nil)
+                    ChalkDashes(count: circuit.perRound, done: max(0, min(circuit.perRound, logged - base)),
+                                current: current, width: 20, seed: UInt64(r + 1) &* 131)
+                        .frame(width: CGFloat(circuit.perRound) * 26)
                 }
             }
             if p.roundDone && !p.finished {
                 Text("Rest \(Format.duration(seconds: circuit.roundRestSeconds)) before round \(p.round). The timer is running.")
                     .font(.footnote).foregroundStyle(Color.mute)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(p.finished ? "Circuit done" : "Round \(p.round) of \(circuit.rounds), problem \(p.problem) of \(circuit.perRound)")
     }
 
     // MARK: Clock
@@ -121,21 +135,6 @@ struct CircuitStepView: View {
 
     // MARK: Logging
 
-    private var gradeAndLog: some View {
-        VStack(spacing: 10) {
-            BigStepper(value: grade, caption: "Grade",
-                       decrement: { grade = Grades.step(grade, by: -1, in: discipline.gradeSystem) },
-                       increment: { grade = Grades.step(grade, by: 1, in: discipline.gradeSystem) },
-                       decrementLabel: "Easier grade", incrementLabel: "Harder grade")
-            HStack(spacing: 10) {
-                Button("Sent") { log(sent: true) }
-                    .buttonStyle(.primary)
-                Button("Fell") { log(sent: false) }
-                    .buttonStyle(.secondary)
-            }
-        }
-    }
-
     private func setUp() {
         guard !ready else { return }
         ready = true
@@ -145,37 +144,72 @@ struct CircuitStepView: View {
     }
 
     private func log(sent: Bool) {
-        model.logClimb(discipline: discipline, grade: grade, attempts: 1, sent: sent, block: block)
+        withAnimation(Motion.snappy) {
+            model.logClimb(discipline: discipline, grade: grade, attempts: 1, sent: sent, block: block)
+        }
         logged += 1
     }
 }
 
-/// The clock for on-the-minute and timed circuits: the phase, the seconds left in it and
-/// one mark per interval of the round.
+/// The clock for on-the-minute and timed circuits: a ring draining through the phase, the
+/// phase word and the seconds left in big numerals, and one chalk mark per interval of the
+/// round. Amber while you climb.
 private struct CircuitDial: View {
     let circuit: Circuit
     let phase: Circuit.Phase
 
+    @ScaledMetric(relativeTo: .largeTitle) private var side: CGFloat = 230
+
     var body: some View {
-        VStack(spacing: 8) {
-            Text(word).font(.headline).foregroundStyle(phase.isWork ? Color.accent : (phase == .done ? Color.good : Color.mute))
-            Text(number)
-                .font(.system(size: 72, weight: .bold).monospacedDigit())
-                .foregroundStyle(Color.ink)
-                .contentTransition(.numericText(countsDown: true))
-                .minimumScaleFactor(0.5)
-            if circuit.perRound > 1 {
-                HStack(spacing: 6) {
-                    ForEach(1...circuit.perRound, id: \.self) { i in
-                        Capsule().fill(i < current ? Color.ink : (i == current && phase.isWork ? Color.accent : Color.line))
-                            .frame(maxWidth: 22, minHeight: 8, maxHeight: 8)
+        VStack(spacing: 14) {
+            PhaseRing(fraction: fraction, color: ringColor) {
+                VStack(spacing: 2) {
+                    Text(word)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(phase.isWork ? Color.accentText : (phase == .done ? Color.good : Color.mute))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                    if phase == .done {
+                        ChalkTick(on: true, color: .good, size: 56, lineWidth: 6)
+                    } else {
+                        Text(number)
+                            .font(.numerals(72, relativeTo: .largeTitle).monospacedDigit())
+                            .foregroundStyle(Color.ink)
+                            .contentTransition(.numericText(countsDown: true))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                     }
                 }
+            }
+            .frame(width: min(side, 320), height: min(side, 320))
+            if circuit.perRound > 1 {
+                ChalkDashes(count: circuit.perRound, done: max(0, current - 1),
+                            current: phase.isWork ? current - 1 : nil, width: 22)
+                    .frame(width: CGFloat(circuit.perRound) * 28)
             }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: key)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(word), \(number)")
+        .accessibilityLabel("\(word), \(phase == .done ? "" : number)")
+    }
+
+    private var ringColor: Color {
+        if phase.isWork { return .accent }
+        if phase == .done { return .good }
+        return Color.ink.opacity(0.45)
+    }
+
+    /// The share of this phase still to run.
+    private var fraction: Double {
+        func share(_ left: Int, _ length: Int) -> Double { length > 0 ? Double(left) / Double(length) : 1 }
+        switch phase {
+        case .prep(let s): return share(s, circuit.prepSeconds)
+        case .work(_, _, let s): return share(s, circuit.workSeconds)
+        case .rest(_, _, let s): return share(s, circuit.restSeconds)
+        case .roundRest(_, let s): return share(s, circuit.roundRestSeconds)
+        case .done: return 1
+        }
     }
 
     private var current: Int {
@@ -201,7 +235,7 @@ private struct CircuitDial: View {
     private var number: String {
         switch phase {
         case .prep(let s), .work(_, _, let s), .rest(_, _, let s), .roundRest(_, let s):
-            s >= 60 ? String(format: "%d:%02d", s / 60, s % 60) : "\(s)"
+            clockText(s)
         case .done: "✓"
         }
     }

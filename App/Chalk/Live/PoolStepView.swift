@@ -23,47 +23,60 @@ struct PoolStepView: View {
         var asksForTime = false
     }
 
-    private var buttons: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 8))
-            : AnyLayout(HStackLayout(spacing: 10))
-    }
-
     var body: some View {
         let swims = model.swims()
         let ids = Set(blocks.map(\.id))
         let extras = swims.filter { swim in swim.plannedBlockId.map { !ids.contains($0) } ?? true }
+        let doneCount = blocks.filter { model.swim(for: $0) != nil }.count
 
         VStack(alignment: .leading, spacing: 0) {
-            Text(step.note ?? "Swim").font(.subheadline).foregroundStyle(Color.mute)
-            ScreenTitle(text: "Pool").padding(.top, 2)
-            Text(intro)
-                .font(.subheadline).foregroundStyle(Color.mute)
-                .padding(.top, 6)
-            if let change = step.change {
-                Text(change)
-                    .font(.subheadline).foregroundStyle(Color.ink)
-                    .padding(.leading, 12)
-                    .overlay(alignment: .leading) { Rectangle().fill(Color.swim).frame(width: 3) }
-                    .padding(.top, 12)
+            VStack(alignment: .leading, spacing: 0) {
+                LiveTitle(eyebrow: step.note ?? "Swim", title: "Pool")
+                Text(intro)
+                    .font(.display(19, relativeTo: .title3))
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
+                if let change = step.change {
+                    Text(change)
+                        .font(.subheadline).foregroundStyle(Color.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 14)
+                        .overlay(alignment: .leading) { Capsule().fill(Color.swim).frame(width: 3) }
+                        .padding(.top, 14)
+                }
+                if !blocks.isEmpty {
+                    HStack(spacing: 12) {
+                        ChalkDashes(count: blocks.count, done: doneCount, width: 26, seed: 23)
+                            .frame(maxWidth: CGFloat(blocks.count) * 32)
+                        Text("\(doneCount) of \(blocks.count) sets")
+                            .font(.footnote.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(Color.mute)
+                    }
+                    .padding(.top, 16)
+                    .accessibilityElement(children: .combine)
+                }
             }
+            .stone(glow: Glow.swim, padding: 20)
 
             if !blocks.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(blocks.enumerated()), id: \.element.id) { i, block in
-                        if i > 0 { Divider().overlay(Color.line) }
+                        if i > 0 { Rectangle().fill(Color.line).frame(height: 1) }
                         row(block)
-                            .padding(.vertical, 14)
+                            .padding(.vertical, 16)
                     }
                 }
-                .card()
-                .padding(.top, 16)
+                .card(padding: 16)
+                .padding(.top, 18)
             }
 
             if let css = model.css {
                 Text("Your CSS from these tests: \(SwimPace.format(css)) per 100 m. CSS sets use this pace.")
-                    .font(.subheadline).foregroundStyle(Color.ink)
-                    .padding(.top, 12)
+                    .font(.subheadline.weight(.medium)).foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
+                    .padding(.horizontal, 4)
             }
 
             Group {
@@ -79,13 +92,13 @@ struct PoolStepView: View {
                 SectionTitle(text: blocks.isEmpty ? "This swim" : "Also swum")
                 VStack(spacing: 0) {
                     ForEach(Array(extras.enumerated()), id: \.element.id) { i, swim in
-                        if i > 0 { Divider().overlay(Color.line) }
+                        if i > 0 { Rectangle().fill(Color.line).frame(height: 1) }
                         Button { edit(swim, block: nil) } label: { SwimLogRow(swim: swim) }
                             .buttonStyle(.plain)
-                            .padding(.vertical, 10)
+                            .padding(.vertical, 12)
                     }
                 }
-                .card()
+                .card(padding: 16)
                 Text(blocks.isEmpty ? "Tap a set to change it. The total counts toward your week." : "Tap a set to change it.")
                     .font(.footnote).foregroundStyle(Color.mute)
                     .padding(.top, 8)
@@ -95,7 +108,7 @@ struct PoolStepView: View {
         .sheet(item: $editing) { e in
             SwimEditorSheet(title: e.title, value: e.draft, asksForTime: e.asksForTime,
                             onSave: { draft in
-                                model.saveSwim(draft, block: e.block, existing: e.existing)
+                                withAnimation(Motion.snappy) { model.saveSwim(draft, block: e.block, existing: e.existing) }
                                 ticked += 1
                             },
                             onDelete: e.existing.map { existing in { model.delete(existing) } })
@@ -114,59 +127,57 @@ struct PoolStepView: View {
         if let set = block.swimSet {
             let logged = model.swim(for: block)
             let drill = set.drill.flatMap(SwimDrill.named)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                StatusMark(done: logged != nil)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(set.role.label).font(.caption.weight(.semibold)).foregroundStyle(Color.mute)
+                        Text(set.role.label).font(.eyebrow).foregroundStyle(Color.mute)
                         Text(set.summary.prefix(1).uppercased() + set.summary.dropFirst())
-                            .font(.title3.weight(.semibold)).foregroundStyle(Color.ink)
-                        if let drill { Text(drill.name).font(.subheadline).foregroundStyle(Color.ink) }
+                            .font(.display(21, relativeTo: .title3))
+                            .foregroundStyle(Color.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let drill { Text(drill.name).font(.subheadline).foregroundStyle(Color.ink.opacity(0.8)) }
                     }
                     .accessibilityElement(children: .combine)
-                    Spacer(minLength: 4)
-                    if logged != nil {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.title2).foregroundStyle(Color.good)
-                            .accessibilityLabel("Done")
-                    }
-                }
+                    .accessibilityValue(logged != nil ? "Done" : "")
 
-                if let drill {
-                    Button(openDrill == block.id ? "Hide how it's done" : "How it's done") {
-                        withAnimation(.snappy) { openDrill = openDrill == block.id ? nil : block.id }
+                    if let drill {
+                        Button(openDrill == block.id ? "Hide how it's done" : "How it's done") {
+                            withAnimation(Motion.snappy) { openDrill = openDrill == block.id ? nil : block.id }
+                        }
+                        .buttonStyle(.textLink)
+                        if openDrill == block.id {
+                            SwimDrillCard(drill: drill)
+                                .padding(14)
+                                .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                                .transition(.opacity)
+                        }
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentText)
-                    .frame(minHeight: 44)
-                    if openDrill == block.id {
-                        SwimDrillCard(drill: drill)
-                            .padding(12)
-                            .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-                    }
-                }
 
-                if let logged {
-                    Text("Done: \(logged.line).").font(.subheadline).foregroundStyle(Color.mute)
-                    Button("Change") { edit(logged, block: block) }
-                        .buttonStyle(.secondary)
-                } else if set.role == .test {
-                    Button("Enter time") {
-                        editing = Editing(title: "\(set.distanceM) m test", block: block, existing: nil,
-                                          draft: SwimDraft(set), asksForTime: true)
-                    }
-                    .buttonStyle(.primary)
-                } else {
-                    buttons {
-                        Button("Done as planned") {
-                            model.logSwimAsPlanned(block)
-                            ticked += 1
+                    if let logged {
+                        Text("Done: \(logged.line).").font(.subheadline).foregroundStyle(Color.mute)
+                        Button("Change") { edit(logged, block: block) }
+                            .buttonStyle(.secondary)
+                    } else if set.role == .test {
+                        Button("Enter time") {
+                            editing = Editing(title: "\(set.distanceM) m test", block: block, existing: nil,
+                                              draft: SwimDraft(set), asksForTime: true)
                         }
                         .buttonStyle(.primary)
-                        Button("Change") {
-                            editing = Editing(title: set.role.label, block: block, existing: nil, draft: SwimDraft(set))
+                    } else {
+                        ButtonPair {
+                            Button("Done as planned") {
+                                withAnimation(Motion.snappy) { model.logSwimAsPlanned(block) }
+                                ticked += 1
+                            }
+                            .buttonStyle(.primary)
+                            Button("Change") {
+                                editing = Editing(title: set.role.label, block: block, existing: nil, draft: SwimDraft(set))
+                            }
+                            .buttonStyle(.secondary)
+                            .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 110)
                         }
-                        .buttonStyle(.secondary)
-                        .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 120)
                     }
                 }
             }

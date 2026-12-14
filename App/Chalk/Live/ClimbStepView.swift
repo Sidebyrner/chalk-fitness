@@ -14,52 +14,49 @@ struct ClimbStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(block.targetMinutes.map { "About \($0) minutes" } ?? "Climbing")
-                .font(.subheadline).foregroundStyle(Color.mute)
-            ScreenTitle(text: block.type.label)
-                .padding(.top, 2)
-            if !block.notes.isEmpty {
-                Text(block.notes)
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                    .padding(.top, 6)
-            }
+            VStack(alignment: .leading, spacing: 0) {
+                LiveTitle(eyebrow: block.targetMinutes.map { "About \($0) minutes" } ?? "Climbing",
+                          title: block.type.label,
+                          notes: block.notes)
 
-            VStack(alignment: .leading, spacing: 14) {
                 PillPicker(options: ClimbDiscipline.allCases, selection: $discipline) { $0.label }
-                HStack(spacing: 12) {
-                    BigStepper(value: grade, caption: "Grade",
-                               decrement: { grade = Grades.step(grade, by: -1, in: discipline.gradeSystem) },
-                               increment: { grade = Grades.step(grade, by: 1, in: discipline.gradeSystem) },
-                               decrementLabel: "Easier grade", incrementLabel: "Harder grade")
-                    BigStepper(value: "\(attempts)", caption: attempts == 1 ? "Attempt" : "Attempts",
-                               decrement: { attempts = max(1, attempts - 1) }, increment: { attempts += 1 },
-                               decrementLabel: "Fewer attempts", incrementLabel: "More attempts")
-                }
-                HStack(spacing: 10) {
+                    .padding(.top, 18)
+
+                GradeStepper(grade: grade,
+                             easier: { grade = Grades.step(grade, by: -1, in: discipline.gradeSystem) },
+                             harder: { grade = Grades.step(grade, by: 1, in: discipline.gradeSystem) })
+                    .padding(.top, 18)
+
+                BigStepper(value: "\(attempts)", caption: attempts == 1 ? "Attempt" : "Attempts",
+                           decrement: { attempts = max(1, attempts - 1) }, increment: { attempts += 1 },
+                           decrementLabel: "Fewer attempts", incrementLabel: "More attempts")
+                    .padding(.top, 8)
+
+                ButtonPair {
                     Button("Log send") { log(sent: true) }
                         .buttonStyle(.primary)
                     Button("Log, not sent") { log(sent: false) }
                         .buttonStyle(.secondary)
                 }
+                .padding(.top, 18)
             }
-            .card()
-            .padding(.top, 16)
+            .stone(glow: Glow.climb, padding: 20)
             .sensoryFeedback(.impact(weight: .light), trigger: logged)
 
             let climbs = model.climbs()
             if !climbs.isEmpty {
-                SectionTitle(text: "This session")
-                VStack(spacing: 0) {
-                    ForEach(Array(climbs.reversed().enumerated()), id: \.element.id) { i, climb in
-                        if i > 0 { Divider().overlay(Color.line) }
-                        ClimbRow(climb: climb)
-                            .padding(.vertical, 10)
-                            .contextMenu {
-                                Button("Delete climb", systemImage: "trash", role: .destructive) { model.delete(climb) }
-                            }
-                    }
+                let sent = climbs.filter(\.sent).count
+                HStack(alignment: .center, spacing: 14) {
+                    ChalkTally(done: sent, target: climbs.count, height: 30, lineWidth: 3.5)
+                    Text("\(climbs.count) logged, \(sent) sent.")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Color.ink.opacity(0.8))
                 }
-                .card()
+                .padding(.top, 18)
+                .padding(.horizontal, 4)
+                .accessibilityElement(children: .combine)
+
+                SectionTitle(text: "This session")
+                ClimbList(climbs: Array(climbs.reversed())) { model.delete($0) }
                 Text("Touch and hold a climb to delete it.")
                     .font(.footnote).foregroundStyle(Color.mute)
                     .padding(.top, 8)
@@ -93,8 +90,32 @@ struct ClimbStepView: View {
     }
 
     private func log(sent: Bool) {
-        model.logClimb(discipline: discipline, grade: grade, attempts: attempts, sent: sent, block: block)
+        withAnimation(Motion.snappy) {
+            model.logClimb(discipline: discipline, grade: grade, attempts: attempts, sent: sent, block: block)
+        }
         attempts = 1
         logged += 1
+    }
+}
+
+/// The climbs logged so far, newest first, in a card. Touch and hold to delete.
+struct ClimbList: View {
+    let climbs: [ClimbLog]
+    let onDelete: (ClimbLog) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(climbs.enumerated()), id: \.element.id) { i, climb in
+                if i > 0 { Rectangle().fill(Color.line).frame(height: 1) }
+                ClimbRow(climb: climb)
+                    .padding(.vertical, 12)
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        Button("Delete climb", systemImage: "trash", role: .destructive) { onDelete(climb) }
+                    }
+                    .transition(.opacity)
+            }
+        }
+        .card(padding: 16)
     }
 }

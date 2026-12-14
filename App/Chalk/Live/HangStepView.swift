@@ -12,98 +12,120 @@ struct HangStepView: View {
         let done = model.hangs()
         let planned = block.sets ?? 1
         let load = model.load(for: block)
+        let hanging = model.isHanging && model.hangBlockId == block.id
 
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(block.edgeMm ?? 20) mm edge, \(block.grip.label)")
-                .font(.subheadline).foregroundStyle(Color.mute)
-            ScreenTitle(text: "Hangboard")
-                .padding(.top, 2)
-            if !block.notes.isEmpty {
-                Text(block.notes).font(.subheadline).foregroundStyle(Color.mute).padding(.top, 6)
-            }
+            VStack(alignment: .leading, spacing: 0) {
+                LiveTitle(eyebrow: "\(block.edgeMm ?? 20) mm edge, \(block.grip.label)",
+                          title: "Hangboard",
+                          notes: block.notes)
 
-            VStack(spacing: 14) {
                 Text("Set \(min(done.count + 1, planned)) of \(planned) at \(Format.load(load, bodyweight: true).lowercased()). " + (proto.reps == 1 ? "One \(proto.hangSeconds) second hang." : "\(proto.hangSeconds) seconds on, \(proto.restSeconds) off, \(proto.reps) hangs."))
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                    .multilineTextAlignment(.center)
+                    .font(.display(20, relativeTo: .title3))
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 14)
 
-                if model.isHanging && model.hangBlockId == block.id, let started = model.hangStartedAt {
-                    TimelineView(.periodic(from: started, by: 0.25)) { context in
-                        HangDial(proto: proto, phase: proto.phase(atElapsed: context.date.timeIntervalSince(started)))
+                VStack(spacing: 16) {
+                    if hanging, let started = model.hangStartedAt {
+                        TimelineView(.periodic(from: started, by: 0.25)) { context in
+                            HangDial(proto: proto, phase: proto.phase(atElapsed: context.date.timeIntervalSince(started)))
+                        }
+                        Button("Stop the set") { model.stopHang(block) }
+                            .buttonStyle(.secondary)
+                        Button("Cancel without logging") { model.cancelHang() }
+                            .font(.footnote.weight(.medium)).foregroundStyle(Color.mute)
+                            .frame(minHeight: 44)
+                    } else {
+                        HangDial(proto: proto, phase: .prep(secondsLeft: proto.prepSeconds))
+                            .opacity(0.5)
+                        BigStepper(value: Format.load(load, bodyweight: true), caption: "Load",
+                                   decrement: { model.hangLoad[block.id] = load - 5 },
+                                   increment: { model.hangLoad[block.id] = load + 5 },
+                                   decrementLabel: "Less load", incrementLabel: "More load")
+                        Button(done.count >= planned ? "Start an extra set" : "Start set \(done.count + 1)") { model.startHang(block) }
+                            .buttonStyle(.primary)
                     }
-                    Button("Stop the set") { model.stopHang(block) }
-                        .buttonStyle(.secondary)
-                    Button("Cancel without logging") { model.cancelHang() }
-                        .font(.footnote).foregroundStyle(Color.mute)
-                        .frame(minHeight: 44)
-                } else {
-                    BigStepper(value: Format.load(load, bodyweight: true), caption: "Load",
-                               decrement: { model.hangLoad[block.id] = load - 5 },
-                               increment: { model.hangLoad[block.id] = load + 5 },
-                               decrementLabel: "Less load", incrementLabel: "More load")
-                    HangDial(proto: proto, phase: .prep(secondsLeft: proto.prepSeconds))
-                        .opacity(0.5)
-                    Button(done.count >= planned ? "Start an extra set" : "Start set \(done.count + 1)") { model.startHang(block) }
-                        .buttonStyle(.primary)
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 20)
             }
-            .frame(maxWidth: .infinity)
-            .card(padding: 20)
-            .padding(.top, 16)
+            .stone(glow: Glow.climb, padding: 20)
+            .sensoryFeedback(.impact(weight: .medium), trigger: hanging) { _, now in now }
 
             if let last = model.lastHangSummary(block) {
-                Text(last).font(.subheadline).foregroundStyle(Color.mute).padding(.top, 12)
+                Text(last)
+                    .font(.subheadline).foregroundStyle(Color.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 16)
+                    .padding(.horizontal, 4)
             }
 
             if !done.isEmpty {
-                SectionTitle(text: "Done")
+                SectionTitle(text: "Done", trailing: "\(done.count) of \(planned)")
                 VStack(spacing: 0) {
                     ForEach(Array(done.enumerated()), id: \.element.id) { i, hang in
-                        if i > 0 { Divider().overlay(Color.line) }
-                        HStack {
-                            Text("Set \(i + 1)").font(.body.weight(.semibold))
+                        if i > 0 { Rectangle().fill(Color.line).frame(height: 1) }
+                        let full = hang.repsDone >= hang.repsPlanned
+                        HStack(spacing: 14) {
+                            StatusMark(done: full, size: 28)
+                            Text("Set \(i + 1)").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                             Spacer()
                             Text("\(Format.load(hang.loadLb, bodyweight: true)), \(hang.repsDone) of \(hang.repsPlanned)")
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(hang.repsDone >= hang.repsPlanned ? Color.ink : Color.warn)
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .foregroundStyle(full ? Color.ink.opacity(0.8) : Color.warn)
                         }
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                        .accessibilityElement(children: .combine)
                         .contextMenu {
                             Button("Delete set", systemImage: "trash", role: .destructive) { model.delete(hang) }
                         }
                     }
                 }
-                .card()
+                .card(padding: 16)
             }
         }
     }
 }
 
+/// The hang clock: a ring draining through the phase, amber while you hang; the phase
+/// word and the seconds in big numerals; one chalk mark per hang under it.
 private struct HangDial: View {
     let proto: HangProtocol
     let phase: HangProtocol.Phase
 
+    @ScaledMetric(relativeTo: .largeTitle) private var side: CGFloat = 230
+
     var body: some View {
-        VStack(spacing: 8) {
-            Text(word)
-                .font(.headline)
-                .foregroundStyle(phaseColor)
-            Text(number)
-                .font(.system(size: 84, weight: .bold).monospacedDigit())
-                .foregroundStyle(Color.ink)
-                .contentTransition(.numericText(countsDown: true))
-                .minimumScaleFactor(0.5)
-            HStack(spacing: 6) {
-                ForEach(0..<proto.reps, id: \.self) { rep in
-                    Capsule()
-                        .fill(rep < phase.completedReps(of: proto.reps) ? Color.ink : Color.line)
-                        .frame(width: 26, height: 8)
+        VStack(spacing: 14) {
+            PhaseRing(fraction: fraction, color: ringColor) {
+                VStack(spacing: 0) {
+                    Text(word)
+                        .font(.headline)
+                        .foregroundStyle(wordColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if case .done = phase {
+                        ChalkTick(on: true, color: .good, size: 60, lineWidth: 6)
+                            .padding(.top, 6)
+                    } else {
+                        Text(number)
+                            .font(.numerals(88, relativeTo: .largeTitle).monospacedDigit())
+                            .foregroundStyle(Color.ink)
+                            .contentTransition(.numericText(countsDown: true))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
                 }
             }
+            .frame(width: min(side, 320), height: min(side, 320))
+            ChalkDashes(count: proto.reps, done: phase.completedReps(of: proto.reps), current: currentRep, width: 24)
+                .frame(maxWidth: CGFloat(proto.reps) * 30)
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: phaseKey)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(word), \(number)")
+        .accessibilityLabel(phase == .done ? word : "\(word), \(number)")
     }
 
     private var word: String {
@@ -122,9 +144,34 @@ private struct HangDial: View {
         }
     }
 
-    private var phaseColor: Color {
+    /// The hang in progress, drawn in amber.
+    private var currentRep: Int? {
+        if case .hang(let rep, _) = phase { return rep - 1 }
+        return nil
+    }
+
+    /// The share of this phase still to run.
+    private var fraction: Double {
+        func share(_ left: Int, _ length: Int) -> Double { length > 0 ? Double(left) / Double(length) : 1 }
+        switch phase {
+        case .prep(let s): return share(s, proto.prepSeconds)
+        case .hang(_, let s): return share(s, proto.hangSeconds)
+        case .rest(_, let s): return share(s, proto.restSeconds)
+        case .done: return 1
+        }
+    }
+
+    private var ringColor: Color {
         switch phase {
         case .hang: .accent
+        case .done: .good
+        default: Color.ink.opacity(0.45)
+        }
+    }
+
+    private var wordColor: Color {
+        switch phase {
+        case .hang: .accentText
         case .done: .good
         default: .mute
         }

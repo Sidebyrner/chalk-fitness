@@ -22,7 +22,7 @@ struct QuickEntrySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("What did you do?") {
+                Section {
                     Picker("Workout", selection: $choice) {
                         ForEach(planned, id: \.id) { session in
                             Text(session.name).tag(Choice.planned(session.id))
@@ -33,11 +33,20 @@ struct QuickEntrySheet: View {
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
+                    .tint(Color.accentText)
+                } header: {
+                    FormHeader(text: "What did you do?")
                 }
                 .listRowBackground(Color.surface)
-                Section("When") {
+                Section {
                     DatePicker("Started", selection: $started, in: ...Date.now)
-                    Stepper("Length: \(Format.minutes(minutes))", value: $minutes, in: 5...300, step: 5)
+                    BigStepper(value: "\(minutes)", caption: "Minutes",
+                               decrement: { minutes = max(5, minutes - 5) },
+                               increment: { minutes = min(300, minutes + 5) },
+                               decrementLabel: "5 minutes shorter", incrementLabel: "5 minutes longer")
+                        .padding(.vertical, 6)
+                } header: {
+                    FormHeader(text: "When")
                 }
                 .listRowBackground(Color.surface)
                 Section {

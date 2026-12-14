@@ -3,75 +3,82 @@ import SwiftUI
 import WidgetKit
 
 // DESIGN.md section 7: exercise name, "Set 2 of 3", what to load for it, rest timer
-// counting down. Dynamic Island compact shows the timer; expanded shows the exercise,
-// set and load.
+// counting down. Stone with an amber glow on the Lock Screen; the Dynamic Island compact
+// shows the timer in amber numerals, expanded shows the exercise, set and load.
 
 struct SessionLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SessionActivityAttributes.self) { context in
             LockScreenView(context: context)
-                .padding(16)
-                .activityBackgroundTint(Color.surface)
-                .activitySystemActionForegroundColor(Color.ink)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .environment(\.colorScheme, .dark)
+                .background { WidgetStone(glow: Glow.amber, strength: 0.7) }
+                .activityBackgroundTint(Color.stone)
+                .activitySystemActionForegroundColor(Color(hex: 0xF1ECE0))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Text(context.attributes.sessionName).font(.subheadline).foregroundStyle(.secondary)
+                    Text(context.attributes.sessionName)
+                        .font(.footnote.weight(.semibold)).foregroundStyle(Color.mute)
                         .lineLimit(1)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text("Step \(context.state.step) of \(context.state.stepCount)")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(Color.mute)
                         .padding(.trailing, 4)
                 }
                 // The exercise gets the full width; the timer sits beside it.
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(context.state.title).font(.headline).lineLimit(1)
+                    HStack(alignment: .bottom, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 1) {
                             if !context.state.progress.isEmpty {
-                                Text(context.state.progress).font(.subheadline)
+                                Text(context.state.progress)
+                                    .font(.eyebrow).foregroundStyle(Color.mute)
                             }
+                            Text(context.state.title)
+                                .font(.displayBold(20, relativeTo: .headline))
+                                .foregroundStyle(Color.ink)
+                                .lineLimit(1).minimumScaleFactor(0.75)
                             if let next = context.state.next {
-                                Text([next, context.state.plates].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentText)
-                                    .lineLimit(1).minimumScaleFactor(0.75)
+                                SetLine(next: next, plates: context.state.plates, size: 18)
                             }
                         }
                         Spacer(minLength: 8)
                         if let end = context.state.restEndsAt, end > .now {
                             Text(timerInterval: Date.now...end, countsDown: true)
-                                .font(.title2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(Color.accentText)
+                                .font(.numerals(32, relativeTo: .title).monospacedDigit())
+                                .foregroundStyle(Color.ink)
                                 .multilineTextAlignment(.trailing)
-                                .frame(maxWidth: 90, alignment: .trailing)
+                                .frame(maxWidth: 96, alignment: .trailing)
                         }
                     }
                     .padding(.horizontal, 4)
                     ActivityButtons(context: context, compact: true)
                         .padding(.horizontal, 4)
-                        .padding(.top, 4)
+                        .padding(.top, 6)
                         .padding(.bottom, 2)
                 }
             } compactLeading: {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .foregroundStyle(Color.accentText)
+                    .foregroundStyle(Glow.amber)
                     .accessibilityLabel(context.attributes.sessionName)
             } compactTrailing: {
                 RestTimer(state: context.state, startedAt: context.attributes.startedAt)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(Color.accentText)
+                    .font(.numerals(16, relativeTo: .caption).monospacedDigit())
                     .frame(maxWidth: 52)
             } minimal: {
                 Image(systemName: context.state.restEndsAt == nil ? "figure.strengthtraining.traditional" : "timer")
-                    .foregroundStyle(Color.accentText)
+                    .foregroundStyle(Glow.amber)
             }
+            .keylineTint(Glow.amber)
         }
     }
 }
 
-/// Rest counts down to its end date; with no rest running it shows how long the session has run.
+/// Rest counts down to its end date in amber; with no rest running it shows how long the
+/// session has run, quieter.
 private struct RestTimer: View {
     let state: SessionActivityAttributes.ContentState
     let startedAt: Date
@@ -80,10 +87,34 @@ private struct RestTimer: View {
         if let end = state.restEndsAt, end > .now {
             Text(timerInterval: Date.now...end, countsDown: true)
                 .multilineTextAlignment(.trailing)
+                .foregroundStyle(Glow.amber)
         } else {
             Text(startedAt, style: .timer)
                 .multilineTextAlignment(.trailing)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Glow.amber.opacity(0.7))
+        }
+    }
+}
+
+/// The set to load, big in amber numerals, with the plates beside it in mute.
+private struct SetLine: View {
+    let next: String
+    let plates: String?
+    var size: CGFloat
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(next)
+                .font(.numerals(size, relativeTo: .title2).monospacedDigit())
+                .foregroundStyle(Color.accent)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .layoutPriority(1)
+            if let plates {
+                Text(plates)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color.mute)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
         }
     }
 }
@@ -96,39 +127,44 @@ private struct LockScreenView: View {
         // The Lock Screen gives a Live Activity about 160 pt; with buttons showing, the
         // progress bar goes (the timer and "Set 2 of 3" say the same) and lines stay single.
         let buttons = ActivityButtons.anyShown(state)
-        VStack(alignment: .leading, spacing: buttons ? 6 : 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(context.attributes.sessionName)
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                Spacer()
-                (Text(context.attributes.startedAt, style: .timer) + Text(" in"))
-                    .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute)
-                    .multilineTextAlignment(.trailing)
-            }
-            HStack(alignment: .firstTextBaseline) {
+        let resting = state.restEndsAt.map { $0 > .now } ?? false
+        VStack(alignment: .leading, spacing: buttons ? 8 : 10) {
+            HStack(alignment: .bottom, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(state.title).font(.title3.weight(.semibold)).foregroundStyle(Color.ink)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    if !state.progress.isEmpty {
-                        Text(state.progress).font(.subheadline).foregroundStyle(Color.ink)
+                    // Eyebrow: where you are, then the session and how long it has run.
+                    HStack(spacing: 6) {
+                        if !state.progress.isEmpty {
+                            Text(state.progress).foregroundStyle(Color.ink.opacity(0.8))
+                            Text("·").foregroundStyle(Color.mute)
+                        }
+                        Text(context.attributes.sessionName).foregroundStyle(Color.mute).lineLimit(1)
+                        (Text(context.attributes.startedAt, style: .timer) + Text(" in"))
+                            .foregroundStyle(Color.mute)
+                            .monospacedDigit()
+                            .fixedSize()
                     }
+                    .font(.eyebrow)
+                    .lineLimit(1)
+                    Text(state.title)
+                        .font(.displayBold(23, relativeTo: .title2))
+                        .tracking(-0.3)
+                        .foregroundStyle(Color.ink)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                     if let next = state.next {
-                        Text(next).font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentText)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    if let plates = state.plates {
-                        Text(plates).font(.subheadline).foregroundStyle(Color.mute).lineLimit(1)
+                        SetLine(next: next, plates: state.plates, size: 26)
+                    } else if let plates = state.plates {
+                        Text(plates).font(.footnote.weight(.medium)).foregroundStyle(Color.mute).lineLimit(1)
                     }
                 }
-                Spacer()
-                if let end = state.restEndsAt, end > .now {
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text("Rest").font(.caption.weight(.semibold)).foregroundStyle(Color.mute)
+                Spacer(minLength: 0)
+                if resting, let end = state.restEndsAt {
+                    VStack(alignment: .trailing, spacing: -2) {
+                        Text("Rest").font(.eyebrow).foregroundStyle(Color.mute)
                         Text(timerInterval: Date.now...end, countsDown: true)
-                            .font(.title.weight(.bold).monospacedDigit())
-                            .foregroundStyle(Color.accentText)
+                            .font(.numerals(44, relativeTo: .largeTitle).monospacedDigit())
+                            .foregroundStyle(Color.ink)
                             .multilineTextAlignment(.trailing)
-                            .frame(minWidth: 80, alignment: .trailing)
+                            .frame(minWidth: 84, alignment: .trailing)
                     }
                 }
             }
@@ -148,6 +184,7 @@ private struct LockScreenView: View {
 
 /// Done, Skip rest and Next move (SessionActivityIntents.swift). At most two show:
 /// Done when a set is waiting, Skip rest while resting, Next move once the move is done.
+/// Done and Next move are amber capsules; Skip rest is outlined in chalk.
 private struct ActivityButtons: View {
     let context: ActivityViewContext<SessionActivityAttributes>
     let compact: Bool
@@ -190,16 +227,77 @@ private struct ActivityButtons: View {
         Text(text)
             .font((compact ? Font.subheadline : .body).weight(.semibold))
             .lineLimit(1)
-            .frame(maxWidth: .infinity, minHeight: compact ? 30 : 44)
+            .frame(maxWidth: .infinity, minHeight: compact ? 34 : 44)
             .foregroundStyle(filled ? Color.onAccent : Color.ink)
             .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(filled ? Color.accent : Color.clear)
+                if filled {
+                    Capsule()
+                        .fill(Color.accent)
+                        .overlay(Capsule().strokeBorder(
+                            LinearGradient(colors: [Color.white.opacity(0.35), .clear], startPoint: .top, endPoint: .center),
+                            lineWidth: 1))
+                }
             }
             .overlay {
                 if !filled {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.line, lineWidth: 1)
+                    Capsule().strokeBorder(Color.ink.opacity(0.28), lineWidth: 1.2)
                 }
             }
+            .contentShape(Capsule())
     }
+}
+
+// MARK: - Previews
+
+extension SessionActivityAttributes {
+    static let preview = SessionActivityAttributes(logId: "preview", sessionName: "Upper pull",
+                                                   startedAt: .now.addingTimeInterval(-1260))
+}
+
+extension SessionActivityAttributes.ContentState {
+    /// A set waiting to be logged.
+    static let setWaiting = Self(title: "Weighted pull-up", progress: "Set 2 of 3", step: 2, stepCount: 6,
+                                 restStartedAt: nil, restEndsAt: nil, next: "6 × 95 lb", plates: "25 + 20 a side",
+                                 stepId: "s2", setWeight: 95, setReps: 6, setRPE: 8, doneCount: 1)
+    /// Resting, with the next set shown.
+    static let resting = Self(title: "Weighted pull-up", progress: "Set 2 of 3", step: 2, stepCount: 6,
+                              restStartedAt: .now, restEndsAt: .now.addingTimeInterval(150),
+                              next: "6 × 95 lb", plates: "25 + 20 a side",
+                              stepId: "s2", setWeight: 95, setReps: 6, setRPE: 8, doneCount: 1)
+    /// The move is done; the next one waits.
+    static let moveDone = Self(title: "Weighted pull-up", progress: "3 of 3 sets", step: 2, stepCount: 6,
+                               restStartedAt: nil, restEndsAt: nil,
+                               next: "Next: Romanian deadlift, 8 × 95 lb", plates: nil,
+                               stepId: "s2", doneCount: 3, canAdvance: true)
+    /// A climbing block: no set, no buttons.
+    static let climbing = Self(title: "Limit boulders", progress: "3 climbs logged", step: 3, stepCount: 5)
+}
+
+#Preview("Lock Screen", as: .content, using: SessionActivityAttributes.preview) {
+    SessionLiveActivityWidget()
+} contentStates: {
+    SessionActivityAttributes.ContentState.setWaiting
+    SessionActivityAttributes.ContentState.resting
+    SessionActivityAttributes.ContentState.moveDone
+    SessionActivityAttributes.ContentState.climbing
+}
+
+#Preview("Island expanded", as: .dynamicIsland(.expanded), using: SessionActivityAttributes.preview) {
+    SessionLiveActivityWidget()
+} contentStates: {
+    SessionActivityAttributes.ContentState.resting
+    SessionActivityAttributes.ContentState.setWaiting
+}
+
+#Preview("Island compact", as: .dynamicIsland(.compact), using: SessionActivityAttributes.preview) {
+    SessionLiveActivityWidget()
+} contentStates: {
+    SessionActivityAttributes.ContentState.resting
+    SessionActivityAttributes.ContentState.setWaiting
+}
+
+#Preview("Island minimal", as: .dynamicIsland(.minimal), using: SessionActivityAttributes.preview) {
+    SessionLiveActivityWidget()
+} contentStates: {
+    SessionActivityAttributes.ContentState.resting
 }

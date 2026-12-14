@@ -205,7 +205,7 @@ struct WeekView: View {
             parts.append("\(Words.number(rested)) session\(rested == 1 ? "" : "s") came off the target after two low mornings. That doesn't count against you.")
         }
         if s.minimum > 0 {
-            parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it" : "they") count.")
+            parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it counts" : "they count").")
         }
         if s.imported > 0 {
             parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which count toward your days and minutes.")

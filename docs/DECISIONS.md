@@ -2,6 +2,12 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Display font (14 December 2026)
+
+1. **Bricolage Grotesque is bundled as one static cut**, `App/Shared/Fonts/BricolageGrotesque-SemiBold.ttf`, with its licence (OFL, no reserved name) beside it. Google Fonts ships only the variable font, whose named instances pin optical size to 14, which reads loose and wide at title sizes. The cut was made with fontTools from the variable font at weight 650 (DESIGN.md §2), width 100 and optical size 24, the middle of the 19 to 31 pt title range, and named `BricolageGrotesque-SemiBold` so `Font.display` finds it unchanged. 90 KB.
+2. **The iOS app lists it in `UIAppFonts`, the Mac app finds it through `ATSApplicationFontsPath`.** The widgets don't use display type and leave it out.
+3. **Debug launch arguments on the Mac for screenshots:** `-ChalkMacSection`, `-ChalkQAAppearance dark` and `-ChalkQAMove "<name>"` (`App/ChalkMac/MacQA.swift`). `-AppleInterfaceStyle` does not change a running app's appearance, so the hook sets `NSApp.appearance`. Compiled out of Release.
+
 ## Figures with a body (10 December 2026)
 
 Borrowed from a 3D mannequin rig (the "stickfit-reel" skill: Python poses with 2-bone IK, rendered in Blender) without bringing in 3D, video or Blender. Phase 7 §2 still holds: figures are drawn, not filmed.
@@ -189,6 +195,6 @@ Borrowed from a 3D mannequin rig (the "stickfit-reel" skill: Python poses with 2
 
 8. **Large text sizes.** Plan rows and step lists stack vertically at accessibility sizes. The seven-day week strip is capped at xxLarge and carries a full spoken label per day instead.
 
-9. **Display font not bundled yet.** `Font.display` asks for Bricolage Grotesque and falls back to the system font at the same size. Bundling it needs the font file (OFL, from Google Fonts) added to the app and listed under `UIAppFonts`.
+9. **Display font not bundled yet.** `Font.display` asks for Bricolage Grotesque and falls back to the system font at the same size. (Bundled on 14 December 2026; see "Display font".)
 
 10. **Debug-only demo history.** `DemoHistory` fills two weeks of made-up logs for screenshots when `ChalkDemoHistory` is set in the app's defaults. It is compiled out of release builds. It never runs on a device with a server set, and a device that holds demo history refuses to sync (added after a simulator synced its demo history to the real server on 30 November 2026; those records were removed).

@@ -144,7 +144,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] Quick entry and editing of past sessions; history list
 - [x] JSON export
 - [x] Works in airplane mode (no networking code exists yet); light, dark and large Dynamic Type checked
-- [ ] Bundle Bricolage Grotesque (see `docs/DECISIONS.md` §9)
+- [x] Bundle Bricolage Grotesque (see `docs/DECISIONS.md`, "Display font")
 - [ ] Two weeks of real use on a device before Phase 2
 
 ### Phase 2: Recovery and consistency

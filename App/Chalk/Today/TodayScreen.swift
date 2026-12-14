@@ -26,6 +26,21 @@ struct TodayView: View {
     @State private var startingOther = false
     @State private var otherChoice: StartOtherSheet.Choice?
     @State private var starts = 0
+    #if DEBUG
+    @State private var qaMoves = false
+
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves` opens that sheet on launch.
+    private func openQASheet() {
+        switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
+        case "history": showHistory = true
+        case "settings": showSettings = true
+        case "start": startingOther = true
+        case "moves": qaMoves = true
+        default: break
+        }
+    }
+    #endif
+
     @Namespace private var heroSpace
 
     private var store: Store { Store(context: context) }
@@ -121,6 +136,10 @@ struct TodayView: View {
                     .navigationTransition(.zoom(sourceID: "hero", in: heroSpace))
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)
+            #if DEBUG
+            .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
+            .task { openQASheet() }
+            #endif
         }
         .onAppear(perform: refresh)
         .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }

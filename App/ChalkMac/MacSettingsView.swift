@@ -16,30 +16,65 @@ struct MacSettingsView: View {
                     .autocorrectionDisabled()
                     .textContentType(.URL)
                 SecureField("Device token", text: $deviceToken)
-                HStack {
-                    Button(sync.phase == .syncing ? "Syncing…" : "Save and Sync Now") { save() }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(sync.phase == .syncing || serverURL.isEmpty || deviceToken.isEmpty)
-                    Spacer()
-                }
-                if let notice {
-                    Text(notice).foregroundStyle(Color.bad)
-                } else if let error = sync.lastError {
-                    Text(error).foregroundStyle(Color.bad)
-                } else if let at = sync.lastSyncAt {
-                    (Text("Synced ") + Text(at, style: .relative) + Text(" ago. ") + Text(sync.lastSummary ?? ""))
-                        .foregroundStyle(Color.mute)
-                }
             } header: {
                 Text("Home server")
             } footer: {
-                Text("The same server and device token as your phone. The Mac reads and edits your plan and history; logging, recovery from Health and reminders stay on the phone. Tailscale must be on.")
+                Text("The same server and device token as your phone. Tailscale must be on.")
                     .foregroundStyle(Color.mute)
+            }
+
+            Section {
+                LabeledContent("Status") {
+                    HStack(spacing: 7) {
+                        Circle().fill(statusColor).frame(width: 7, height: 7).accessibilityHidden(true)
+                        status.foregroundStyle(notice != nil || sync.lastError != nil ? Color.bad : Color.mute)
+                            .multilineTextAlignment(.trailing)
+                    }
+                }
+                if notice == nil, sync.lastError == nil, let summary = sync.lastSummary, !summary.isEmpty {
+                    LabeledContent("Last sync", value: summary)
+                        .foregroundStyle(Color.mute)
+                }
+            } header: {
+                Text("Sync")
+            } footer: {
+                HStack {
+                    Text("The Mac reads and edits your plan and history; logging, recovery from Health and reminders stay on the phone.")
+                        .foregroundStyle(Color.mute)
+                    Spacer(minLength: 16)
+                    Button(sync.phase == .syncing ? "Syncing…" : "Save and Sync Now") { save() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(sync.phase == .syncing || serverURL.isEmpty || deviceToken.isEmpty)
+                }
+                .padding(.top, 4)
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
+        .frame(width: 540)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var status: some View {
+        if let notice {
+            Text(notice)
+        } else if !sync.isConfigured {
+            Text("Not connected")
+        } else if sync.phase == .syncing {
+            Text("Syncing…")
+        } else if let error = sync.lastError {
+            Text(error)
+        } else if let at = sync.lastSyncAt {
+            Text("Synced ") + Text(at, style: .relative) + Text(" ago")
+        } else {
+            Text("Not synced yet")
+        }
+    }
+
+    private var statusColor: Color {
+        if notice != nil || sync.lastError != nil { return Color.bad }
+        if sync.phase == .syncing { return Color.accent }
+        return sync.isConfigured && sync.lastSyncAt != nil ? Color.good : Color.mute.opacity(0.6)
     }
 
     private func save() {

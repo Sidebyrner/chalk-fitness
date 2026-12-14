@@ -36,6 +36,7 @@ struct MacRootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(MacSection.storageKey) private var section: MacSection = .today
     @Environment(\.scenePhase) private var scenePhase
+    @State private var movesPath = NavigationPath()
     private let sync = SyncEngine.shared
 
     var body: some View {
@@ -53,7 +54,7 @@ struct MacRootView: View {
                 switch section {
                 case .today: MacTodayView()
                 case .plan: MacPlanView()
-                case .moves: NavigationStack { MovesView() }
+                case .moves: NavigationStack(path: $movesPath) { MovesView() }
                 case .history: HistoryView()
                 case .week: WeekView()
                 case .trends: TrendsView()
@@ -79,6 +80,15 @@ struct MacRootView: View {
                 try? await Task.sleep(for: .seconds(300))
             }
         }
+        #if DEBUG
+        .onAppear {
+            MacQA.applyAppearance()
+            if let name = MacQA.move,
+               let exercise = (try? context.fetch(FetchDescriptor<Exercise>()))?.first(where: { $0.name == name && $0.deletedAt == nil }) {
+                movesPath.append(MoveRoute(id: exercise.id))
+            }
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await sync.sync() } }
         }

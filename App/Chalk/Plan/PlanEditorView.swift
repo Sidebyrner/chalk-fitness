@@ -87,7 +87,8 @@ struct PlanEditorView: View {
                     store.touch(plan)
                 }), displayedComponents: .date)
             TextField("Focus", text: Binding(get: { plan.focusNote ?? "" }, set: { plan.focusNote = $0; store.touch(plan) }),
-                      prompt: Text("Preseason: legs and mobility"))
+                      prompt: Text("Preseason: legs and mobility"), axis: .vertical)
+                .lineLimit(1...4)
         } header: {
             Text("Training block")
         } footer: {

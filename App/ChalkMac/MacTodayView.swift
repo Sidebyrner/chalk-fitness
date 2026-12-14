@@ -131,6 +131,6 @@ struct MacTodayView: View {
         case .estimate: "Estimated from Health"
         }
         guard let hours = reading.sleepHours else { return "\(source)." }
-        return "\(source), slept \(Format.duration(seconds: Int(hours * 3600)))."
+        return "\(source), slept \(Format.hoursMinutes(hours))."
     }
 }

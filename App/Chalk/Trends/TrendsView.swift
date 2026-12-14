@@ -173,7 +173,8 @@ struct TrendsData {
 // MARK: - Charts
 
 @MainActor @AxisContentBuilder private var axisDates: some AxisContent {
-    AxisMarks(values: .stride(by: .weekOfYear, count: 4)) { _ in
+    // .aligned keeps a label that falls at the end of the range inside the chart.
+    AxisMarks(preset: .aligned, values: .stride(by: .weekOfYear, count: 4)) { _ in
         AxisGridLine().foregroundStyle(Color.line)
         AxisValueLabel(format: .dateTime.day().month(.abbreviated))
     }

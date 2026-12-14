@@ -30,7 +30,7 @@ struct MoveDetailView: View {
                     .frame(height: 260)
                     .padding(12)
                     .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-                Text("Tap the figure to pause it.")
+                Text(Self.pauseHint)
                     .font(.caption).foregroundStyle(Color.mute)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 6)
@@ -103,6 +103,12 @@ struct MoveDetailView: View {
             Text("It lands in the right part of the session with sets and reps filled in.")
         }
     }
+
+    #if os(macOS)
+    private static let pauseHint = "Click the figure to pause it."
+    #else
+    private static let pauseHint = "Tap the figure to pause it."
+    #endif
 
     // MARK: Pieces
 

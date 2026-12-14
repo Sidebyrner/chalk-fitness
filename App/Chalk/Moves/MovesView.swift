@@ -225,6 +225,8 @@ extension Exercise {
         let reps = working.map { measure == .seconds ? "\($0.reps)s" : "\($0.reps)" }.joined(separator: ", ")
         let weights = Set(working.map(\.weight))
         if weights.count == 1, let w = weights.first {
+            // "60s, 60s." for a hold with no weight; "8, 8 at bodyweight." mid-sentence.
+            if w == 0 && isBodyweight { return measure == .seconds ? "\(reps)." : "\(reps) at bodyweight." }
             return "\(reps) at \(Format.load(w, bodyweight: isBodyweight))."
         }
         return working.map { "\($0.reps) at \(Format.weight($0.weight))" }.joined(separator: ", ") + " lb."

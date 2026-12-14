@@ -37,6 +37,9 @@ struct WeekView: View {
                 .padding(.vertical, 12)
             }
             .screenBackground()
+            #if os(macOS)
+            .navigationTitle("Week")
+            #endif
         }
     }
 
@@ -164,7 +167,8 @@ struct WeekView: View {
                     Text(doneText(done, other: other, planned: planned, isFuture: day > today))
                         .font(.subheadline.weight(done.isEmpty && other.isEmpty ? .regular : .semibold))
                         .foregroundStyle(done.isEmpty && other.isEmpty ? Color.mute : Color.good)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .padding(.vertical, 10)
                 .accessibilityElement(children: .combine)

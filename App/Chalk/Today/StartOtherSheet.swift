@@ -120,7 +120,7 @@ struct StartOtherSheet: View {
     private func row(_ title: String, _ detail: String, icon: String?, minutes: Int? = nil) -> some View {
         HStack(spacing: 12) {
             if let icon {
-                Image(systemName: icon).font(.title3).foregroundStyle(Color.accent).frame(width: 28)
+                Image(systemName: icon).font(.title3).foregroundStyle(Color.accentText).frame(width: 28)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)

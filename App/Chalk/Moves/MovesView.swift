@@ -185,7 +185,7 @@ struct MovesView: View {
                 }
                 .buttonStyle(.plain)
                 Button { detail = exercise } label: {
-                    Image(systemName: "info.circle").font(.title3).foregroundStyle(Color.accent)
+                    Image(systemName: "info.circle").font(.title3).foregroundStyle(Color.accentText)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)

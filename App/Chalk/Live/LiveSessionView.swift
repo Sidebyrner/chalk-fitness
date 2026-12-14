@@ -74,7 +74,7 @@ struct LiveSessionView: View {
     private var header: some View {
         HStack(alignment: .center) {
             Button("Cancel", action: cancel)
-                .foregroundStyle(Color.accent)
+                .foregroundStyle(Color.accentText)
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityHint(model.hasLogged ? "Asks before discarding this workout" : "Discards this workout; nothing is logged yet")
             Spacer(minLength: 8)
@@ -91,7 +91,7 @@ struct LiveSessionView: View {
             Spacer(minLength: 8)
             Button("Finish") { showFinish = true }
                 .font(.body.weight(.semibold))
-                .foregroundStyle(Color.accent)
+                .foregroundStyle(Color.accentText)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .padding(.horizontal, Metrics.margin)
@@ -113,7 +113,7 @@ struct LiveSessionView: View {
             Button { addingMoves = true } label: {
                 Image(systemName: "plus")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.accentText)
                     .frame(width: 32, height: 24)
                     .contentShape(Rectangle())
             }
@@ -199,7 +199,7 @@ private struct RestBanner: View {
                 Button("Skip") { model.skipRest() }
             }
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.accent)
+            .foregroundStyle(Color.accentText)
         }
         .padding(12)
         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))

@@ -132,7 +132,7 @@ struct PlanView: View {
                             Button { choosingDay = ChoosingDay(day: offset, week: week, current: session) } label: {
                                 Image(systemName: "arrow.left.arrow.right")
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Color.accent)
+                                    .foregroundStyle(Color.accentText)
                                     .frame(width: 44, height: 48)
                                     .contentShape(Rectangle())
                             }
@@ -271,7 +271,7 @@ private struct DayRow: View {
                 if canAdd {
                     Label("Add", systemImage: "plus")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.accent)
+                        .foregroundStyle(Color.accentText)
                 }
             }
         }
@@ -336,7 +336,7 @@ struct PlannedSessionDetail: View {
                                 .foregroundStyle(Color.ink)
                             Spacer()
                             Text(entry.startAt.map { $0.formatted(date: .omitted, time: .shortened) } ?? "Add a time")
-                                .foregroundStyle(Color.accent)
+                                .foregroundStyle(Color.accentText)
                         }
                         .font(.subheadline)
                         .card(padding: 14)

@@ -209,7 +209,7 @@ struct SessionsChart: View {
                     if w.score.target > 0 {
                         RuleMark(xStart: .value("Week", w.start), xEnd: .value("Week", w.start.addingTimeInterval(6 * 86_400)),
                                  y: .value("Target", w.score.target))
-                            .foregroundStyle(Color.accent)
+                            .foregroundStyle(Color.accentText)
                             .lineStyle(StrokeStyle(lineWidth: 2))
                     }
                 }
@@ -501,10 +501,10 @@ struct StrengthChart: View {
                 .accessibilityLabel("Exercise, \(current.exercise.name)")
                 Chart(current.points) { p in
                     LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
-                        .foregroundStyle(Color.accent)
+                        .foregroundStyle(Color.accentText)
                         .interpolationMethod(.monotone)
                     PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
-                        .foregroundStyle(Color.accent)
+                        .foregroundStyle(Color.accentText)
                         .symbolSize(28)
                 }
                 .chartYScale(domain: .automatic(includesZero: false))

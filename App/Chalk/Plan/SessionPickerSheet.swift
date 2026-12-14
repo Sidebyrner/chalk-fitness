@@ -180,7 +180,7 @@ struct SessionPickerRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Color.accent).frame(width: 28).padding(.top, 2)
+            Image(systemName: icon).font(.title3).foregroundStyle(Color.accentText).frame(width: 28).padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                 if !detail.isEmpty {

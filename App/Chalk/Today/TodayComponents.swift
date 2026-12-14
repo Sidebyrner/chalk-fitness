@@ -4,24 +4,48 @@ import ChalkKit
 
 // Pieces of Today shared with the Mac app.
 
+/// Recovery as an open arc in the band colour, the score in big numerals inside.
+/// The arc fills on first appearance.
 struct RecoveryDial: View {
     let score: Int
     let band: Band
+    var size: CGFloat = 68
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var fill: CGFloat = 0
+
+    /// The arc runs 270 degrees, open at the bottom.
+    private let sweep: CGFloat = 0.75
 
     var body: some View {
+        let width = size * 0.11
         ZStack {
-            Circle().stroke(Color.line, lineWidth: 6)
             Circle()
-                .trim(from: 0, to: CGFloat(score) / 100)
-                .stroke(band.color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+                .trim(from: 0, to: sweep)
+                .stroke(Color.line, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(135))
+            Circle()
+                .trim(from: 0, to: sweep * fill)
+                .stroke(band.color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(135))
             Text("\(score)")
-                .font(.system(size: 19, weight: .bold).monospacedDigit())
+                .font(.numerals(size * 0.38, relativeTo: .title2).monospacedDigit())
                 .foregroundStyle(Color.ink)
+                .minimumScaleFactor(0.6)
+                .offset(y: size * 0.02)
         }
-        .frame(width: 58, height: 58)
+        .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Recovery \(score) percent, \(band.rawValue)")
+        .onAppear {
+            let target = CGFloat(min(max(score, 0), 100)) / 100
+            if reduceMotion { fill = target } else {
+                withAnimation(.easeOut(duration: 0.9).delay(0.1)) { fill = target }
+            }
+        }
+        .onChange(of: score) { _, value in
+            withAnimation(Motion.gentle) { fill = CGFloat(min(max(value, 0), 100)) / 100 }
+        }
     }
 }
 
@@ -36,7 +60,7 @@ extension Band {
 }
 
 /// What changed and why (DESIGN.md section 5): a bar in the band colour, the
-/// message, and the way back.
+/// message, and the way back. Sits on a faint tile so it reads on paper and on stone.
 struct ChangeNote: View {
     let event: AdaptationEvent
     let band: Band?
@@ -44,32 +68,58 @@ struct ChangeNote: View {
 
     var body: some View {
         let parts = split(event.message)
-        VStack(alignment: .leading, spacing: 3) {
-            if event.kind == .swim {
-                Text("Pool").font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.6)
-                    .foregroundStyle(Color.swim)
+        HStack(alignment: .top, spacing: 12) {
+            Capsule()
+                .fill(event.kind == .swim ? Color.swim : band?.color ?? Color.mute)
+                .frame(width: 3)
+            VStack(alignment: .leading, spacing: 3) {
+                if event.kind == .swim {
+                    Text("Pool").font(.caption.weight(.semibold)).foregroundStyle(Color.swim)
+                }
+                Text(parts.head).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                if !parts.rest.isEmpty {
+                    Text(parts.rest).font(.footnote).foregroundStyle(Color.ink.opacity(0.75))
+                }
+                if let onUndo {
+                    Button("Do it as planned", action: onUndo)
+                        .buttonStyle(.textLink)
+                        .frame(minHeight: 36)
+                }
             }
-            Text(parts.head).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-            if !parts.rest.isEmpty {
-                Text(parts.rest).font(.subheadline).foregroundStyle(Color.ink)
-            }
-            if let onUndo {
-                Button("Do it as planned", action: onUndo)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accent)
-                    .frame(minHeight: 36)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.leading, 12)
-        .overlay(alignment: .leading) {
-            Rectangle().fill(event.kind == .swim ? Color.swim : band?.color ?? Color.line).frame(width: 3)
-        }
-        .padding(.bottom, 16)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(12)
+        .background(Color.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.bottom, 10)
     }
 
     /// The first sentence is the headline.
     private func split(_ text: String) -> (head: String, rest: String) {
         guard let range = text.range(of: ". ") else { return (text, "") }
         return (String(text[..<range.lowerBound]) + ".", String(text[range.upperBound...]))
+    }
+}
+
+/// The week as a chalk tally with its count beside it: "2 of 5".
+struct WeekTally: View {
+    let done: Int
+    let target: Int
+    var note: String? = nil
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 18) {
+            ChalkTally(done: done, target: target, color: .ink, ghost: Color.mute.opacity(0.22), height: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                (Text("\(done)").font(.numerals(34, relativeTo: .title2).monospacedDigit()).foregroundStyle(Color.ink)
+                 + Text(" of \(target)").font(.displayMedium(20, relativeTo: .title3)).foregroundStyle(Color.mute))
+                    .contentTransition(.numericText())
+                Text(note ?? "planned sessions done")
+                    .font(.footnote).foregroundStyle(Color.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

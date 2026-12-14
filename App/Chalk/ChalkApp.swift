@@ -32,7 +32,7 @@ struct ChalkApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .tint(.accent)
+                .tint(Color.accentText)
         }
         .modelContainer(container)
         .onChange(of: scenePhase) { _, phase in

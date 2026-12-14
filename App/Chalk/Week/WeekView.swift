@@ -306,7 +306,7 @@ struct WeekView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Image(systemName: "arrow.up.right")
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(Color.accent)
+                            .foregroundStyle(Color.accentText)
                             .accessibilityHidden(true)
                         Text(line).font(.subheadline).foregroundStyle(Color.ink)
                     }

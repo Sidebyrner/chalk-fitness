@@ -24,7 +24,7 @@ struct ChalkMacApp: App {
     var body: some Scene {
         WindowGroup("Chalk", id: "main") {
             MacRootView()
-                .tint(.accent)
+                .tint(Color.accentText)
                 .frame(minWidth: 860, minHeight: 560)
         }
         .modelContainer(container)
@@ -32,7 +32,7 @@ struct ChalkMacApp: App {
 
         Settings {
             MacSettingsView()
-                .tint(.accent)
+                .tint(Color.accentText)
                 .modelContainer(container)
         }
     }

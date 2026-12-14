@@ -21,12 +21,12 @@ struct StepList: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                if index > 0 { Divider().overlay(Color.line).padding(.leading, accessible ? 0 : 48) }
-                HStack(alignment: .center, spacing: 12) {
+                if index > 0 { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, accessible ? 0 : 58) }
+                HStack(alignment: .center, spacing: 14) {
                     if !accessible { thumbnail(step) }
                     row(step)
                 }
-                .padding(.vertical, 10)
+                .padding(.vertical, 12)
             }
         }
         .ruled()
@@ -35,7 +35,7 @@ struct StepList: View {
     @ViewBuilder private func thumbnail(_ step: SessionStep) -> some View {
         switch step.kind {
         case .exercise(_, let exercise):
-            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 36)
+            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 44)
         case .climb:
             symbol("figure.climbing")
         case .hang:
@@ -47,10 +47,10 @@ struct StepList: View {
 
     private func symbol(_ name: String, color: Color = .climb) -> some View {
         Image(systemName: name)
-            .font(.body)
+            .font(.title3)
             .foregroundStyle(color)
-            .frame(width: 36, height: 36)
-            .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(width: 44, height: 44)
+            .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -82,8 +82,8 @@ struct StepList: View {
                             Text("@ \(Format.rpe(rpe))")
                         }
                     }
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Color.mute)
+                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .foregroundStyle(Color.ink.opacity(0.8))
                     .fixedSize()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(setsLabel(step, planned, exercise))
@@ -173,25 +173,21 @@ struct WeekStrip: View {
     let today: Date
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 6) {
             ForEach(days) { day in
                 let isToday = day.date == today
-                VStack(spacing: 4) {
+                VStack(spacing: 7) {
                     Text(day.date.formatted(.dateTime.weekday(.narrow)))
-                        .font(.caption.weight(isToday ? .bold : .regular))
+                        .font(.caption.weight(isToday ? .heavy : .semibold))
                         .foregroundStyle(isToday ? Color.ink : Color.mute)
+                    slot(day, isToday: isToday)
                     Text(kindLabel(day))
-                        .font(.caption2)
-                        .fontWeight(day.kind == nil ? .regular : .semibold)
+                        .font(.caption2.weight(day.kind == nil ? .regular : .semibold))
                         .foregroundStyle(day.kind?.color ?? Color.mute)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    icon(day)
-                        .font(.caption2)
+                        .minimumScaleFactor(0.75)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .background(isToday ? Color.surface : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label(day, isToday: isToday))
             }
@@ -200,21 +196,45 @@ struct WeekStrip: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
+    /// A tile for the day: filled in the kind's colour with a chalk tick when done, outlined
+    /// while planned, a short dash on a rest day. Today gets a ring.
+    @ViewBuilder private func slot(_ day: Day, isToday: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        ZStack {
+            switch day.state {
+            case .done:
+                shape.fill(day.kind?.color ?? Color.good)
+                ChalkTick(on: true, color: .white, size: 18, lineWidth: 2.6)
+            case .missed:
+                shape.fill(Color.ink.opacity(0.05))
+                Capsule().fill(Color.mute.opacity(0.6)).frame(width: 12, height: 2.5)
+            case .off:
+                shape.fill(Color.ink.opacity(0.04))
+            case .pending:
+                if let kind = day.kind {
+                    shape.fill(kind.color.opacity(0.1))
+                    shape.strokeBorder(kind.color.opacity(0.55), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                } else {
+                    shape.fill(Color.ink.opacity(0.04))
+                    Capsule().fill(Color.mute.opacity(0.35)).frame(width: 10, height: 2.5)
+                }
+            }
+        }
+        .frame(height: 40)
+        .padding(3)
+        .overlay {
+            if isToday {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.ink, lineWidth: 1.5)
+            }
+        }
+    }
+
     private func kindLabel(_ day: Day) -> String {
         if let kind = day.kind { return kind.label }
         switch day.state {
         case .missed: return "Missed"
         case .off: return "Off"
         default: return "Rest"
-        }
-    }
-
-    @ViewBuilder private func icon(_ day: Day) -> some View {
-        switch day.state {
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good)
-        case .missed: Image(systemName: "minus.circle").foregroundStyle(Color.mute)
-        case .off: Image(systemName: "circle").foregroundStyle(Color.clear)
-        case .pending: Image(systemName: "circle").foregroundStyle(day.kind.map { $0.color.opacity(0.5) } ?? Color.clear)
         }
     }
 
@@ -261,15 +281,26 @@ struct BlockLine: View {
 
     var body: some View {
         let p = state.position
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 10) {
+                Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                    ForEach(0..<max(p.length, 1), id: \.self) { week in
+                        Capsule()
+                            .fill(week < p.week ? Color.ink.opacity(0.55) : week == p.week ? Color.accent : Color.line)
+                            .frame(width: week == p.week ? 22 : 12, height: 5)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
             if let event = state.forcedBy {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(event.message).font(.subheadline).foregroundStyle(Color.mute)
                     if let onUndo {
                         Button("Undo") { onUndo(event) }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                            .buttonStyle(.textLink)
                     }
                 }
             } else {

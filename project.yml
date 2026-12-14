@@ -52,7 +52,7 @@ targets:
           It never writes to Health.
         NSHealthUpdateUsageDescription: >-
           Chalk does not write to Apple Health.
-        UIAppFonts: [BricolageGrotesque-SemiBold.ttf]
+        UIAppFonts: [BricolageGrotesque-SemiBold.ttf, BricolageGrotesque-ExtraBold.ttf, BricolageGrotesque-Bold.ttf, BricolageGrotesque-Medium.ttf, BricolageGrotesqueCondensed-ExtraBold.ttf]
         UIBackgroundModes: [fetch]
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [co.connor.chalk.refresh]
@@ -72,9 +72,7 @@ targets:
     platform: iOS
     sources:
       - App/ChalkWidgets
-      - path: App/Shared
-        excludes:
-          - Fonts
+      - App/Shared
     dependencies:
       - sdk: WidgetKit.framework
       - sdk: SwiftUI.framework
@@ -86,6 +84,7 @@ targets:
       path: App/ChalkWidgets/Info.plist
       properties:
         CFBundleDisplayName: Chalk
+        UIAppFonts: [BricolageGrotesque-SemiBold.ttf, BricolageGrotesque-ExtraBold.ttf, BricolageGrotesque-Bold.ttf, BricolageGrotesque-Medium.ttf, BricolageGrotesqueCondensed-ExtraBold.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

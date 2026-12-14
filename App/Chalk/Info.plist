@@ -38,6 +38,10 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>BricolageGrotesque-SemiBold.ttf</string>
+		<string>BricolageGrotesque-ExtraBold.ttf</string>
+		<string>BricolageGrotesque-Bold.ttf</string>
+		<string>BricolageGrotesque-Medium.ttf</string>
+		<string>BricolageGrotesqueCondensed-ExtraBold.ttf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

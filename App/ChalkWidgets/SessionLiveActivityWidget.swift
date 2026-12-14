@@ -35,7 +35,7 @@ struct SessionLiveActivityWidget: Widget {
                             }
                             if let next = context.state.next {
                                 Text([next, context.state.plates].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentText)
                                     .lineLimit(1).minimumScaleFactor(0.75)
                             }
                         }
@@ -43,7 +43,7 @@ struct SessionLiveActivityWidget: Widget {
                         if let end = context.state.restEndsAt, end > .now {
                             Text(timerInterval: Date.now...end, countsDown: true)
                                 .font(.title2.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(Color.accent)
+                                .foregroundStyle(Color.accentText)
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: 90, alignment: .trailing)
                         }
@@ -56,16 +56,16 @@ struct SessionLiveActivityWidget: Widget {
                 }
             } compactLeading: {
                 Image(systemName: "figure.strengthtraining.traditional")
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.accentText)
                     .accessibilityLabel(context.attributes.sessionName)
             } compactTrailing: {
                 RestTimer(state: context.state, startedAt: context.attributes.startedAt)
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.accentText)
                     .frame(maxWidth: 52)
             } minimal: {
                 Image(systemName: context.state.restEndsAt == nil ? "figure.strengthtraining.traditional" : "timer")
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.accentText)
             }
         }
     }
@@ -113,7 +113,7 @@ private struct LockScreenView: View {
                         Text(state.progress).font(.subheadline).foregroundStyle(Color.ink)
                     }
                     if let next = state.next {
-                        Text(next).font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                        Text(next).font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentText)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     if let plates = state.plates {
@@ -126,7 +126,7 @@ private struct LockScreenView: View {
                         Text("Rest").font(.caption.weight(.semibold)).foregroundStyle(Color.mute)
                         Text(timerInterval: Date.now...end, countsDown: true)
                             .font(.title.weight(.bold).monospacedDigit())
-                            .foregroundStyle(Color.accent)
+                            .foregroundStyle(Color.accentText)
                             .multilineTextAlignment(.trailing)
                             .frame(minWidth: 80, alignment: .trailing)
                     }

@@ -139,7 +139,7 @@ struct ExerciseStepView: View {
             Button { showingHow = true } label: {
                 HStack(spacing: 10) {
                     MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 40)
-                    Text("How it's done").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
+                    Text("How it's done").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentText)
                 }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -154,7 +154,7 @@ struct ExerciseStepView: View {
                     }
                 }
             } label: {
-                Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(Color.accent)
+                Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(Color.accentText)
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Change this move")
@@ -173,7 +173,7 @@ struct ExerciseStepView: View {
                          : "Swapped from \(original.name).")
                     Button("Use the original") { model.swap(step, to: nil) }
                         .fontWeight(.semibold)
-                        .foregroundStyle(Color.accent)
+                        .foregroundStyle(Color.accentText)
                 }
                 .font(.subheadline)
                 .foregroundStyle(Color.mute)
@@ -297,7 +297,7 @@ private struct BestYetLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "arrow.up.right").font(.subheadline.weight(.bold)).foregroundStyle(Color.accent)
+            Image(systemName: "arrow.up.right").font(.subheadline.weight(.bold)).foregroundStyle(Color.accentText)
             Text(text).font(.subheadline.weight(.semibold))
         }
         .foregroundStyle(Color.ink)

@@ -136,7 +136,7 @@ struct PoolStepView: View {
                         withAnimation(.snappy) { openDrill = openDrill == block.id ? nil : block.id }
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accent)
+                    .foregroundStyle(Color.accentText)
                     .frame(minHeight: 44)
                     if openDrill == block.id {
                         SwimDrillCard(drill: drill)

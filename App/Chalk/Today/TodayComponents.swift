@@ -66,8 +66,14 @@ struct ChangeNote: View {
     let band: Band?
     let onUndo: (() -> Void)?
 
+    @State private var expanded = false
+
+    /// Long notes open to their first sentence; the rest is a tap away.
+    private var long: Bool { event.message.count > 110 }
+
     var body: some View {
         let parts = split(event.message)
+        let open = expanded || !long
         HStack(alignment: .top, spacing: 12) {
             Capsule()
                 .fill(event.kind == .swim ? Color.swim : band?.color ?? Color.mute)
@@ -77,13 +83,32 @@ struct ChangeNote: View {
                     Text("Pool").font(.caption.weight(.semibold)).foregroundStyle(Color.swim)
                 }
                 Text(parts.head).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                if !parts.rest.isEmpty {
+                    .lineLimit(open ? nil : 2)
+                if !parts.rest.isEmpty, open {
                     Text(parts.rest).font(.footnote).foregroundStyle(Color.ink.opacity(0.75))
+                        .transition(.opacity)
                 }
-                if let onUndo {
-                    Button("Do it as planned", action: onUndo)
-                        .buttonStyle(.textLink)
-                        .frame(minHeight: 36)
+                if long || onUndo != nil {
+                    HStack(spacing: 16) {
+                        if let onUndo {
+                            Button("Do it as planned", action: onUndo)
+                                .buttonStyle(.textLink)
+                        }
+                        if long {
+                            Button {
+                                withAnimation(Motion.snappy) { expanded.toggle() }
+                            } label: {
+                                Label(expanded ? "Less" : "More", systemImage: expanded ? "chevron.up" : "chevron.down")
+                                    .labelStyle(.titleAndIcon)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(Color.mute)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(expanded ? "Show less" : "Show the whole note")
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

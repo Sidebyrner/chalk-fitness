@@ -26,16 +26,16 @@ struct StartOtherSheet: View {
             List {
                 Section {
                     Button { picking = true } label: {
-                        row("Pick the moves", "Sets and reps fill in from last time.", icon: "figure.strengthtraining.traditional")
+                        row("Pick the moves", "Sets and reps fill in from last time.", icon: "figure.strengthtraining.traditional", tint: Color.lift)
                     }
                     Button { onChoose(.empty) } label: {
-                        row("Start empty", "Add moves as you go.", icon: "plus.circle")
+                        row("Start empty", "Add moves as you go.", icon: "plus", tint: Color.ink)
                     }
                     Button { onChoose(.openClimbing) } label: {
-                        row("Open climbing", "Climb what you like and log each climb.", icon: "mountain.2")
+                        row("Open climbing", "Climb what you like and log each climb.", icon: "figure.climbing", tint: Color.climb)
                     }
                     Button { onChoose(.swim) } label: {
-                        row("Swim", "Log each set, or just the distance.", icon: "figure.pool.swim")
+                        row("Swim", "Log each set, or just the distance.", icon: "figure.pool.swim", tint: Color.swim)
                     }
                 }
                 .listRowBackground(Color.surface)
@@ -43,12 +43,14 @@ struct StartOtherSheet: View {
                 let sessions = store.startableSessions()
                 let days = sessions.filter { $0.dayOffset != nil }
                 if !days.isEmpty {
-                    Section("This week's sessions") {
+                    Section {
                         ForEach(days) { session in
                             Button { onChoose(.session(session)) } label: {
-                                row(session.name, when(session), icon: nil)
+                                row(session.name, when(session), icon: session.kind.symbol, tint: session.kind.color)
                             }
                         }
+                    } header: {
+                        header("This week")
                     }
                     .listRowBackground(Color.surface)
                 }
@@ -59,11 +61,11 @@ struct StartOtherSheet: View {
                     Section {
                         ForEach(group.sessions) { session in
                             Button { onChoose(.session(session)) } label: {
-                                row(session.name, routineLine(session), icon: nil, minutes: session.estimatedMinutes)
+                                row(session.name, routineLine(session), icon: session.kind.symbol, tint: session.kind.color, minutes: session.estimatedMinutes)
                             }
                         }
                     } header: {
-                        Text(Self.heading(for: group.place))
+                        header(Self.heading(for: group.place))
                     } footer: {
                         if group.place == groups.last?.place {
                             Text("Routines sit in your plan without a day. Give one a day in the plan editor to schedule it.")
@@ -117,11 +119,23 @@ struct StartOtherSheet: View {
         return "\(day), \(Format.minutes(session.estimatedMinutes))"
     }
 
-    private func row(_ title: String, _ detail: String, icon: String?, minutes: Int? = nil) -> some View {
-        HStack(spacing: 12) {
-            if let icon {
-                Image(systemName: icon).font(.title3).foregroundStyle(Color.accentText).frame(width: 28)
-            }
+    private func header(_ text: String) -> some View {
+        Text(text)
+            .font(.displayBold(19, relativeTo: .headline))
+            .foregroundStyle(Color.ink)
+            .textCase(nil)
+            .padding(.bottom, 2)
+    }
+
+    /// A tile in the kind's colour, the name, what it is, and the minutes in numerals.
+    private func row(_ title: String, _ detail: String, icon: String, tint: Color, minutes: Int? = nil) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 40)
+                .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                 Text(detail).font(.footnote).foregroundStyle(Color.mute)
@@ -129,10 +143,11 @@ struct StartOtherSheet: View {
             Spacer(minLength: 8)
             if let minutes {
                 Text(Format.minutes(minutes))
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(Color.mute)
+                    .font(.numerals(17, relativeTo: .subheadline))
+                    .foregroundStyle(Color.ink.opacity(0.75))
             }
         }
+        .padding(.vertical, 4)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)

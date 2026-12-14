@@ -25,7 +25,7 @@ struct MacPlanView: View {
             }
             .frame(minWidth: 340, idealWidth: 380, maxWidth: 440)
 
-            Divider()
+            Rectangle().fill(Color.line).frame(width: 1)
 
             NavigationStack(path: $rightPath) {
                 Group {
@@ -33,11 +33,8 @@ struct MacPlanView: View {
                         SessionEditorView(session: session)
                             .id(session.id)
                     } else {
-                        ContentUnavailableView("Choose a session",
-                                               systemImage: "list.bullet.rectangle",
-                                               description: Text("Pick a session on the left to edit its blocks and exercises."))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .screenBackground()
+                        MacEmptyState(title: "Choose a session", symbol: "list.bullet.rectangle",
+                                      message: "Pick a session on the left to edit its blocks and exercises.")
                     }
                 }
                 .navigationDestination(for: EditBlock.self) { target in

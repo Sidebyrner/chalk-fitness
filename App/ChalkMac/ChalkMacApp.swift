@@ -27,6 +27,7 @@ struct ChalkMacApp: App {
                 .tint(Color.accentText)
                 .frame(minWidth: 860, minHeight: 560)
         }
+        .defaultSize(width: 1280, height: 860)
         .modelContainer(container)
         .commands { MacCommands() }
 

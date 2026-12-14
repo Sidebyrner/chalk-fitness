@@ -149,10 +149,10 @@ struct WeekView: View {
         let s = score
         let columns = typeSize.isAccessibilitySize ? 2 : 4
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns), alignment: .leading, spacing: 14) {
-            StatTile(value: "\(s.done)", suffix: " / \(s.target)", label: "Planned sessions done")
+            StatTile(value: "\(s.done)", suffix: " / \(s.target)", label: "Done")
             StatTile(value: "\(Int((s.adherence * 100).rounded()))%", suffix: nil,
-                     label: s.target == s.planned ? "Of the plan" : "Of the adjusted plan")
-            StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes trained")
+                     label: s.target == s.planned ? "Of the plan" : "Of the eased plan")
+            StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes")
             if isCurrent {
                 StatTile(value: "\(Stats(store: store).streak())", suffix: nil, label: "Day streak")
             } else {
@@ -175,7 +175,9 @@ struct WeekView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(day.formatted(.dateTime.weekday(.abbreviated)))
                         .font(.subheadline.weight(.bold))
-                        .frame(width: 40, alignment: .leading)
+                        // Never broken over two lines; at large sizes the row just gets wider.
+                        .fixedSize()
+                        .frame(minWidth: 40, alignment: .leading)
                         .overlay(alignment: .leading) {
                             if let kind = planned.compactMap({ store.plannedSession($0.plannedSessionId)?.kind }).first {
                                 KindMark(kind: kind, height: 16).offset(x: -10)

@@ -223,13 +223,13 @@ struct WeekView: View {
 
     // MARK: Figures
 
-    /// The four measures as big numerals with small labels, no boxes.
+    /// The other measures as big numerals with small labels, no boxes. Sessions done is
+    /// the hero's title and tally, so it is not repeated here.
     private var figures: some View {
         let s = score
-        let columns = typeSize.isAccessibilitySize ? 2 : 4
+        let columns = typeSize.isAccessibilitySize ? 2 : 3
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns),
                          alignment: .leading, spacing: 18) {
-            StatTile(value: "\(s.done)", suffix: " of \(s.target)", label: "Done")
             StatTile(value: "\(Int((s.adherence * 100).rounded()))", suffix: "%",
                      label: s.target == s.planned ? "Of the plan" : "Of the eased plan")
             StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes")
@@ -323,12 +323,18 @@ struct WeekView: View {
     private func doneText(_ done: [WorkoutLog], other: [Stats.Imported], planned: [ScheduledSession], isFuture: Bool) -> String {
         if !done.isEmpty || !other.isEmpty {
             let plannedNames = Set(planned.compactMap { store.plannedSession($0.plannedSessionId)?.name })
-            let logged = done.map { log in
+            // What answered the plan leads; extras follow, and a log with no time
+            // (a swim logged by distance) shows without "0 min".
+            let answered: (WorkoutLog) -> Bool = { $0.isMinimum || plannedNames.contains($0.name) }
+            let ordered = done.filter(answered) + done.filter { !answered($0) }
+            let logged = ordered.map { log in
                 let what = log.isMinimum ? "Minimum" : (plannedNames.contains(log.name) ? "Done" : log.name)
-                return "\(what), \(Format.minutes(log.minutes))"
+                return log.minutes > 0 ? "\(what), \(Format.minutes(log.minutes))" : what
             }
-            let imported = other.map { "\(Sports.label($0.sport)), \(Format.minutes($0.minutes))" }
-            var text = (logged + imported).joined(separator: "; ")
+            let imported = other.map { $0.minutes > 0 ? "\(Sports.label($0.sport)), \(Format.minutes($0.minutes))" : Sports.label($0.sport) }
+            let all = logged + imported
+            var text = all.prefix(2).joined(separator: "; ")
+            if all.count > 2 { text += ", and \(all.count - 2) more" }
             if done.isEmpty, planned.contains(where: { $0.status == .missed }) { text = "Missed. " + text }
             return text
         }

@@ -266,17 +266,22 @@ struct WeekView: View {
         let status = doneText(done, other: other, planned: planned, isFuture: day > today)
         let isToday = day == today
         return HStack(alignment: .center, spacing: 14) {
-            VStack(spacing: 0) {
-                Text(isToday ? "Today" : day.formatted(.dateTime.weekday(.abbreviated)))
-                    .font(.caption.weight(isToday ? .bold : .semibold))
-                    .foregroundStyle(isToday ? Color.ink : Color.mute)
+            VStack(alignment: .leading, spacing: 0) {
+                // Every day reads the same; today is marked by an amber dot and ink.
+                HStack(spacing: 4) {
+                    Text(day.formatted(.dateTime.weekday(.abbreviated)))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(isToday ? Color.ink : Color.mute)
+                    if isToday { Circle().fill(Color.accent).frame(width: 5, height: 5) }
+                }
+                .accessibilityLabel(isToday ? "Today" : day.formatted(.dateTime.weekday(.wide)))
                 Text(day.formatted(.dateTime.day()))
                     .font(.numerals(26, relativeTo: .title2).monospacedDigit())
                     .foregroundStyle(day > today ? Color.ink.opacity(0.55) : Color.ink)
             }
             // Never broken over two lines; at large sizes the column just gets wider.
             .fixedSize()
-            .frame(minWidth: 44)
+            .frame(minWidth: 44, alignment: .leading)
             Group {
                 if let kind { KindMark(kind: kind, height: 34) }
                 else { Capsule().fill(Color.line).frame(width: 4, height: 34) }

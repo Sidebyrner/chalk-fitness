@@ -278,14 +278,19 @@ extension WeekStrip {
 struct BlockLine: View {
     let state: BlockState
     var onUndo: ((AdaptationEvent) -> Void)?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let p = state.position
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 10) {
+            layout {
                 Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                Spacer(minLength: 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 HStack(spacing: 4) {
                     ForEach(0..<max(p.length, 1), id: \.self) { week in
                         Capsule()

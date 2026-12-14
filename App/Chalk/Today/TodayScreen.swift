@@ -246,7 +246,7 @@ struct TodayView: View {
                 ZStack {
                     Circle()
                         .trim(from: 0, to: 0.75)
-                        .stroke(Color.line, style: StrokeStyle(lineWidth: 7, lineCap: .round, dash: [1, 9]))
+                        .stroke(Color.line, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(135))
                     Image(systemName: "plus").font(.headline).foregroundStyle(Color.mute)
                 }
@@ -501,7 +501,7 @@ struct TodayView: View {
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(Color.ink.opacity(0.08), in: Capsule())
             heroBody(title: log.name, detail: nil, figure: heroFigure(kind: store.liveSession(for: log).kind, steps: store.steps(forLog: log)))
-            (Text("Started ") + Text(log.startedAt, style: .relative) + Text(" ago."))
+            TimelineView(.everyMinute) { ctx in Text("Started \(Format.startedAgo(log.startedAt, now: ctx.date)).") }
                 .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute)
                 .padding(.top, 6)
                 .padding(.bottom, 18)

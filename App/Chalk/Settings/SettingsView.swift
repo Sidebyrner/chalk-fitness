@@ -192,11 +192,12 @@ struct SettingsView: View {
                     .foregroundStyle(Color.ink)
                     .accessibilityAddTraits(.isHeader)
                 ChalkStroke(start: CGPoint(x: 0, y: 0.5), end: CGPoint(x: 1, y: 0.4), seed: 11, bow: 0.06)
-                    .stroke(Color.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(Color.ink.opacity(0.18), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .frame(width: 92, height: 8)
                     .accessibilityHidden(true)
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+            .padding(.top, 8)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
         }
     }

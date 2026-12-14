@@ -39,7 +39,7 @@ extension Color {
 
     /// Session kinds. Text-safe on paper in both modes, vivid enough to fill a mark.
     static let lift = Color(light: 0x6A4BD8, dark: 0xA890FF)
-    static let climb = Color(light: 0x08766A, dark: 0x3CCDB8)
+    static let climb = Color(light: 0x066B60, dark: 0x3CCDB8)
     static let mobility = Color(light: 0x776033, dark: 0xCDB78A)
     static let swim = Color(light: 0x2B5FD9, dark: 0x7AA2FF)
     /// The glow on the muscles a move figure works. Only used there.

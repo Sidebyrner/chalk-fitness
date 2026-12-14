@@ -130,7 +130,7 @@ extension SwimLog {
 
 enum SwimText {
     /// "1,000 m".
-    static func metres(_ m: Int) -> String { "\(m.formatted(.number.grouping(.automatic))) m" }
+    static func metres(_ m: Int) -> String { "\(m.formatted(.number.grouping(.automatic)))\u{00A0}m" }
 
     /// "8:40" from seconds, or nil.
     static func time(_ seconds: Int?) -> String? { seconds.map { SwimPace.format(Double($0)) } }

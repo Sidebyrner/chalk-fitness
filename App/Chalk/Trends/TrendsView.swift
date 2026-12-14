@@ -42,8 +42,15 @@ struct TrendsView: View {
                     .entrance(0)
 
                     // The hero: how often you train, on stone.
-                    SessionsChart(data: data, onStone: true)
-                        .stone(glow: Glow.rest)
+                    // Stone only once the chart has weeks to show; before that it is a quiet card.
+                    Group {
+                        if SessionsChart.hasHistory(data) {
+                            SessionsChart(data: data, onStone: true)
+                                .stone(glow: Glow.rest)
+                        } else {
+                            SessionsChart(data: data).card()
+                        }
+                    }
                         .padding(.top, 24)
                         .entrance(1)
 
@@ -298,7 +305,8 @@ struct SessionsChart: View {
     @State private var hovered: Date?
 
     var body: some View {
-        TrendSection(eyebrow: "Sessions each week", finding: finding, hero: onStone) {
+        TrendSection(eyebrow: "Sessions each week", finding: finding,
+                     waiting: !Self.hasHistory(data), hero: onStone) {
             Chart {
                 ForEach(data.weeks) { w in
                     BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.done), width: TrendStyle.barWidth)
@@ -333,9 +341,15 @@ struct SessionsChart: View {
         }
     }
 
+    static func pastWeeks(_ data: TrendsData) -> [TrendsData.Week] {
+        Array(data.weeks.dropLast().filter { $0.score.target > 0 || $0.score.done + $0.score.imported > 0 })
+    }
+
+    static func hasHistory(_ data: TrendsData) -> Bool { pastWeeks(data).count >= 2 }
+
     private var finding: String {
-        let past = data.weeks.dropLast().filter { $0.score.target > 0 || $0.score.done + $0.score.imported > 0 }
-        guard past.count >= 2 else { return "The line is each week's target. A few weeks in, this shows how often you hit it." }
+        let past = Self.pastWeeks(data)
+        guard past.count >= 2 else { return "Fills in after a couple of weeks. The amber line is each week's target." }
         let hit = past.filter { $0.score.metTarget }.count
         let days = past.map { Double($0.score.trainingDays) }
         let avg = (TrendMath.mean(days) ?? 0).formatted(.number.precision(.fractionLength(1)))
@@ -348,7 +362,7 @@ struct AdherenceChart: View {
     @State private var hovered: Date?
 
     var body: some View {
-        TrendSection(eyebrow: "Adherence and recovery", finding: finding) {
+        TrendSection(eyebrow: "Adherence and recovery", finding: finding, waiting: !comparable) {
             Chart {
                 ForEach(data.weeks.filter { $0.score.target > 0 }) { w in
                     BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", (w.score.adherence * 100).rounded()), width: TrendStyle.barWidth)
@@ -386,12 +400,18 @@ struct AdherenceChart: View {
         }
     }
 
-    private var finding: String {
-        let split = TrendMath.adherenceByRecovery(
+    private var split: TrendMath.RecoverySplit {
+        TrendMath.adherenceByRecovery(
             data.weeks.dropLast().map { .init(adherence: $0.score.adherence, target: $0.score.target, averageRecovery: $0.averageRecovery) },
             threshold: data.greenMin)
+    }
+
+    private var comparable: Bool { split.isComparable && split.above != nil && split.below != nil }
+
+    private var finding: String {
+        let split = self.split
         guard split.isComparable, let above = split.above, let below = split.below else {
-            return "Once there are a few weeks on each side of \(data.greenMin)% recovery, this compares how much of the plan you do in each."
+            return "Fills in once you have a few weeks above and below \(data.greenMin)% recovery."
         }
         let a = Int((above * 100).rounded()), b = Int((below * 100).rounded())
         if abs(a - b) < 5 {

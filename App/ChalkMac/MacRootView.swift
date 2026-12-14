@@ -53,6 +53,7 @@ struct MacRootView: View {
                 }
             }
             .listStyle(.sidebar)
+            .tint(Color.accent)
             .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 250)
             .safeAreaInset(edge: .top, spacing: 0) { SidebarWordmark() }
             .safeAreaInset(edge: .bottom, spacing: 0) { SyncStatusLine(sync: sync) }

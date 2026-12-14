@@ -12,6 +12,17 @@ import UIKit
 // MARK: Formatting
 
 enum Format {
+    /// "a moment ago", "14 minutes ago", "1 h 5 min ago": whole minutes, no ticking seconds.
+    static func startedAgo(_ start: Date, now: Date) -> String {
+        let m = max(0, Int(now.timeIntervalSince(start) / 60))
+        switch m {
+        case 0: return "a moment ago"
+        case 1: return "a minute ago"
+        case ..<60: return "\(m) minutes ago"
+        default: return "\(hoursMinutes(Double(m) / 60)) ago"
+        }
+    }
+
     static func weight(_ lb: Double) -> String {
         lb == lb.rounded() ? String(Int(lb)) : String(format: "%.1f", lb)
     }

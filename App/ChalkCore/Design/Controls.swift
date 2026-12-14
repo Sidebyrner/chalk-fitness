@@ -165,10 +165,12 @@ struct PillPicker<Value: Hashable>: View {
                 Button(label(option)) {
                     withAnimation(Motion.snappy) { selection = option }
                 }
+                .buttonStyle(.plain)
                 .font(.subheadline.weight(selected ? .semibold : .medium))
                 .foregroundStyle(selected ? Color.paper : Color.ink)
                 .padding(.horizontal, 14)
-                .frame(minHeight: 38)
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
                 .background(selected ? Color.ink : Color.tint, in: Capsule())
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }

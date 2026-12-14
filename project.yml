@@ -125,6 +125,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.connor.chalk.mac
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         PRODUCT_NAME: Chalk
         MACOSX_DEPLOYMENT_TARGET: "15.0"
     info:

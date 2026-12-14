@@ -104,7 +104,7 @@ struct ChalkTally: View {
                     .trim(from: 0, to: isDone ? (index < shown || !animated ? 1 : 0) : 1)
                     .stroke(isDone ? color : ghost,
                             style: StrokeStyle(lineWidth: isDone ? lineWidth : lineWidth * 0.7, lineCap: .round, lineJoin: .round))
-                    .opacity(isDone ? 0.94 : 1)
+                    .opacity(isDone ? 0.94 : 0.55)
             }
         }
         .frame(width: width, height: height)

@@ -31,7 +31,7 @@ struct PlanEditorView: View {
                             SessionRow(session: minimum, day: nil, isMinimum: true)
                         }
                     } header: {
-                        Text("When you're short on time")
+                        PlanFormHeader("When you're short on time")
                     } footer: {
                         Text("The shoulder block follows the prehab stage you're on.")
                     }
@@ -67,19 +67,36 @@ struct PlanEditorView: View {
     private func blockSection(_ plan: Plan) -> some View {
         let phases = plan.phases
         return Section {
+            if let position = store.blockState(on: .now)?.position {
+                HStack(spacing: 10) {
+                    Text("Week \(position.week + 1) of \(position.length) now")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(Color.ink)
+                    Spacer(minLength: 8)
+                    PlanWeekCapsules(week: position.week, length: position.length)
+                }
+                .touchHeight()
+                .accessibilityElement(children: .combine)
+            }
             ForEach(Array(phases.enumerated()), id: \.offset) { i, phase in
                 Picker("Week \(i + 1)", selection: Binding(get: { phase }, set: { setPhase(plan, at: i, to: $0) })) {
                     ForEach(Phase.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+                .touchHeight()
             }
             HStack {
                 Button("Add a week") { setPhases(plan, phases + [.build]) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentText)
                     .disabled(phases.count >= 12)
                 Spacer()
                 Button("Remove the last", role: .destructive) { setPhases(plan, Array(phases.dropLast())) }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.bad)
                     .disabled(phases.count <= 1)
             }
             .buttonStyle(.borderless)
+            .touchHeight()
             DatePicker("Counts from", selection: Binding(
                 get: { plan.blockStart ?? plan.startDate },
                 set: { date in
@@ -90,7 +107,7 @@ struct PlanEditorView: View {
                       prompt: Text("Preseason: legs and mobility"), axis: .vertical)
                 .lineLimit(1...4)
         } header: {
-            Text("Training block")
+            PlanFormHeader("Training block")
         } footer: {
             Text("Building: as written, the weight climbs when you earn it. Intensifying: main lifts a half RPE harder. Deload: half the sets, same weight. Maintaining: one fewer leg accessory set, for riding season. Sessions are never rewritten; Today says what each week changes.")
         }
@@ -110,9 +127,11 @@ struct PlanEditorView: View {
     }
 
     private func planSection(_ plan: Plan) -> some View {
-        Section("Plan") {
+        Section {
             TextField("Name", text: store.binding(plan, \.name))
             TextField("Goal", text: store.binding(plan, \.goal), axis: .vertical)
+        } header: {
+            PlanFormHeader("Plan")
         }
         .listRowBackground(Color.surface)
     }
@@ -130,7 +149,7 @@ struct PlanEditorView: View {
                 .touchHeight()
             }
         } header: {
-            Text("Weekly split")
+            PlanFormHeader("Weekly split")
         } footer: {
             Text("Choosing a session for a day swaps it with the one that was there. This week's schedule follows; sessions you've done stay as they are.")
         }
@@ -147,13 +166,16 @@ struct PlanEditorView: View {
                     Button("Delete", role: .destructive) { pendingDelete = session }
                 }
             }
-            Button("Add a session") {
+            Button {
                 let session = store.addSession(toWeek: week.id, day: nil)
                 if let open { open(session.id) } else { path.append(EditSession(id: session.id)) }
+            } label: {
+                PlanAddLabel(text: "Add a session")
             }
+            .buttonStyle(.plain)
             .touchHeight()
         } header: {
-            Text("Sessions")
+            PlanFormHeader("Sessions")
         } footer: {
             Text("A new session sits off the week until you give it a day.")
         }
@@ -218,14 +240,16 @@ private struct SessionRow: View {
     let isMinimum: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            KindMark(kind: session.kind, height: 30)
+        HStack(spacing: 12) {
+            PlanKindTile(kind: session.kind, size: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                Text(session.name.isEmpty ? "Session" : session.name)
+                    .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                 Text(subtitle).font(.footnote).foregroundStyle(Color.mute)
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {

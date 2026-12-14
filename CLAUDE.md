@@ -25,7 +25,7 @@ A personal iOS app (with a Mac companion) that keeps one person consistent with 
 
 **Private context.** Personal details (job, injury history, time zone) live in `CLAUDE.local.md`, which is gitignored. Read it if it exists.
 
-**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). What it's like to use the app, and what got in the way, goes in `docs/FIELD_NOTES.md`: read it before changing the app, and turn open notes into fixes or Ship Log backlog items. The evidence and planning rules behind the climbing routines are in `docs/CLIMBING.md`. The step 1 mock is `mock/chalk.html`.
+**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). What it's like to use the app, and what got in the way, goes in `docs/FIELD_NOTES.md`: read it before changing the app, and turn open notes into fixes or Ship Log backlog items. The evidence and planning rules behind the climbing routines are in `docs/CLIMBING.md`, and behind the swimming track in `docs/SWIMMING.md`. The step 1 mock is `mock/chalk.html`.
 
 ---
 
@@ -60,7 +60,7 @@ Prototype-first, five files, then phases.
 | Strava | Activities: runs, rides, anything recorded there | Server (OAuth and polling) |
 | Planner MCP | Calendar blocks. Chalk never calls it; Claude does, then calls Chalk's `schedule_session` | Claude |
 
-Running, cycling, snowboarding and other sports are imported and count toward consistency. They are not programmed in v1.
+Running, cycling, snowboarding and other sports are imported and count toward consistency. They are not programmed in v1. Swimming is the one exception: it is programmed as a pool block after lifting sessions and on swim-only days (`docs/SWIMMING.md`, Phase 10).
 
 ---
 
@@ -214,11 +214,22 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [ ] Write the eight climbing routines to the real plan
 - [ ] Run a 4x4 and an open climbing session at the gym on a device
 
+### Phase 10: Swimming
+- [x] Swimming research with evidence labels, the 26 week progression and drill cards (`docs/SWIMMING.md`)
+- [ ] S0: Claude writes each week's swims into the lifting sessions' notes; Garmin and Whoop swims count as imports
+- [ ] S1: `SwimPace` (CSS, pace, validity), `SwimDrill`, swim rules W1 to W8 with vectors in `ChalkKit`
+- [ ] S2: schema version 7 (`BlockType.swim`, swim fields on `PlannedBlock`, `SwimLog`, `SessionKind.swim`), a `swim` colour token, sync, server, `upsert_session` and `log_workout` swims, `get_swim_summary`, dedup claims one activity per sport family, shared swim vectors
+- [ ] S3: "After: pool" checklist with "Done as planned", the swim edit sheet, quick entry, "Start something else → Swim", the Live Activity line, swims in History on iPhone and Mac
+- [ ] S4: W rules on Today with "what changed and why" and undo; swim trends (metres a week, longest continuous, CSS, 100 m)
+- [ ] S5: write the swim library with `routines.py` and add swim blocks to the lifting routines
+- [ ] See one swim after a leg day on a device, with the Garmin and Whoop swim merged into that log and counted once
+- [ ] Run the week 10 CSS test and see it in Trends
+
 ---
 
 ## 10. Out of scope for v1
 
-Nutrition, supplements, alcohol tracking, social or sharing, in-app AI, Apple Watch app, writing to Apple Health, programmed running or cycling plans, push notifications, EventKit access, Kilter/Moon/Tension board integration.
+Nutrition, supplements, alcohol tracking, social or sharing, in-app AI, Apple Watch app, writing to Apple Health, programmed running or cycling plans (swimming is programmed, see Phase 10), push notifications, EventKit access, Kilter/Moon/Tension board integration.
 
 ---
 

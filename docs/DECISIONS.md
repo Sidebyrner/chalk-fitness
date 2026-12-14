@@ -2,6 +2,29 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Redesign: Chalk on stone (14 December 2026)
+
+The first look read as generic: every screen the same grey page of text rows, one display weight, colour only as a 4 pt bar, and the figures shown as thumbnails. `docs/DESIGN.md` now describes the new system; these are the choices behind it.
+
+1. **What did not change.** Every flow, button and rule, the data model, adaptation, sync and the server. `MoveFigure.swift` and the bar, plate and belt drawing in `WeightPicker.swift` were not edited; figures are placed larger and on new surfaces.
+2. **One stone hero per screen.** A dark surface in both appearances, lit by a `MeshGradient` glow in the session kind's colour, with grain. Today's session, the live step, the finish sheet, the Plan block and the Trends lead use it. Only one per screen; everything else is a quieter card.
+3. **Colour.**
+   - Amber (`#E9A23B` light, `#EFAA45` dark) is the one accent, on the thing you press. Links in light mode use `accentText` (`#8A5A00`), since amber text fails contrast on paper.
+   - Session kinds became vivid enough to fill: lift violet, climb teal, swim blue, mobility sand, each with a light and dark value and a separate set for the stone glow. Light-mode `climb` was darkened to `#066B60` for 4.5:1 on paper.
+   - This replaces the S2 ultramarine `swim` (Swimming, item 12) with `#2B5FD9` light and `#7AA2FF` dark.
+   - The Mac app gets an amber `AccentColor` asset so its sidebar selection is not system blue.
+4. **Type.** Bricolage Grotesque now carries hero titles at a heavy weight and big numerals in a condensed width; body text stays the system font. One very large thing per screen.
+5. **Chalk marks.** The week's sessions are a hand-drawn tally (four upright, the fifth across), and ticks and the live progress line are strokes with round caps. Ghost strokes for what is still to do sit at 55% opacity.
+6. **Motion** stays "answer actions, don't decorate": a zoom from the Today hero into the live session, one staggered entrance per screen, rolling numbers, and haptics on start, tick, rest end and save. Reduce Motion turns them into fades. Frequent actions (ticking a set) stay quick.
+7. **Behaviour fixes found in the review round**, kept because they were small and plainly right:
+   - The live session can't be swiped away; finishing or the close button ends it.
+   - The Mac's Today follows the calendar day.
+   - The length stepper in quick entry moves by five from the logged value.
+   - Long change notes show their first sentence with More.
+   - The widget snapshot carries the session kind, so widgets colour by kind rather than guessing from the place.
+8. **How it was built.** Today and the design system first, then six parallel agents (Live, Week and Trends, Plan, Moves/History/Settings, Mac, widgets), each in its own worktree with disjoint files, then three review agents on screenshots and one fix round.
+9. **Not yet seen:** the widgets and the Live Activity on screen, haptics on a phone, and Trends hover on the Mac with a real pointer.
+
 ## Swimming (14 December 2026)
 
 Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.

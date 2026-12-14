@@ -240,7 +240,7 @@ Nutrition, supplements, alcohol tracking, social or sharing, in-app AI, Apple Wa
 3. **Adaptation runs on the phone only; deduplication on the server only; metrics on both,** checked against one shared set of test vectors.
 4. **Reminders are local only.** Revisit APNs only if stale reminders become a real problem.
 5. **No EventKit.** Planner owns the calendar.
-6. **Design:** Chalk & Slate (light) and Night Shift (dark), one voice across both.
+6. **Design:** Chalk on stone (December 2026), which replaced Chalk & Slate and Night Shift. See `docs/DESIGN.md` and `docs/DECISIONS.md`.
 7. **Open:** whether Nocturne's training section is retired once Chalk reaches Phase 2.
 
 ---

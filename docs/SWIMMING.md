@@ -220,9 +220,9 @@ These are text cards in the app: what each is for, three cues, and when to stop.
 | Breaststroke arms with flutter kick | A gentle change of stroke | Small pull in front of the shoulders; no wide sweep; easy flutter kick | The pull goes wide behind the shoulders |
 | Kick with the board | Leg fitness, a break for the arms | Hold the board's far end lightly; kick from the hips; breathe forward or use the snorkel | The arms-forward position aches |
 
-## 9. How the app adapts a swim (proposed)
+## 9. How the app adapts a swim
 
-The swim rules run after the host session's recovery rules (`ADAPTATION.md` §4). They're described here so you can see what's planned. They aren't built yet; they'll move into `ADAPTATION.md` once they are.
+The swim rules run after the host session's recovery rules. The full rules and test vectors are in `ADAPTATION.md` §14. They're built in ChalkKit (`SwimRules`), and Today will show them in S4.
 
 - **W1 Green:** the swim is done as written.
 - **W2 Yellow:**

@@ -1,0 +1,51 @@
+{
+  "about": "Swim pace and progress numbers both ChalkKit (SwimPace, SwimProgress) and the server must agree on. SWIMMING.md sections 2 and 6. CSS is (400 time - 200 time) / 2 seconds per 100 m, and only valid when the 400 is slower than twice the 200.",
+  "css": [
+    { "t400": 520, "t200": 240, "expect": 140 },
+    { "t400": 400, "t200": 190, "expect": 105 },
+    { "t400": 600, "t200": 285.5, "expect": 157.25 },
+    { "t400": 480, "t200": 240, "expect": null },
+    { "t400": 450, "t200": 240, "expect": null },
+    { "t400": 520, "t200": 0, "expect": null }
+  ],
+  "per100": [
+    { "distanceM": 100, "seconds": 125, "expect": 125 },
+    { "distanceM": 400, "seconds": 560, "expect": 140 },
+    { "distanceM": 1500, "seconds": 2250, "expect": 150 },
+    { "distanceM": 0, "seconds": 60, "expect": null },
+    { "distanceM": 100, "seconds": 0, "expect": null }
+  ],
+  "format": [
+    { "seconds": 140, "expect": "2:20" },
+    { "seconds": 65.4, "expect": "1:05" },
+    { "seconds": 59.6, "expect": "1:00" }
+  ],
+  "progress": [
+    {
+      "entries": [
+        { "day": "2026-12-15", "reps": 1, "distanceM": 200 },
+        { "day": "2026-12-15", "reps": 6, "distanceM": 50 },
+        { "day": "2026-12-17", "reps": 1, "distanceM": 300 },
+        { "day": "2026-12-17", "reps": 4, "distanceM": 100, "continuous": false }
+      ],
+      "expectMetres": 1200,
+      "expectLongest": 300
+    },
+    {
+      "entries": [
+        { "day": "2027-04-30", "reps": 1, "distanceM": 1500 },
+        { "day": "2027-04-30", "reps": 1, "distanceM": 1600, "continuous": false }
+      ],
+      "expectMetres": 3100,
+      "expectLongest": 1500
+    },
+    {
+      "entries": [
+        { "day": "2026-12-15", "reps": 8, "distanceM": 25 }
+      ],
+      "expectMetres": 200,
+      "expectLongest": 0
+    },
+    { "entries": [], "expectMetres": 0, "expectLongest": 0 }
+  ]
+}

@@ -217,7 +217,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 ### Phase 10: Swimming
 - [x] Swimming research with evidence labels, the 26 week progression and drill cards (`docs/SWIMMING.md`)
 - [ ] S0: Claude writes each week's swims into the lifting sessions' notes; Garmin and Whoop swims count as imports
-- [ ] S1: `SwimPace` (CSS, pace, validity), `SwimDrill`, swim rules W1 to W8 with vectors in `ChalkKit`
+- [x] S1: `SwimPace` (CSS, pace, validity), `SwimProgress`, `SwimDrill`, swim rules W1 to W8 (ADAPTATION.md §14) with vectors in `ChalkKit`; `shared/vectors/swim.json`
 - [ ] S2: schema version 7 (`BlockType.swim`, swim fields on `PlannedBlock`, `SwimLog`, `SessionKind.swim`), a `swim` colour token, sync, server, `upsert_session` and `log_workout` swims, `get_swim_summary`, dedup claims one activity per sport family, shared swim vectors
 - [ ] S3: "After: pool" checklist with "Done as planned", the swim edit sheet, quick entry, "Start something else → Swim", the Live Activity line, swims in History on iPhone and Mac
 - [ ] S4: W rules on Today with "what changed and why" and undo; swim trends (metres a week, longest continuous, CSS, 100 m)

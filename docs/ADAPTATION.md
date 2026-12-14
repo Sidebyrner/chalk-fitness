@@ -184,3 +184,56 @@ Clocked styles run from a start time on the live screen (`phase(atElapsed:)`), s
 **Open climbing** can also be started from "Start something else" with no plan session. It is a climbing workout with no planned session, walked as one open-climbing step, and counts toward consistency like any other workout.
 
 Vectors are in `CircuitTests.swift`: a 4x4's position after 0, 3, 4 and 16 climbs; an on-the-minute clock at prep, inside an interval, in the round rest and done; timed work and rest; ARC bouts; and the spacing conflict reasons.
+
+## 14. Swims (Phase 10)
+
+A swim is a list of sets (`SwimSet`: role, stroke, repeats × distance, rest, effort, gear) at the end of a lifting session, or a session of its own. `SwimRules.apply` in ChalkKit eases it. It runs after the host session's recovery rules and changes only the swim. The rules change the swim the same way each time; the "what changed" messages, and the undo, come with Today in S4.
+
+**W1 Green.** The swim is done as written. No event.
+
+**W2 Yellow** (after R5, or red on an easy host that R3 only scaled):
+- Warm-up, drills and cool-down are unchanged.
+- Main and kick sets lose a quarter of their repeats (rounded down, minimum 1).
+- CSS, fast and test sets are swum steady.
+- Paddles come off.
+
+**W3 Red.**
+- If R3 made the host the minimum, the short swim (400 m, `SwimTemplates.shortSwim`) stands in, offered but not required.
+- If R4 made the day rest, there is no swim.
+- Nothing else is applied.
+
+**W4 Short sleep** (under 5 hours): CSS, fast and test sets are swum steady over the same distance. A test becomes a steady swim.
+
+**W5 Hard upper-body host.** If the host stresses the shoulder or has hangboard or limit work:
+- The pull buoy and paddles come off, and pull sets become freestyle.
+- Hard sets are swum steady.
+
+**W6 Shoulder** (a check-in of 3 or more in the last 7 days, S2):
+- Test sets are removed.
+- The pull buoy and paddles come off.
+- Main and kick sets, and any hard set, are swum easy.
+- The main set is halved (rounded down, minimum 1).
+- The message ends "Stop the swim if the shoulder hurts."
+
+**W7 Paddle gate.** Paddles come off before phase 4, and for 56 days after a check-in of 3 or more.
+
+**W8 Deload.** In a deload week, main and kick repeats are multiplied by 0.6, rounded up, and test sets are removed.
+
+**Order:** W3 first, then W6, W7, W4, W5, W2, W8. A rule is reported only when it changed the swim. With no recovery reading (R6), the swim stands.
+
+| # | Given | Expect |
+|---|---|---|
+| W-1 | Leg day, green, 8 × 100 at CSS | No change |
+| W-2 | Same, yellow, recovery 52 | W2: 6 × 100 steady; warm-up and drills unchanged |
+| W-3 | Host became the minimum, recovery 24 | W3: the short swim, offered |
+| W-4 | Host became rest (R4) | W3: no swim |
+| W-5 | Green, 4.5 h sleep (R5 makes it yellow), 8 × 100 at CSS | W4, W2: 6 × 100 steady |
+| W-6 | Green, 4 h sleep, a 400 and 200 test | W4: two steady swims, 400 and 200 |
+| W-7 | Host stresses the shoulder; 8 × 100 pull at CSS with the pull buoy | W5: 8 × 100 freestyle steady, no pull buoy |
+| W-8 | Shoulder flag; 6 × 100 pull steady with the pull buoy | W6: 3 × 100 freestyle easy, no pull buoy |
+| W-9 | Phase 4, paddles, a check-in of 3 forty days ago | W7: same set, no paddles |
+| W-10 | Phase 4, paddles, the check-in seventy days ago, or never | Paddles stay |
+| W-11 | Deload week: 10 × 100, 4 × 25 kick, a 100 test | W8: 6 × 100, 3 × 25 kick, no test |
+| W-12 | The same inputs twice | The same swim |
+
+Vectors are in `SwimTests.swift`, with CSS, pace and swim totals checked against `shared/vectors/swim.json`.

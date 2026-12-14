@@ -2,6 +2,31 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Swimming (14 December 2026)
+
+Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.
+
+1. **Swimming is the one programmed endurance sport in v1** (CLAUDE.md §3 and §10). Running and cycling stay imported only.
+2. **A swim is blocks at the end of a lifting session** ("After: pool"), with a `swim` session kind only for days you just swim. The pool is at the commercial gym, so climbing days have no swim.
+3. **Counting:**
+   - A swim after a lift is part of that session and never adds one.
+   - A swim-only day is one session.
+   - An easy or technique swim-only day is not a training day for the three-in-a-row rule; a CSS, speed or test day is.
+4. **Swim rules W1 to W8** (ADAPTATION.md §14), built in ChalkKit in S1.
+5. **Paddles:**
+   - None before phase 4.
+   - After that, at most one set a week of 400 m or less, and only 56 days clear of a shoulder check-in of 3 or more (W7).
+6. **Strokes:** freestyle is the main stroke; backstroke and breaststroke are easy variety; no butterfly in the six months.
+7. **No live swim clock.** The Garmin times the swim, and Chalk logs each set with one tap ("Done as planned") or an edit.
+8. **Drills are text cards** (`SwimDrill`: what for, three cues, stop if), not figures.
+9. **A `swim` colour token**, finalised on screen with contrast checks in S2; it has to read apart from `climb` and the light-mode accent.
+10. **Schema 7** adds the swim fields on `PlannedBlock` and a `SwimLog`, as a lightweight migration with a JSON export first.
+11. **Names in ChalkKit.**
+    - Effort is `SwimEffort` (easy, steady, css, fast, test).
+    - `SwimPace` is the maths.
+    - The progression's phases are `SwimPhase`, kept apart from the training block's `Phase`. A swimmer moves on by passing the exit test, so the phase is stored; `SwimPhase.guide(week:)` is only the calendar default.
+    - Swim totals are `SwimProgress` rather than part of `Consistency`. The counting rules in item 3 come in with the swim kind in S2.
+
 ## Visual pass (14 December 2026)
 
 1. **Session kinds have their own colours:** plum for lifting, teal for climbing, sand for prehab and the minimum (DESIGN.md §1). They mark a row with a short upright bar (`KindMark`) or colour the kind word in the week strip and the Trends minutes bars. Never a fill behind text, and never the only cue: the kind is always also written.

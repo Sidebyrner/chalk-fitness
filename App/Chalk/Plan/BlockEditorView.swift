@@ -18,7 +18,7 @@ struct BlockEditorView: View {
 
     var body: some View {
         Form {
-            Section("Notes") {
+            Section(header: PlanFormHeader("Notes")) {
                 TextField("What to do and how it should feel", text: store.binding(block, \.notes), axis: .vertical)
             }
             .listRowBackground(Color.surface)
@@ -60,14 +60,23 @@ struct BlockEditorView: View {
             ForEach(planned) { item in
                 let exercise = store.exercise(item.exerciseId)
                 NavigationLink(value: EditExercise(id: item.id)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 8) {
-                            Text(exercise?.name ?? "Unknown exercise").foregroundStyle(Color.ink)
-                            if let exercise, exercise.shoulderRisk != .none { ShoulderChip() }
+                    HStack(spacing: 14) {
+                        if let exercise {
+                            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 44)
                         }
-                        Text(PlanText.prescription(item, exercise)).font(.footnote.monospacedDigit()).foregroundStyle(Color.mute)
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                Text(exercise?.name ?? "Unknown exercise")
+                                    .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                                if let exercise, exercise.shoulderRisk != .none { ShoulderChip() }
+                            }
+                            Text(PlanText.prescription(item, exercise))
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .foregroundStyle(Color.ink.opacity(0.8))
+                        }
                     }
                     .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .onMove { from, to in
@@ -78,10 +87,13 @@ struct BlockEditorView: View {
             .onDelete { offsets in
                 for i in offsets { store.delete(planned[i]) }
             }
-            Button("Add moves") { picking = true }
-                .touchHeight()
+            Button { picking = true } label: {
+                PlanAddLabel(text: "Add moves")
+            }
+            .buttonStyle(.plain)
+            .touchHeight()
         } header: {
-            Text("Exercises")
+            PlanFormHeader("Exercises")
         } footer: {
             Text("Tap Edit to reorder. Swipe an exercise to remove it.")
         }
@@ -93,7 +105,7 @@ struct BlockEditorView: View {
     private var gradeSystem: GradeSystem { block.type == .routes ? .yds : .vScale }
 
     private var climbingSection: some View {
-        Section("Target") {
+        Section(header: PlanFormHeader("Target")) {
             Picker("Grade", selection: store.binding(block, \.targetGrade)) {
                 Text("None").tag(String?.none)
                 ForEach(Grades.labels(gradeSystem), id: \.self) { label in
@@ -161,7 +173,7 @@ struct BlockEditorView: View {
                     }))
             }
         } header: {
-            Text("Swim set")
+            PlanFormHeader("Swim set")
         } footer: {
             Text("\(set.summary.prefix(1).uppercased() + set.summary.dropFirst()), \(SwimText.metres(set.metres)) in all. Swim blocks in a row make one pool checklist, after the lifting.")
         }
@@ -193,7 +205,7 @@ struct BlockEditorView: View {
             }
             intStepper("Rest between rounds", \.setRestSeconds, default: 240, range: 0...1200, step: 30) { Format.duration(seconds: $0) }
         } header: {
-            Text("Circuit")
+            PlanFormHeader("Circuit")
         } footer: {
             Text(block.circuitLine + ". Rounds: climb the problems back to back, then rest. On the minute: start a problem at the top of each interval. Timed: climb and rest on the clock.")
         }
@@ -203,7 +215,7 @@ struct BlockEditorView: View {
     // MARK: Hangboard
 
     private var hangboardSection: some View {
-        Section("Protocol") {
+        Section(header: PlanFormHeader("Protocol")) {
             intStepper("Edge", \.edgeMm, default: 20, range: 6...45, step: 1) { "\($0) mm" }
             Picker("Grip", selection: Binding(
                 get: { block.grip },
@@ -271,7 +283,7 @@ struct PlannedExerciseEditor: View {
                 .listRowBackground(Color.surface)
             }
 
-            Section("Prescription") {
+            Section(header: PlanFormHeader("Prescription")) {
                 Stepper(value: store.binding(planned, \.sets), in: 1...10) {
                     LabeledContent("Sets", value: "\(planned.sets)")
                 }

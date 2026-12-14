@@ -27,6 +27,9 @@ struct SessionEditorView: View {
             if !isMinimum {
                 Section {
                     Button("Delete this session", role: .destructive) { confirmDelete = true }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.bad)
+                        .frame(maxWidth: .infinity)
                         .touchHeight()
                 }
                 .listRowBackground(Color.surface)
@@ -62,8 +65,9 @@ struct SessionEditorView: View {
     // MARK: Sections
 
     private var detailsSection: some View {
-        Section("Session") {
+        Section {
             TextField("Name", text: store.binding(session, \.name))
+                .font(.displayBold(20, relativeTo: .title3))
             TextField("Detail, such as \"with shoulder work\"", text: store.binding(session, \.detail))
             if !isMinimum {
                 Picker("Kind", selection: store.binding(session, \.kindRaw)) {
@@ -83,6 +87,12 @@ struct SessionEditorView: View {
             TextField("Place", text: store.binding(session, \.place))
             Toggle("Hard on the shoulder", isOn: store.binding(session, \.stressesShoulder))
             Toggle("Hard on the fingers", isOn: store.binding(session, \.stressesFingers))
+        } header: {
+            HStack(spacing: 10) {
+                PlanFormHeader("Session")
+                Spacer(minLength: 8)
+                KindPill(kind: session.kind)
+            }
         }
         .listRowBackground(Color.surface)
     }
@@ -101,6 +111,8 @@ struct SessionEditorView: View {
                 }
             }
             .touchHeight()
+        } header: {
+            PlanFormHeader("Day")
         } footer: {
             Text("A session already on that day swaps to this one's old day.")
         }
@@ -112,18 +124,21 @@ struct SessionEditorView: View {
             Button {
                 addingMoves = true
             } label: {
-                Label("Add moves", systemImage: "plus.circle.fill")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                PlanAddLabel(text: "Add moves")
             }
+            .buttonStyle(.plain)
             .touchHeight()
             ForEach(blocks) { block in
                 NavigationLink(value: EditBlock(id: block.id)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(block.type.label).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                        Text(summary(block)).font(.footnote).foregroundStyle(Color.mute)
+                    HStack(spacing: 12) {
+                        PlanKindTile(symbol: block.type.planSymbol, color: blockColor(block), size: 36)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(block.type.label).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                            Text(summary(block)).font(.footnote).foregroundStyle(Color.mute)
+                        }
                     }
                     .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .onMove { from, to in
@@ -139,10 +154,12 @@ struct SessionEditorView: View {
                     Button(type.label) { store.addBlock(to: session, type: type) }
                 }
             } label: {
-                Text("Add a block").frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                PlanAddLabel(text: "Add a block", symbol: "square.stack")
+                    .frame(minHeight: 44)
             }
+            .buttonStyle(.plain)
         } header: {
-            Text("Blocks")
+            PlanFormHeader("Blocks")
         } footer: {
             Text("Moves you add go to the right block with sets, reps and rest filled in. Tap a block to fine-tune it; tap Edit to reorder, or swipe one to delete it.")
         }
@@ -150,6 +167,17 @@ struct SessionEditorView: View {
     }
 
     // MARK: Helpers
+
+    /// Climbing blocks in the climbing colour, the pool in swim, shoulder and mobility work in
+    /// sand, the rest in the session's own colour.
+    private func blockColor(_ block: PlannedBlock) -> Color {
+        if block.type.isClimbing || block.type == .hangboard || block.type == .campus { return .climb }
+        switch block.type {
+        case .swim: return .swim
+        case .shoulderAccessory, .warmup, .cooldown: return .mobility
+        default: return session.kind.color
+        }
+    }
 
     private func summary(_ block: PlannedBlock) -> String {
         if block.type == .hangboard {

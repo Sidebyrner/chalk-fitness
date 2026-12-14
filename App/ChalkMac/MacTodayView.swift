@@ -60,6 +60,9 @@ struct MacTodayView: View {
         .navigationTitle("Today")
         .onAppear { now = .now }
         .onChange(of: scenePhase) { _, phase in if phase == .active { now = .now } }
+        // A window left open past midnight, or across a sync, moves to the current day.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = .now }
+        .onReceive(Timer.publish(every: 300, on: .main, in: .common).autoconnect()) { _ in now = .now }
     }
 
     // MARK: Columns

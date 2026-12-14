@@ -260,8 +260,8 @@ struct LogEditorView: View {
             DatePicker("Started", selection: $log.startedAt)
             if log.endedAt != nil {
                 BigStepper(value: "\(log.minutes)", caption: "Minutes",
-                           decrement: { lengthBinding.wrappedValue = max(5, roundedLength - 5) },
-                           increment: { lengthBinding.wrappedValue = min(300, roundedLength + 5) },
+                           decrement: { lengthBinding.wrappedValue = max(5, log.minutes - 5) },
+                           increment: { lengthBinding.wrappedValue = min(300, log.minutes + 5) },
                            decrementLabel: "5 minutes shorter", incrementLabel: "5 minutes longer")
                     .padding(.vertical, 6)
             } else {
@@ -276,12 +276,6 @@ struct LogEditorView: View {
                 .lineLimit(2...5)
         }
         .listRowBackground(Color.surface)
-    }
-
-    /// Length moves on the five-minute marks, as the stepper did.
-    private var roundedLength: Int {
-        let m = log.minutes
-        return ((m + 2) / 5) * 5
     }
 
     /// "Add a set", "Add a climb": a plus and the words in the accent text colour.

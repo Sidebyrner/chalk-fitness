@@ -133,6 +133,8 @@ struct TodayView: View {
             }
             .fullScreenCover(item: $live, onDismiss: refresh) { model in
                 LiveSessionView(model: model) { live = nil }
+                    // Leaving goes through Cancel or Finish, never a stray swipe.
+                    .interactiveDismissDisabled()
                     .navigationTransition(.zoom(sourceID: "hero", in: heroSpace))
             }
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)

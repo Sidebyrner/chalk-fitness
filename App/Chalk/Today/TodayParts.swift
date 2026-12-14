@@ -40,13 +40,15 @@ struct StepList: View {
             symbol("figure.climbing")
         case .hang:
             symbol("hand.raised")
+        case .swim:
+            symbol("figure.pool.swim", color: .swim)
         }
     }
 
-    private func symbol(_ name: String) -> some View {
+    private func symbol(_ name: String, color: Color = .climb) -> some View {
         Image(systemName: name)
             .font(.body)
-            .foregroundStyle(Color.climb)
+            .foregroundStyle(color)
             .frame(width: 36, height: 36)
             .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityHidden(true)
@@ -112,7 +114,29 @@ struct StepList: View {
                 Text("\(block.sets ?? 1) × \(block.reps ?? 1)")
                     .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute).fixedSize()
             }
+        case .swim(let blocks):
+            let sets = blocks.compactMap(\.swimSet)
+            layout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(step.note == nil ? "Pool" : "After: pool").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    Text(Self.poolLine(sets) ?? step.block.notes).font(.footnote).foregroundStyle(Color.mute)
+                }
+                if !accessible { Spacer(minLength: 8) }
+                if !sets.isEmpty {
+                    Text(SwimText.metres(sets.reduce(0) { $0 + $1.metres }))
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute).fixedSize()
+                }
+            }
         }
+    }
+
+    /// The sets that carry the swim, main and test first: "6 × 100 pull steady with pull buoy, 20 s rest".
+    static func poolLine(_ sets: [SwimSet]) -> String? {
+        let key = sets.filter { $0.role == .main || $0.role == .test }
+        let shown = key.isEmpty ? Array(sets.prefix(1)) : key
+        guard !shown.isEmpty else { return nil }
+        let text = shown.map(\.summary).joined(separator: ". ")
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 
     private func amount(_ planned: PlannedExercise, _ exercise: Exercise) -> String {
@@ -281,6 +305,8 @@ struct LogSummary {
             parts.append("\(climbs.count) climb\(climbs.count == 1 ? "" : "s"), \(sends) send\(sends == 1 ? "" : "s")")
         }
         if hangs > 0 { parts.append("\(hangs) hang set\(hangs == 1 ? "" : "s")") }
+        let metres = store.swims(in: log).reduce(0) { $0 + $1.metres }
+        if metres > 0 { parts.append("\(SwimText.metres(metres)) swum") }
         if sets > 0 { parts.append("\(sets) set\(sets == 1 ? "" : "s")") }
         return parts.isEmpty ? "Nothing logged" : parts.joined(separator: ", ")
     }

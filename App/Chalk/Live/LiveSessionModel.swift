@@ -78,10 +78,26 @@ final class LiveSessionModel: Identifiable {
             // Climbs from before schema 6 carry no block; they count for any climbing step.
             return store.climbs(in: log).contains { $0.plannedBlockId == block.id || $0.plannedBlockId == nil }
         case .hang: return !store.hangs(in: log).isEmpty
+        case .swim(let blocks):
+            let ids = Set(blocks.map(\.id))
+            return store.swims(in: log).contains { blocks.isEmpty || $0.plannedBlockId.map(ids.contains) == true }
         }
     }
 
-    var isComplete: Bool { !steps.isEmpty && steps.allSatisfy(isTouched) }
+    /// A swim after a lift never makes the session partial (DECISIONS.md, Swimming 3).
+    /// A swim-only workout is complete once every planned set is logged.
+    var isComplete: Bool {
+        let counted = steps.filter { !$0.isSwim }
+        if counted.isEmpty { return !steps.isEmpty && steps.allSatisfy(isSwimDone) }
+        return counted.allSatisfy(isTouched)
+    }
+
+    /// Every planned set in a pool step logged; an unplanned swim once anything is.
+    func isSwimDone(_ step: SessionStep) -> Bool {
+        guard case .swim(let blocks) = step.kind else { return isTouched(step) }
+        if blocks.isEmpty { return isTouched(step) }
+        return blocks.allSatisfy { swim(for: $0) != nil }
+    }
 
     private func firstUntouchedIndex() -> Int {
         steps.firstIndex { !isTouched($0) } ?? 0
@@ -460,6 +476,43 @@ final class LiveSessionModel: Identifiable {
         revision += 1
     }
 
+    // MARK: Swims
+
+    func swims() -> [SwimLog] {
+        _ = revision
+        return store.swims(in: log)
+    }
+
+    /// The set logged against a planned swim block, if any.
+    func swim(for block: PlannedBlock) -> SwimLog? {
+        swims().last { $0.plannedBlockId == block.id }
+    }
+
+    func logSwimAsPlanned(_ block: PlannedBlock) {
+        store.logSwimAsPlanned(block, in: log)
+        revision += 1
+    }
+
+    /// Saves the editor's set: changes the logged one, or adds one against the block (or none).
+    func saveSwim(_ draft: SwimDraft, block: PlannedBlock?, existing: SwimLog?) {
+        if let existing {
+            store.update(existing, with: draft)
+        } else {
+            store.addSwim(draft, block: block, in: log)
+        }
+        revision += 1
+    }
+
+    func delete(_ swim: SwimLog) {
+        store.softDelete(swim)
+        revision += 1
+    }
+
+    var css: Double? {
+        _ = revision
+        return store.css(in: log)
+    }
+
     // MARK: Finish
 
     func finish(sessionRPE: Int?, notes: String, shoulderPain: Int?) {
@@ -498,9 +551,16 @@ final class LiveSessionModel: Identifiable {
     }
 
     /// True once any set, climb or hang is logged. Before that, cancelling loses nothing.
+    /// Lifting sets are what "Save as a session" carries over; climbs, hangs and swims are not.
+    var hasLiftSets: Bool {
+        _ = revision
+        return !store.sets(in: log).isEmpty
+    }
+
     var hasLogged: Bool {
         _ = revision
         return !store.sets(in: log).isEmpty || !store.climbs(in: log).isEmpty || !store.hangs(in: log).isEmpty
+            || !store.swims(in: log).isEmpty
     }
 
     /// Removes the workout and everything logged in it; a scheduled session goes back to planned.
@@ -548,6 +608,18 @@ final class LiveSessionModel: Identifiable {
                 title = step.title
                 let n = hangs().count
                 progress = n == 1 ? "1 hang set logged" : "\(n) hang sets logged"
+            case .swim(let blocks):
+                title = step.title
+                if blocks.isEmpty {
+                    let metres = swims().reduce(0) { $0 + $1.metres }
+                    progress = metres == 0 ? "Nothing logged yet" : "\(SwimText.metres(metres)) logged"
+                } else {
+                    let done = blocks.filter { swim(for: $0) != nil }.count
+                    doneCount = done
+                    stepDone = done == blocks.count
+                    progress = stepDone ? "All \(blocks.count) sets done" : "Set \(done + 1) of \(blocks.count)"
+                    if let set = blocks.first(where: { swim(for: $0) == nil })?.swimSet { next = "Pool: \(set.summary)" }
+                }
             }
         }
         return .init(title: title, progress: progress, step: min(index + 1, steps.count), stepCount: steps.count,
@@ -589,6 +661,7 @@ final class LiveSessionModel: Identifiable {
         let after = index + 1
         guard steps.indices.contains(after) else { return nil }
         let step = steps[after]
+        if case .swim(let blocks) = step.kind, let set = blocks.first?.swimSet { return "Next: pool, \(set.summary)" }
         guard case .exercise = step.kind, let exercise = exercise(for: step) else { return "Next: \(step.title)" }
         guard let set = pending(step).first else { return "Next: \(exercise.name)" }
         return "Next: \(exercise.name), \(describe(set, exercise))"

@@ -159,6 +159,10 @@ struct SessionEditorView: View {
             let line = block.circuitLine
             return block.targetGrade.map { "\(line), around \($0)" } ?? line
         }
+        if block.type == .swim {
+            guard let set = block.swimSet else { return "No set yet" }
+            return "\(set.role.label): \(set.summary)"
+        }
         if block.type.isClimbing {
             let grade = block.targetGrade.map { "Around \($0)" }
             let minutes = block.targetMinutes.map { Format.minutes($0) }

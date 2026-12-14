@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import ChalkKit
 
-/// Log a workout after the fact. Creates the workout, then opens it for sets and climbs.
+/// Log a workout after the fact. Creates the workout, then opens it for sets, climbs and swims.
 struct QuickEntrySheet: View {
     @Environment(\.modelContext) private var context
     let onDone: (WorkoutLog?) -> Void
@@ -29,6 +29,7 @@ struct QuickEntrySheet: View {
                         }
                         Text("Other lifting").tag(Choice.other(.lift))
                         Text("Other climbing").tag(Choice.other(.climb))
+                        Text("A swim").tag(Choice.other(.swim))
                     }
                     .pickerStyle(.inline)
                     .labelsHidden()
@@ -87,7 +88,12 @@ struct QuickEntrySheet: View {
                              startedAt: started, isMinimum: isMinimum, entryMode: .quick)
             match?.status = isMinimum ? .minimum : .done
         case .other(let kind):
-            log = WorkoutLog(name: kind == .climb ? "Climbing" : "Lifting", kind: kind, startedAt: started, entryMode: .quick)
+            let name = switch kind {
+            case .climb: "Climbing"
+            case .swim: "Swim"
+            default: "Lifting"
+            }
+            log = WorkoutLog(name: name, kind: kind, startedAt: started, entryMode: .quick)
         }
         log.endedAt = started.addingTimeInterval(TimeInterval(minutes * 60))
         context.insert(log)

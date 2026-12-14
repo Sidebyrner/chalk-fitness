@@ -27,7 +27,8 @@ extension Store {
             if step.block.type == .cooldown {
                 result.append(step)
             } else {
-                result.insert(step, at: result.firstIndex { $0.block.type == .cooldown } ?? result.count)
+                // Added moves go before the cool-down and the pool.
+            result.insert(step, at: result.firstIndex { $0.block.type == .cooldown || $0.isSwim } ?? result.count)
             }
         }
         return result

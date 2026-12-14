@@ -211,7 +211,11 @@ extension Store {
         }
         guard let id = log.plannedSessionId, let planned = plannedSession(id) else {
             // A climbing workout started from nothing is open climbing.
-            return log.kind == .climb ? openClimbingSteps(for: log) : []
+            switch log.kind {
+            case .climb: return openClimbingSteps(for: log)
+            case .swim: return openSwimSteps(for: log)
+            default: return []
+            }
         }
         return substituteRisky(applyPhase(steps(for: planned), on: log.startedAt), now: .now)
     }

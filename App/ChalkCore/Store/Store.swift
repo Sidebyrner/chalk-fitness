@@ -275,6 +275,7 @@ struct Store {
         for set in sets(in: log) { set.deletedAt = now; set.updatedAt = now }
         for climb in climbs(in: log) { climb.deletedAt = now; climb.updatedAt = now }
         for hang in hangs(in: log) { hang.deletedAt = now; hang.updatedAt = now }
+        for swim in swims(in: log) { swim.deletedAt = now; swim.updatedAt = now }
         for item in items(in: log) { item.deletedAt = now; item.updatedAt = now }
         if let id = log.scheduledSessionId, let scheduled = scheduledSession(id) {
             scheduled.status = .planned
@@ -297,6 +298,9 @@ struct SessionStep: Identifiable {
         case exercise(PlannedExercise, Exercise)
         case climb(PlannedBlock)
         case hang(PlannedBlock)
+        /// The pool: a session's swim blocks in order, logged as one checklist. Empty for
+        /// a swim with no plan behind it.
+        case swim([PlannedBlock])
     }
 
     let id: UUID
@@ -342,13 +346,40 @@ struct SessionStep: Identifiable {
         case .exercise(_, let exercise): exercise.name
         case .climb(let block): eased ? "Volume" : block.type.label
         case .hang: "Hangboard"
+        case .swim: "Pool"
         }
+    }
+
+    var isSwim: Bool {
+        if case .swim = kind { return true }
+        return false
     }
 }
 
 extension Store {
     func steps(for session: PlannedSession) -> [SessionStep] {
-        blocks(of: session).flatMap { block -> [SessionStep] in
+        let all = blocks(of: session)
+        // Swim blocks next to each other make one pool step, where the first of them sits.
+        var steps: [SessionStep] = []
+        var pool: [PlannedBlock] = []
+        func closePool() {
+            guard let first = pool.first else { return }
+            var step = SessionStep(id: first.id, block: first, kind: .swim(pool))
+            if session.kind != .swim { step.note = "After the lifting" }
+            steps.append(step)
+            pool = []
+        }
+        for block in all {
+            if block.type == .swim { pool.append(block); continue }
+            closePool()
+            steps += plainSteps(block)
+        }
+        closePool()
+        return steps
+    }
+
+    private func plainSteps(_ block: PlannedBlock) -> [SessionStep] {
+        [block].flatMap { block -> [SessionStep] in
             if block.type == .hangboard {
                 return [SessionStep(id: block.id, block: block, kind: .hang(block))]
             }

@@ -17,6 +17,7 @@ enum DemoHistory {
 
     static func runIfRequested(_ context: ModelContext, now: Date = .now) {
         simulateMissedSweepIfRequested(context)
+        addSwimsIfRequested(context, now: now)
         guard UserDefaults.standard.bool(forKey: "ChalkDemoHistory") else { return }
         UserDefaults.standard.set(false, forKey: "ChalkDemoHistory")
         // Never on a device that syncs: its history is real.
@@ -102,6 +103,45 @@ enum DemoHistory {
         Adapter(store: store).markMissed(now: date)
     }
 
+    /// Swim blocks on today's session and a swim-only routine with tests, for checking the
+    /// pool screens before the swim library is written (Phase 10, S5):
+    ///
+    ///   xcrun simctl spawn booted defaults write co.connor.chalk ChalkDemoSwim -bool YES
+    private static func addSwimsIfRequested(_ context: ModelContext, now: Date) {
+        guard UserDefaults.standard.bool(forKey: "ChalkDemoSwim") else { return }
+        UserDefaults.standard.set(false, forKey: "ChalkDemoSwim")
+        guard SyncSettings.url == nil else { return }
+        UserDefaults.standard.set(true, forKey: presentKey)
+        let store = Store(context: context)
+        let today = store.calendar.startOfDay(for: now)
+        let addSets = { (session: PlannedSession, sets: [SwimSet]) in
+            for set in sets {
+                store.addBlock(to: session, type: .swim).swimSet = set
+            }
+        }
+        if let entry = store.ensureWeekScheduled(containing: now).first(where: { $0.date == today }),
+           let planned = store.plannedSession(entry.plannedSessionId), planned.kind != .minimum {
+            addSets(planned, [
+                SwimSet(role: .warmup, reps: 1, distanceM: 200, effort: .easy),
+                SwimSet(role: .drill, stroke: .drill, reps: 6, distanceM: 50, restSeconds: 20, effort: .easy, drill: "catch-up"),
+                SwimSet(role: .main, reps: 4, distanceM: 50, restSeconds: 15, effort: .steady),
+                SwimSet(role: .cooldown, stroke: .back, reps: 1, distanceM: 100, effort: .easy),
+            ])
+        }
+        if let week = store.editableWeek(now: now) {
+            let session = PlannedSession(weekId: week.id, dayOffset: nil, name: "Swim tests", detail: "a 400 and a 200 for CSS",
+                                         kind: .swim, intensity: .hard, estimatedMinutes: 40, place: "Commercial gym")
+            context.insert(session)
+            addSets(session, [
+                SwimSet(role: .warmup, reps: 1, distanceM: 300, effort: .easy),
+                SwimSet(role: .test, reps: 1, distanceM: 400, effort: .test),
+                SwimSet(role: .test, reps: 1, distanceM: 200, effort: .test),
+                SwimSet(role: .cooldown, reps: 1, distanceM: 100, effort: .easy),
+            ])
+        }
+        store.save()
+    }
+
     private static func fill(_ log: WorkoutLog, planned: PlannedSession, store: Store, week: Int) {
         var order = 0
         for step in store.steps(for: planned) {
@@ -116,6 +156,8 @@ enum DemoHistory {
                                                 loggedAt: log.startedAt.addingTimeInterval(TimeInterval(order * 120))))
                     order += 1
                 }
+            case .swim:
+                continue
             case .climb(let block):
                 let system: GradeSystem = block.type == .routes ? .yds : .vScale
                 let discipline: ClimbDiscipline = block.type == .routes ? .topRope : .boulder

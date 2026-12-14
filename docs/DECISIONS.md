@@ -32,6 +32,16 @@ Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.
     - Dedup lets a log with swims in it take one swim activity on top of its one other activity. Other logs still take one, so a run that overlaps a lift is not hidden.
     - Swim blocks are stored and synced in S2 but don't show in a session's steps until S3 adds the "After: pool" checklist.
     - An easy swim-only day is not a training day for three-in-a-row, but it does fill the day, so the missed-session rules don't move another session onto it.
+13. **S3 choices.**
+    - Swim blocks in a row make one step, "Pool", after the lifting. Each block is a row with "Done as planned" and "Change"; a test set asks for its time instead.
+    - The pool never makes a lifting session partial. "Finish" says when the pool is not logged, and the session still counts as done. A swim-only workout is complete when every planned set is logged.
+    - CSS shows on the pool step once a 400 and a 200 test are logged in the same workout.
+    - Moves added during a workout go before the cool-down or the pool, whichever comes first.
+    - "Start something else → Swim" opens an empty pool step: add each set, or one set for the whole distance.
+    - The Live Activity shows "Pool" with "Set n of N", and "Next: pool, <main set>" while the lifting is still going.
+    - The in-app builder gets swim fields (part, stroke, effort, drill, repeats, metres, rest, gear), since a Swim block with the exercise list made no sense.
+    - "Save as a session" shows only when lifting sets were logged; it never carried climbs, hangs or swims.
+    - Debug builds take a `ChalkDemoSwim` flag that adds a pool to today's session and a "Swim tests" routine, under the same no-server guard as the demo history.
 
 ## Visual pass (14 December 2026)
 

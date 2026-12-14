@@ -11,10 +11,13 @@ struct LogEditorView: View {
     @Query(sort: \SetLog.order) private var allSets: [SetLog]
     @Query(sort: \ClimbLog.order) private var allClimbs: [ClimbLog]
     @Query(sort: \HangLog.order) private var allHangs: [HangLog]
+    @Query(sort: \SwimLog.order) private var allSwims: [SwimLog]
 
     @State private var editingSet: SetLog?
     @State private var editingClimb: ClimbLog?
     @State private var addingClimb = false
+    @State private var editingSwim: SwimLog?
+    @State private var addingSwim = false
     @State private var pickingExercise = false
     @State private var confirmDelete = false
     @State private var savedNotice: String?
@@ -23,6 +26,7 @@ struct LogEditorView: View {
     private var sets: [SetLog] { allSets.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
     private var climbs: [ClimbLog] { allClimbs.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
     private var hangs: [HangLog] { allHangs.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
+    private var swims: [SwimLog] { allSwims.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
 
     var body: some View {
         Form {
@@ -61,6 +65,22 @@ struct LogEditorView: View {
                             .swipeActions { Button("Delete", role: .destructive) { store.softDelete(climb) } }
                     }
                     Button("Add a climb") { addingClimb = true }
+                }
+                .listRowBackground(Color.surface)
+            }
+
+            if log.kind == .swim || !swims.isEmpty {
+                Section {
+                    ForEach(swims) { swim in
+                        Button { editingSwim = swim } label: { SwimLogRow(swim: swim) }
+                            .swipeActions { Button("Delete", role: .destructive) { store.softDelete(swim) } }
+                    }
+                    Button("Add a swim") { addingSwim = true }
+                } header: {
+                    Text("Swims")
+                } footer: {
+                    let metres = swims.reduce(0) { $0 + $1.metres }
+                    if metres > 0 { Text("\(SwimText.metres(metres)) in all.") }
                 }
                 .listRowBackground(Color.surface)
             }
@@ -133,6 +153,18 @@ struct LogEditorView: View {
                 store.save()
             }
         }
+        .sheet(item: $editingSwim) { swim in
+            SwimEditorSheet(title: "Change swim", value: SwimDraft(swim)) { draft in
+                store.update(swim, with: draft)
+            } onDelete: {
+                store.softDelete(swim)
+            }
+        }
+        .sheet(isPresented: $addingSwim) {
+            SwimEditorSheet(title: "Add a swim", value: swims.last.map(SwimDraft.init) ?? SwimDraft()) { draft in
+                store.addSwim(draft, block: nil, in: log, now: log.startedAt.addingTimeInterval(TimeInterval(swims.count * 60)))
+            }
+        }
         .sheet(isPresented: $pickingExercise) {
             NavigationStack {
                 MovesView(mode: .pick(multiple: false, title: "Add a move", action: "Add") { picked in
@@ -146,7 +178,7 @@ struct LogEditorView: View {
                 dismiss()
             }
         } message: {
-            Text("Every set and climb in it is removed.")
+            Text("Every set, climb and swim in it is removed.")
         }
     }
 

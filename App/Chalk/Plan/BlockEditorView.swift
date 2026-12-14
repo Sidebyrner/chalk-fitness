@@ -27,6 +27,8 @@ struct BlockEditorView: View {
                 hangboardSection
             } else if block.type == .circuit {
                 circuitSection
+            } else if block.type == .swim {
+                swimSection
             } else if block.type.isClimbing {
                 climbingSection
             } else {
@@ -102,6 +104,66 @@ struct BlockEditorView: View {
             intStepper("Minutes", \.targetMinutes, default: 30, range: 5...180, step: 5) {
                 Format.minutes($0)
             }
+        }
+        .listRowBackground(Color.surface)
+    }
+
+    // MARK: Swim
+
+    /// One swim set. Changes write the whole set back, so the fields stay in step.
+    private func swimBinding<T>(_ keyPath: WritableKeyPath<SwimSet, T>) -> Binding<T> {
+        Binding(
+            get: { (block.swimSet ?? SwimSet(role: .main, distanceM: 200))[keyPath: keyPath] },
+            set: { value in
+                var set = block.swimSet ?? SwimSet(role: .main, distanceM: 200)
+                set[keyPath: keyPath] = value
+                block.swimSet = set
+                store.touch(block)
+            })
+    }
+
+    private var swimSection: some View {
+        let set = block.swimSet ?? SwimSet(role: .main, distanceM: 200)
+        return Section {
+            Picker("Part", selection: swimBinding(\.role)) {
+                ForEach(SwimRole.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .touchHeight()
+            Picker("Stroke", selection: swimBinding(\.stroke)) {
+                ForEach(SwimStroke.allCases, id: \.self) { Text($0.label.prefix(1).uppercased() + $0.label.dropFirst()).tag($0) }
+            }
+            .touchHeight()
+            Stepper(value: swimBinding(\.reps), in: 1...40) {
+                LabeledContent("Repeats", value: "\(set.reps)")
+            }
+            Stepper(value: swimBinding(\.distanceM), in: 25...3000, step: 25) {
+                LabeledContent("Metres each", value: "\(set.distanceM) m")
+            }
+            Stepper(value: swimBinding(\.restSeconds), in: 0...300, step: 5) {
+                LabeledContent("Rest after each", value: set.restSeconds == 0 ? "None" : "\(set.restSeconds) s")
+            }
+            Picker("Effort", selection: swimBinding(\.effort)) {
+                ForEach(SwimEffort.allCases, id: \.self) { Text($0.label.prefix(1).uppercased() + $0.label.dropFirst()).tag($0) }
+            }
+            .touchHeight()
+            Picker("Drill", selection: swimBinding(\.drill)) {
+                Text("None").tag(String?.none)
+                ForEach(SwimDrill.all) { Text($0.name).tag(String?.some($0.id)) }
+            }
+            .touchHeight()
+            ForEach(SwimGear.allCases, id: \.self) { gear in
+                Toggle(gear.label.prefix(1).uppercased() + gear.label.dropFirst(), isOn: Binding(
+                    get: { set.gear.contains(gear) },
+                    set: { on in
+                        var gearList = set.gear.filter { $0 != gear }
+                        if on { gearList.append(gear) }
+                        swimBinding(\.gear).wrappedValue = gearList
+                    }))
+            }
+        } header: {
+            Text("Swim set")
+        } footer: {
+            Text("\(set.summary.prefix(1).uppercased() + set.summary.dropFirst()), \(SwimText.metres(set.metres)) in all. Swim blocks in a row make one pool checklist, after the lifting.")
         }
         .listRowBackground(Color.surface)
     }

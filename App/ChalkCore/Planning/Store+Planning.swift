@@ -200,6 +200,9 @@ extension Store {
             block.hangSeconds = 60
             block.setRestSeconds = 240
         case .openClimb: block.targetMinutes = 60
+        case .swim:
+            // An easy 200 to start from; the swim library writes the real sets (SWIMMING.md).
+            block.swimSet = SwimSet(role: .main, reps: 1, distanceM: 200, effort: .easy)
         default: break
         }
         context.insert(block)

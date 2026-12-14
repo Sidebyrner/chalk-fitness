@@ -129,6 +129,7 @@ struct LiveSessionView: View {
         case .climb(let block) where block.type == .circuit: CircuitStepView(model: model, block: block)
         case .climb(let block): ClimbStepView(model: model, block: block)
         case .hang(let block): HangStepView(model: model, block: block)
+        case .swim(let blocks): PoolStepView(model: model, step: step, blocks: blocks)
         }
     }
 
@@ -263,24 +264,26 @@ struct FinishSheet: View {
                         .padding(12)
                         .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
 
-                    SectionTitle(text: "Do it again")
-                    Toggle("Save as a session in your plan", isOn: $keepAsSession)
-                        .tint(Color.accent)
-                    if keepAsSession {
-                        TextField("Session name", text: $sessionName)
-                            .padding(12)
-                            .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                    if model.hasLiftSets {
+                        SectionTitle(text: "Do it again")
+                        Toggle("Save as a session in your plan", isOn: $keepAsSession)
+                            .tint(Color.accent)
+                        if keepAsSession {
+                            TextField("Session name", text: $sessionName)
+                                .padding(12)
+                                .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                                .padding(.top, 8)
+                        }
+                        Text(keepAsSession
+                             ? "The moves you logged, with today's sets, reps and top weight. It sits off the week until you give it a day."
+                             : "Keeps what you did here as a session you can start again or put on a day.")
+                            .font(.footnote).foregroundStyle(Color.mute)
                             .padding(.top, 8)
                     }
-                    Text(keepAsSession
-                         ? "The moves you logged, with today's sets, reps and top weight. It sits off the week until you give it a day."
-                         : "Keeps what you did here as a session you can start again or put on a day.")
-                        .font(.footnote).foregroundStyle(Color.mute)
-                        .padding(.top, 8)
 
                     Button("Save workout") {
                         model.finish(sessionRPE: rpe, notes: notes, shoulderPain: pain)
-                        if keepAsSession {
+                        if keepAsSession && model.hasLiftSets {
                             let name = sessionName.trimmingCharacters(in: .whitespaces)
                             model.store.saveAsSession(model.log, name: name.isEmpty ? model.planned.name : name)
                         }
@@ -307,7 +310,7 @@ struct FinishSheet: View {
             .onAppear {
                 if sessionName.isEmpty { sessionName = model.planned.name }
                 // A workout built on the spot is the one most worth keeping.
-                if model.log.plannedSessionId == nil { keepAsSession = model.hasLogged }
+                if model.log.plannedSessionId == nil { keepAsSession = model.hasLiftSets }
             }
             .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard workout", role: .destructive) {
@@ -328,6 +331,8 @@ struct FinishSheet: View {
         let store = model.store
         let sets = store.sets(in: model.log).filter { !$0.isWarmup }
         let climbs = store.climbs(in: model.log)
+        let metres = store.swims(in: model.log).reduce(0) { $0 + $1.metres }
+        if metres > 0 { list.append((metres, "Metres swum")) }
         if !climbs.isEmpty {
             list.append((climbs.count, climbs.count == 1 ? "Climb" : "Climbs"))
             list.append((climbs.filter(\.sent).count, "Sent"))
@@ -341,8 +346,16 @@ struct FinishSheet: View {
     }
 
     private var skippedNote: String? {
-        let skipped = model.steps.filter { !model.isTouched($0) }.count
-        return skipped > 0 ? "\(skipped) of \(model.steps.count) steps not logged; it saves as partial." : nil
+        let counted = model.steps.filter { !$0.isSwim }
+        if counted.isEmpty {
+            return model.isComplete ? nil : "Some pool sets are not logged; it saves as partial."
+        }
+        let skipped = counted.filter { !model.isTouched($0) }.count
+        if skipped > 0 { return "\(skipped) of \(counted.count) steps not logged; it saves as partial." }
+        if model.steps.contains(where: { $0.isSwim && !model.isTouched($0) }) {
+            return "The pool is not logged. The session still counts as done."
+        }
+        return nil
     }
 }
 

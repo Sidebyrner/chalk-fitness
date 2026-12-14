@@ -9,6 +9,7 @@ struct StartOtherSheet: View {
         case moves([Exercise])
         case empty
         case openClimbing
+        case swim
         case session(PlannedSession)
     }
 
@@ -32,6 +33,9 @@ struct StartOtherSheet: View {
                     }
                     Button { onChoose(.openClimbing) } label: {
                         row("Open climbing", "Climb what you like and log each climb.", icon: "mountain.2")
+                    }
+                    Button { onChoose(.swim) } label: {
+                        row("Swim", "Log each set, or just the distance.", icon: "figure.pool.swim")
                     }
                 }
                 .listRowBackground(Color.surface)

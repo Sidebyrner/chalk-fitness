@@ -208,7 +208,7 @@ struct ExerciseStepView: View {
         guard !changes.isEmpty else { return nil }
         let lead = switch phase {
         case .deload: "Deload week"
-        case .intensify: "Intensify week"
+        case .intensify: "Intensifying week"
         case .maintain: "In season"
         case .build: "This week"
         }
@@ -309,11 +309,13 @@ private struct SetRow: View {
                 }
             }
             .buttonStyle(.plain)
+            // A done set's numbers step back; its tick stays at full strength.
+            .opacity(done ? 0.75 : 1)
             .accessibilityLabel("Edit set \(number)")
 
             Button(action: onTick) {
                 Image(systemName: "checkmark")
-                    .font(.headline)
+                    .font(.headline.weight(.bold))
                     .frame(width: 48, height: 48)
                     .foregroundStyle(done ? Color.paper : Color.ink)
                     .background(done ? Color.good : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -323,7 +325,6 @@ private struct SetRow: View {
             .sensoryFeedback(.impact(weight: .light), trigger: done)
             .accessibilityLabel(done ? "Set \(number) done. Tap to undo." : "Mark set \(number) done")
         }
-        .opacity(done ? 0.75 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(spoken)
     }

@@ -214,7 +214,7 @@ struct TrendSection<Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
             if let finding, !finding.isEmpty {
                 Text(finding)
-                    .font(waiting ? .body : hero ? .displayHeavy(27, relativeTo: .title) : .displayBold(22, relativeTo: .title3))
+                    .font(waiting ? .body : hero ? .displayBold(24, relativeTo: .title2) : .displayBold(21, relativeTo: .title3))
                     .tracking(waiting ? 0 : hero ? -0.6 : -0.4)
                     .foregroundStyle(waiting ? Color.mute : Color.ink)
                     .fixedSize(horizontal: false, vertical: true)

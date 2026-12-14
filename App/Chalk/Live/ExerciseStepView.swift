@@ -125,24 +125,38 @@ struct ExerciseStepView: View {
                     .padding(.trailing, -6)
             }
 
-            MoveFigure(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups)
-                .frame(height: typeSize.isAccessibilitySize ? 130 : 190)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 10)
-                .accessibilityLabel("\(exercise.name), shown moving")
+            // The figure sits beside today's ask, so the set rows stay on screen.
+            if typeSize.isAccessibilitySize {
+                figure(exercise).frame(height: 120).frame(maxWidth: .infinity).padding(.top, 8)
+                ask(exercise, planned).padding(.top, 10)
+            } else {
+                HStack(alignment: .bottom, spacing: 12) {
+                    ask(exercise, planned)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    figure(exercise).frame(width: 120, height: 140)
+                }
+                .padding(.top, 6)
+            }
+        }
+        .stone(glow: model.planned.kind.glow, padding: 20)
+    }
 
+    private func figure(_ exercise: Exercise) -> some View {
+        MoveFigure(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups)
+            .accessibilityLabel("\(exercise.name), shown moving")
+    }
+
+    private func ask(_ exercise: Exercise, _ planned: PlannedExercise) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text("Today: \(step.targetSets) sets of \(amount(planned, exercise))\(step.targetRPE.map { ", stop at RPE \(Format.rpe($0))" } ?? "").")
                 .font(.display(20, relativeTo: .title3))
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
-
             Button { showingHow = true } label: {
                 Label("How it's done", systemImage: "play.circle")
             }
             .buttonStyle(.textLink)
         }
-        .stone(glow: model.planned.kind.glow, padding: 20)
     }
 
     // MARK: How, swap, skip

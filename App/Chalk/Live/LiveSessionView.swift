@@ -197,12 +197,12 @@ struct LiveSessionView: View {
                         .buttonStyle(.primary)
                 } else if model.isLastStep {
                     Button("Finish and save") { showFinish = true }
-                        .buttonStyle(.primary)
+                        .buttonStyle(FooterStyle(lit: currentStepDone))
                 } else {
                     Button { go(to: model.index + 1) } label: {
                         Text(nextLabel).lineLimit(1)
                     }
-                    .buttonStyle(.primary)
+                    .buttonStyle(FooterStyle(lit: currentStepDone))
                 }
             }
         }
@@ -216,6 +216,32 @@ struct LiveSessionView: View {
     private var nextLabel: String {
         let next = model.steps[model.index + 1]
         return "Next: \(next.title)"
+    }
+
+    /// Amber goes on what you press next: the set's tick while sets are waiting, then
+    /// Next once they are all ticked, as on the Live Activity (DESIGN.md §7).
+    private var currentStepDone: Bool {
+        guard let step = model.current else { return true }
+        if case .exercise = step.kind { return model.pending(step).isEmpty }
+        return model.isTouched(step)
+    }
+}
+
+/// The footer's forward button: secondary while the step has work left, primary once it is done.
+private struct FooterStyle: ButtonStyle {
+    let lit: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Group {
+            if lit {
+                PrimaryButtonStyle().makeBody(configuration: configuration)
+            } else {
+                // Primary's height, so the footer doesn't shift when the step is done.
+                SecondaryButtonStyle().makeBody(configuration: configuration)
+                    .frame(minHeight: 56)
+            }
+        }
+        .animation(Motion.snappy, value: lit)
     }
 }
 

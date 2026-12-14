@@ -98,6 +98,8 @@ All in `App/ChalkCore/Design/Surfaces.swift`.
 - **Change note:** a 3 pt bar in the band colour, a bold first sentence, the rest in footnote, "Do it as planned" as a text link, on a faint `ink` 6% tile.
 - **Today hero:** stone with the kind's glow; kind, time and length pills; the name in hero type with the detail and place; the first main move's figure animating at 132 × 150 on the trailing side (an SF Symbol for climbs, swims and rest); change notes; Start; the 12 minute version.
 - **Week tally:** `WeekTally(done:target:note:)` beside the count in numerals.
+- **Week scorecard:** the hero carries sessions done (title, tally, "N to go"); the row under it is % of the plan, minutes and streak, so the count is not said twice. A day's done line leads with what answered the plan, drops "0 min", and stops after two entries with "and N more".
+- **Live footer:** "Next: <move>" and "Finish and save" are secondary while the step has work left, and turn primary once every set is ticked (for climbs, hangs and swims, once anything is logged). The set's amber ring is the one thing to press until then, as on the Live Activity.
 - **Week strip:** seven tiles: dashed kind outline while planned, filled kind colour with a white chalk tick when done, a short dash on rest days, an ink ring on today.
 - **Block line:** the phase sentence with a row of week capsules, the current one amber.
 - **Caution:** "Shoulder" chip on `warnTint`, substitute on the line under the name.

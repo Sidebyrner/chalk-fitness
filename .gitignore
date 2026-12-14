@@ -9,3 +9,4 @@ node_modules/
 server/dist/
 *.env
 CLAUDE.local.md
+.claude/worktrees/

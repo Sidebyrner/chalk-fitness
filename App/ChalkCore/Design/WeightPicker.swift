@@ -102,13 +102,24 @@ struct WeightPicker: View {
             BarView(load: PlateMath.load(weight, bar: bar))
         case .dumbbell:
             DumbbellView(weight: weight)
+        case .belt:
+            BeltView(plates: PlateMath.stack(weight))
         case .plain:
             EmptyView()
         }
     }
 
     private var caption: String {
-        if bodyweight { return weight == 0 ? "Bodyweight, nothing added" : "Added to bodyweight" }
+        if bodyweight {
+            if weight == 0 { return "Bodyweight, nothing added" }
+            if tool == .belt {
+                let stack = PlateMath.stack(weight)
+                let made = stack.reduce(0, +)
+                let plates = stack.map(Format.weight).joined(separator: " + ")
+                return made == weight ? "\(plates) on the belt" : "\(plates) on the belt. Closest the plates make is \(Format.weight(made))"
+            }
+            return "Added to bodyweight"
+        }
         switch tool {
         case .bar(let name, let bar):
             let load = PlateMath.load(weight, bar: bar)
@@ -119,6 +130,8 @@ struct WeightPicker: View {
             return "\(side) a side on the \(Format.weight(bar)) lb \(name)\(note)"
         case .dumbbell:
             return "Each dumbbell"
+        case .belt:
+            return "On the belt"
         case .plain:
             return "Pounds"
         }
@@ -164,6 +177,7 @@ struct WeightPicker: View {
         switch tool {
         case .bar: 0...max(600, weight + 100)
         case .dumbbell: 0...max(200, weight + 50)
+        case .belt: 0...max(150, weight + 50)
         case .plain: 0...max(bodyweight ? 150 : 400, weight + 100)
         }
     }
@@ -298,13 +312,14 @@ struct BarView: View {
     }
 }
 
-private struct PlateShape: View {
+struct PlateShape: View {
     let plate: Double
+    var scale: CGFloat = 1
 
     var body: some View {
         RoundedRectangle(cornerRadius: 3, style: .continuous)
             .fill(plate >= 25 ? Color.accent : Color.ink)
-            .frame(width: width, height: height)
+            .frame(width: width, height: height * scale)
     }
 
     private var height: CGFloat {
@@ -327,6 +342,56 @@ private struct PlateShape: View {
         case 5: 7
         default: 5
         }
+    }
+}
+
+// MARK: - Belt
+
+/// A dip belt seen from the front: the strap, a chain, and the plates hanging on it.
+/// Plates drop onto the chain from above as the weight goes up, like the bar's.
+struct BeltView: View {
+    let plates: [Double]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // The strap, curving round the hips.
+            BeltStrap()
+                .stroke(Color.mute, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .frame(width: 150, height: 22)
+            // The chain: short links down to the plates.
+            VStack(spacing: 2) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Capsule().stroke(Color.mute, lineWidth: 2).frame(width: 7, height: 9)
+                }
+            }
+            // Plates hang edge-on, the heaviest nearest you, on a short pin.
+            ZStack {
+                Capsule().fill(Color.mute.opacity(0.55)).frame(width: 36, height: 4)
+                HStack(spacing: 1.5) {
+                    ForEach(Array(plates.enumerated()), id: \.offset) { i, plate in
+                        PlateShape(plate: plate, scale: 0.62)
+                            .id("belt-\(i)-\(plate)")
+                            .transition(reduceMotion ? .opacity
+                                        : .asymmetric(insertion: .move(edge: .top).combined(with: .opacity),
+                                                      removal: .scale(scale: 0.6).combined(with: .opacity)))
+                    }
+                }
+            }
+            .frame(height: 56, alignment: .top)
+        }
+        .frame(height: 92, alignment: .top)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.34, dampingFraction: 0.62), value: plates)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct BeltStrap: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.midX, y: rect.maxY * 1.6))
+        return p
     }
 }
 

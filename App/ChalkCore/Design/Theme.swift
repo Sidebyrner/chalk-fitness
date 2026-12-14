@@ -320,7 +320,17 @@ extension Exercise {
     }
 
     /// What the weight goes on, for the picture in the weight picker.
-    var loadTool: LoadTool { isBodyweight ? .plain : LoadTool(equipment: equipment) }
+    var loadTool: LoadTool {
+        guard isBodyweight else { return LoadTool(equipment: equipment) }
+        return hangsFromBelt ? .belt : .plain
+    }
+
+    /// Weight on these is added with a dip belt: pull-ups, chin-ups and dips.
+    var hangsFromBelt: Bool {
+        if equipment.contains("Pull-up bar") || equipment.contains("Dip bars") { return true }
+        let n = name.lowercased()
+        return ["pull-up", "chin-up", "dip"].contains { n.contains($0) } && !n.contains("hip")
+    }
 
     /// Mobility and stretches carry no weight.
     var takesWeight: Bool { defaultIncrement > 0 }

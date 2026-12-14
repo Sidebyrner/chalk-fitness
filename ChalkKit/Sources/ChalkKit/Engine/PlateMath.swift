@@ -6,6 +6,10 @@ import Foundation
 public enum LoadTool: Equatable, Sendable {
     case bar(name: String, weight: Double)
     case dumbbell
+    /// Plates hung from a dip belt, for weighted pull-ups, chin-ups and dips. The
+    /// weight is what is added to bodyweight. Never inferred from equipment alone:
+    /// the app picks it for bodyweight moves done on a bar or dip bars.
+    case belt
     case plain
 
     public init(equipment: String) {
@@ -45,6 +49,20 @@ public enum PlateMath {
             }
         }
         return Load(perSide: side, loadable: bar + 2 * side.reduce(0, +), underBar: false)
+    }
+
+    /// The fewest plates for `total` hung on one belt, heaviest first. Rounds down to
+    /// what the plates can make.
+    public static func stack(_ total: Double) -> [Double] {
+        var left = max(0, total)
+        var stack: [Double] = []
+        for plate in plates {
+            while left + 0.0001 >= plate {
+                stack.append(plate)
+                left -= plate
+            }
+        }
+        return stack
     }
 
     /// The ruler's step: the exercise's increment, but no coarser than 5 lb, so any

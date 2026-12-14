@@ -23,6 +23,16 @@ struct PlateMathTests {
         #expect(PlateMath.load(50, bar: 45).perSide == [2.5])
     }
 
+    @Test func beltStack() {
+        #expect(PlateMath.stack(0).isEmpty)
+        #expect(PlateMath.stack(35) == [35])
+        #expect(PlateMath.stack(45) == [45])
+        #expect(PlateMath.stack(60) == [45, 10, 5])
+        #expect(PlateMath.stack(72.5) == [45, 25, 2.5])
+        // Rounds down to what plates can make.
+        #expect(PlateMath.stack(13) == [10, 2.5])
+    }
+
     @Test func justTheBar() {
         let load = PlateMath.load(45, bar: 45)
         #expect(load.perSide.isEmpty)

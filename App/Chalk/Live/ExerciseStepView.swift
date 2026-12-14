@@ -89,6 +89,8 @@ struct ExerciseStepView: View {
             VStack(spacing: 8) {
                 if let next = pending.first, next.weight > 0, case .bar(let name, let bar) = exercise.loadTool {
                     LoadLine(load: PlateMath.load(next.weight, bar: bar), barName: name, bar: bar)
+                } else if let next = pending.first, next.weight > 0, exercise.loadTool == .belt {
+                    BeltLine(plates: PlateMath.stack(next.weight))
                 }
                 ForEach(Array(logged.enumerated()), id: \.element.id) { i, set in
                     SetRow(number: i + 1, exercise: exercise,
@@ -281,6 +283,27 @@ private struct LoadLine: View {
     }
 }
 
+/// Above a weighted pull-up or dip: the plates for the next set, on the belt.
+private struct BeltLine: View {
+    let plates: [Double]
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BeltView(plates: plates)
+                .scaleEffect(0.42, anchor: .top)
+                .frame(width: 72, height: 40, alignment: .top)
+                .clipped()
+            Text("Hang \(plates.map(Format.weight).joined(separator: " + ")) on the belt.")
+                .font(.subheadline)
+                .foregroundStyle(Color.mute)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 // MARK: - Set row
 
 private struct SetRow: View {
@@ -290,6 +313,7 @@ private struct SetRow: View {
     let done: Bool
     let onEdit: () -> Void
     let onTick: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
@@ -316,6 +340,8 @@ private struct SetRow: View {
             Button(action: onTick) {
                 Image(systemName: "checkmark")
                     .font(.headline.weight(.bold))
+                    // One small bounce as the set is ticked; nothing with Reduce Motion.
+                    .symbolEffect(.bounce.up, options: .nonRepeating, value: reduceMotion ? false : done)
                     .frame(width: 48, height: 48)
                     .foregroundStyle(done ? Color.paper : Color.ink)
                     .background(done ? Color.good : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

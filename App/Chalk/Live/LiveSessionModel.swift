@@ -580,8 +580,12 @@ final class LiveSessionModel: Identifiable {
         return "\(set.reps) × \(Format.load(set.weight, bodyweight: exercise.isBodyweight))"
     }
 
-    /// "25 + 5 a side" or "Just the bar" for a bar lift; nil for anything else.
+    /// "25 + 5 a side" or "Just the bar" for a bar lift, "25 + 10 on the belt" for a
+    /// weighted pull-up or dip; nil for anything else.
     private func plateLine(_ set: SetDraft, _ exercise: Exercise) -> String? {
+        if set.weight > 0, exercise.loadTool == .belt {
+            return PlateMath.stack(set.weight).map(Format.weight).joined(separator: " + ") + " on the belt"
+        }
         guard set.weight > 0, case .bar(_, let bar) = exercise.loadTool else { return nil }
         let load = PlateMath.load(set.weight, bar: bar)
         if load.underBar { return nil }

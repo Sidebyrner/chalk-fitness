@@ -37,26 +37,37 @@ struct MovesView: View {
         List {
             Section {
                 chips
-                    .listRowInsets(EdgeInsets())
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 10, trailing: 0))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
             Section {
                 ForEach(filtered) { exercise in
                     row(exercise)
-                        .listRowBackground(Color.surface)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
+                        .listRowBackground(rowBackground(exercise))
+                        .listRowSeparatorTint(Color.line)
+                        .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] + MoveRow.textInset }
                 }
                 if filtered.isEmpty {
                     Text(search.isEmpty ? "No moves in this group yet." : "No move called \u{201C}\(search)\u{201D}. Add it as a new move.")
+                        .font(.subheadline)
                         .foregroundStyle(Color.mute)
-                        .listRowBackground(Color.surface)
+                        .padding(.vertical, 14)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             } footer: {
                 if isPicking {
                     Text("Sets, reps and rest fill in from the last time you did each move, or from what suits the move. You can change them after.")
+                        .font(.footnote)
+                        .foregroundStyle(Color.mute)
+                        .padding(.top, 10)
                 }
             }
         }
-        .formSurface()
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .screenBackground()
         .searchable(text: $search, prompt: "Find a move")
         .navigationTitle(title)
@@ -115,29 +126,42 @@ struct MovesView: View {
 
     // MARK: Filters
 
+    /// Body areas as pills in one scrolling row (the PillPicker look: ink when chosen,
+    /// tint otherwise). Tapping the chosen area again goes back to all.
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 chip("All", selected: area == nil) { area = nil }
                 ForEach(BodyArea.allCases, id: \.self) { a in
                     chip(a.label, selected: area == a) { area = area == a ? nil : a }
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.horizontal, Metrics.margin)
+            .padding(.vertical, 3)
         }
+        .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: area)
     }
 
     private func chip(_ text: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        Button {
+            withAnimation(Motion.snappy, action)
+        } label: {
             Text(text)
-                .font(.subheadline.weight(selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Color.onAccent : Color.ink)
+                .font(.subheadline.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.paper : Color.ink)
                 .padding(.horizontal, 14)
-                .frame(minHeight: 34)
-                .background(selected ? Color.accent : Color.surface, in: Capsule())
+                .frame(minHeight: 44)
+                .background(selected ? Color.ink : Color.tint, in: Capsule())
+                .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func rowBackground(_ exercise: Exercise) -> Color {
+        if onSelect != nil, exercise.id == selectedId { return Color.tint }
+        return Color.clear
     }
 
     private var filtered: [Exercise] {
@@ -160,7 +184,7 @@ struct MovesView: View {
                     MoveRow(exercise: exercise).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(exercise.id == selectedId ? Color.tint : Color.surface)
+                .accessibilityAddTraits(exercise.id == selectedId ? .isSelected : [])
             } else {
                 // By value, so a detail is built only when opened, not one per row.
                 NavigationLink(value: MoveRoute(id: exercise.id)) { MoveRow(exercise: exercise) }
@@ -170,23 +194,28 @@ struct MovesView: View {
                 Button {
                     if multiple { toggle(exercise) } else { onPick([exercise]); dismiss() }
                 } label: {
-                    HStack {
+                    HStack(spacing: 10) {
                         MoveRow(exercise: exercise)
                         if let n = picked.firstIndex(of: exercise.id) {
                             Text("\(n + 1)")
-                                .font(.footnote.weight(.bold).monospacedDigit())
+                                .font(.numerals(17, relativeTo: .body).monospacedDigit())
                                 .foregroundStyle(Color.onAccent)
-                                .frame(width: 26, height: 26)
+                                .frame(width: 30, height: 30)
                                 .background(Color.accent, in: Circle())
+                                .shadow(color: Color.accent.opacity(0.35), radius: 6, y: 2)
+                                .transition(.scale(scale: 0.4).combined(with: .opacity))
                                 .accessibilityLabel("Picked, number \(n + 1)")
                         }
                     }
+                    .animation(Motion.snappy, value: picked)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .sensoryFeedback(.selection, trigger: picked.contains(exercise.id))
                 Button { detail = exercise } label: {
                     Image(systemName: "info.circle").font(.title3).foregroundStyle(Color.accentText)
                         .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("How to do \(exercise.name)")
@@ -204,20 +233,36 @@ struct MoveRoute: Hashable { let id: UUID }
 /// A move in a list: its figure, name, and what it works.
 struct MoveRow: View {
     let exercise: Exercise
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    static let thumbnail: CGFloat = 52
+    static let gap: CGFloat = 14
+    /// Where the row's text starts, for the hairline under it.
+    static let textInset: CGFloat = thumbnail + gap
 
     var body: some View {
-        HStack(spacing: 12) {
-            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(exercise.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+        HStack(alignment: .center, spacing: Self.gap) {
+            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: Self.thumbnail)
+            VStack(alignment: .leading, spacing: 3) {
+                // At accessibility sizes the chip goes under the name instead of beside it.
+                let nameLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+                nameLayout {
+                    Text(exercise.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.ink)
+                        .fixedSize(horizontal: false, vertical: true)
                     if exercise.shoulderRisk != .none { ShoulderChip() }
                 }
-                Text(exercise.subtitle).font(.footnote).foregroundStyle(Color.mute).lineLimit(2)
+                Text(exercise.subtitle)
+                    .font(.footnote)
+                    .foregroundStyle(Color.mute)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 12)
         .accessibilityElement(children: .combine)
     }
 }

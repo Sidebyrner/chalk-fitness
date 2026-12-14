@@ -218,6 +218,7 @@ struct FinishSheet: View {
     @State private var pain: Int?
     @State private var keepAsSession = false
     @State private var sessionName = ""
+    @State private var saved = 0
 
     private var painHint: String {
         guard let pain else { return "0 is no pain, 10 is the worst. Optional, and it steers the prehab." }
@@ -232,9 +233,17 @@ struct FinishSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ScreenTitle(text: model.isComplete ? "Nice and complete." : "Finishing early.")
-                    Text(summary)
-                        .font(.subheadline).foregroundStyle(Color.mute)
-                        .padding(.top, 6)
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(tallies, id: \.label) { t in
+                            CountUp(value: t.value, label: t.label)
+                        }
+                    }
+                    .padding(.top, 14)
+                    if let note = skippedNote {
+                        Text(note)
+                            .font(.subheadline).foregroundStyle(Color.mute)
+                            .padding(.top, 10)
+                    }
 
                     SectionTitle(text: "How hard was it?")
                     PillPicker(options: Array(1...10), selection: Binding(get: { rpe ?? 0 }, set: { rpe = $0 })) { "\($0)" }
@@ -275,9 +284,11 @@ struct FinishSheet: View {
                             let name = sessionName.trimmingCharacters(in: .whitespaces)
                             model.store.saveAsSession(model.log, name: name.isEmpty ? model.planned.name : name)
                         }
+                        saved += 1
                         onDone(true)
                     }
                     .buttonStyle(.primary)
+                    .sensoryFeedback(.success, trigger: saved)
                     .padding(.top, 24)
 
                     Button("Discard workout", role: .destructive) { confirmDiscard = true }
@@ -310,12 +321,71 @@ struct FinishSheet: View {
         .presentationDetents([.large])
     }
 
-    private var summary: String {
+    /// Minutes, then what was logged: sets and pounds moved, or climbs and sends.
+    private var tallies: [(value: Int, label: String)] {
         let minutes = max(1, Int(Date.now.timeIntervalSince(model.log.startedAt) / 60))
-        let line = LogSummary(store: model.store).line(for: model.log)
+        var list: [(Int, String)] = [(minutes, "Minutes")]
+        let store = model.store
+        let sets = store.sets(in: model.log).filter { !$0.isWarmup }
+        let climbs = store.climbs(in: model.log)
+        if !climbs.isEmpty {
+            list.append((climbs.count, climbs.count == 1 ? "Climb" : "Climbs"))
+            list.append((climbs.filter(\.sent).count, "Sent"))
+        }
+        if !sets.isEmpty {
+            list.append((sets.count, sets.count == 1 ? "Set" : "Sets"))
+            let pounds = Int(sets.reduce(0) { $0 + $1.weightLb * Double($1.reps) })
+            if pounds > 0, list.count < 3 { list.append((pounds, "Pounds moved")) }
+        }
+        return Array(list.prefix(3))
+    }
+
+    private var skippedNote: String? {
         let skipped = model.steps.filter { !model.isTouched($0) }.count
-        var text = "\(Format.minutes(minutes)). \(line)."
-        if skipped > 0 { text += " \(skipped) of \(model.steps.count) steps not logged; it saves as partial." }
-        return text
+        return skipped > 0 ? "\(skipped) of \(model.steps.count) steps not logged; it saves as partial." : nil
+    }
+}
+
+
+/// A finish-sheet number that counts up from zero once, when the sheet opens.
+/// Reduce Motion shows the number with a fade.
+private struct CountUp: View {
+    let value: Int
+    let label: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = 0
+    @State private var visible = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(shown.formatted())
+                .font(.display(34, relativeTo: .largeTitle).monospacedDigit())
+                .foregroundStyle(Color.ink)
+                .contentTransition(.numericText(value: Double(shown)))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            Text(label).font(.footnote).foregroundStyle(Color.mute)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(visible ? 1 : 0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(value.formatted()) \(label.lowercased())")
+        .task {
+            if reduceMotion {
+                shown = value
+                withAnimation(.easeOut(duration: 0.25)) { visible = true }
+                return
+            }
+            withAnimation(.easeOut(duration: 0.2)) { visible = true }
+            // A few steps up to the number, quick at first and settling at the end.
+            let steps = 12
+            for i in 1...steps {
+                try? await Task.sleep(for: .milliseconds(40 + i * 6))
+                let t = Double(i) / Double(steps)
+                let eased = 1 - pow(1 - t, 3)
+                withAnimation(.snappy(duration: 0.12)) { shown = Int((Double(value) * eased).rounded()) }
+            }
+            shown = value
+        }
     }
 }

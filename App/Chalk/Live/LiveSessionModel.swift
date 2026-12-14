@@ -25,6 +25,14 @@ final class LiveSessionModel: Identifiable {
     private(set) var restEndsAt: Date? { didSet { if restEndsAt != oldValue { publishActivity() } } }
     private(set) var restLength: TimeInterval = 0
     private(set) var restFinished = 0
+    /// The set just ticked that beat every earlier one, shown once as "Best yet".
+    private(set) var bestYet: BestYet?
+
+    struct BestYet: Equatable, Identifiable {
+        let id = UUID()
+        let stepId: UUID
+        let text: String
+    }
 
     // Exercise state
     // Not tracked: drafts are created lazily while a view reads them. Every real
@@ -221,6 +229,14 @@ final class LiveSessionModel: Identifiable {
         guard list.indices.contains(i) else { return }
         let draft = list.remove(at: i)
         drafts[step.id] = list
+        // Against everything before, this workout's earlier sets included, so only the
+        // set that moves the record forward is called one.
+        let earlier = store.allSets(of: exercise.id, excluding: log.id) + store.sets(in: log).filter { $0.exerciseId == exercise.id }.map(\.asLogged)
+        if Records.isRepRecord(LoggedSet(reps: draft.reps, weight: draft.weight), history: earlier) {
+            bestYet = BestYet(stepId: step.id, text: "Best yet: \(recordText(draft, exercise)).")
+        } else if bestYet?.stepId == step.id {
+            bestYet = nil
+        }
         let set = SetLog(workoutLogId: log.id, exerciseId: exercise.id, order: nextOrder(), reps: draft.reps,
                          weightLb: draft.weight, rpe: draft.rpe, plannedExerciseId: planned.id,
                          substitutedForExerciseId: exercise.id == original.id ? nil : original.id, loggedAt: now)
@@ -264,6 +280,14 @@ final class LiveSessionModel: Identifiable {
         list.remove(at: i)
         drafts[step.id] = list
         revision += 1
+    }
+
+    private func recordText(_ set: SetDraft, _ exercise: Exercise) -> String {
+        if exercise.measure == .seconds {
+            return set.weight > 0 ? "\(set.reps) s at \(Format.load(set.weight, bodyweight: exercise.isBodyweight))" : "\(set.reps) s"
+        }
+        if set.weight == 0 { return "\(set.reps) reps" }
+        return "\(set.reps) × \(Format.load(set.weight, bodyweight: exercise.isBodyweight))"
     }
 
     /// True when this set would beat every earlier set of the exercise on weight and reps together.

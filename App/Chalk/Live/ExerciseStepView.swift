@@ -114,7 +114,11 @@ struct ExerciseStepView: View {
             .card()
             .padding(.top, 16)
 
-            if let first = pending.first, model.isRecord(step, first) {
+            if let best = model.bestYet, best.stepId == step.id {
+                BestYetLine(text: best.text)
+                    .id(best.id)
+                    .padding(.top, 12)
+            } else if let first = pending.first, model.isRecord(step, first) {
                 Text("\(first.reps) \(exercise.measure == .seconds ? "seconds" : "reps") at \(Format.load(first.weight, bodyweight: exercise.isBodyweight)) would be a record for this exercise.")
                     .font(.subheadline).foregroundStyle(Color.good)
                     .padding(.top, 12)
@@ -280,6 +284,47 @@ private struct LoadLine: View {
         if load.underBar { return "Under the \(Format.weight(bar)) lb \(barName)." }
         if load.perSide.isEmpty { return "Just the \(barName)." }
         return "Load \(load.perSide.map(Format.weight).joined(separator: " + ")) a side."
+    }
+}
+
+/// "Best yet: 6 × 105 lb." A short accent sweep crosses it once, with a firm tap.
+/// Reduce Motion: it fades in and nothing crosses it.
+private struct BestYetLine: View {
+    let text: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+    @State private var sweep: CGFloat = -0.4
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "arrow.up.right").font(.subheadline.weight(.bold)).foregroundStyle(Color.accent)
+            Text(text).font(.subheadline.weight(.semibold))
+        }
+        .foregroundStyle(Color.ink)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Color.tint
+                    if !reduceMotion {
+                        LinearGradient(colors: [.clear, Color.accent.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.4)
+                            .offset(x: geo.size.width * sweep)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+        }
+        .opacity(shown ? 1 : 0)
+        .sensoryFeedback(.impact(weight: .medium), trigger: shown) { _, now in now }
+        .accessibilityElement(children: .combine)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.2)) { shown = true }
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.7).delay(0.1)) { sweep = 1.0 }
+        }
     }
 }
 

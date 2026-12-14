@@ -380,6 +380,18 @@ struct FinishSheet: View {
                 }
                 .padding(Metrics.margin)
             }
+            // Scrolled content passes under the bar, so fade it out there.
+            .overlay(alignment: .top) {
+                LinearGradient(
+                    stops: [.init(color: .paper, location: 0),
+                            .init(color: .paper, location: 0.7),
+                            .init(color: .paper.opacity(0), location: 1)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 72)
+                .ignoresSafeArea(edges: .top)
+                .allowsHitTesting(false)
+            }
             .screenBackground()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

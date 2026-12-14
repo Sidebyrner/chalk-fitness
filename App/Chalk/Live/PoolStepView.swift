@@ -81,7 +81,7 @@ struct PoolStepView: View {
 
             Group {
                 if blocks.isEmpty {
-                    Button("Add a swim") { add() }.buttonStyle(.primary)
+                    Button("Add a swim") { add() }.buttonStyle(.secondary)
                 } else {
                     Button("Add another set") { add() }.buttonStyle(.secondary)
                 }

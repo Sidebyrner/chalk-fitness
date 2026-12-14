@@ -137,7 +137,7 @@ struct SwimEditorSheet: View {
 
                     VStack(alignment: .leading, spacing: 6) {
                         FormHeader(text: value.reps > 1 ? "Time for the whole set" : "Time")
-                        TextField("Minutes and seconds, like 8:40", text: $timeText)
+                        TextField("0:00", text: $timeText)
                             .font(.numerals(24, relativeTo: .title3).monospacedDigit())
                             .focused($timeFocused)
                             #if os(iOS)
@@ -149,7 +149,7 @@ struct SwimEditorSheet: View {
                             .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
                                 .strokeBorder(timeFocused ? Color.accent : Color.line, lineWidth: timeFocused ? 1.5 : 1))
                             .animation(Motion.snappy, value: timeFocused)
-                        Text(timeIsValid ? "From your watch. Leave it empty if you didn't time it." : "Enter minutes and seconds, like 8:40.")
+                        Text(timeIsValid ? "Minutes and seconds from your watch, like 8:40. Leave it empty if you didn't time it." : "Enter minutes and seconds, like 8:40.")
                             .font(.footnote).foregroundStyle(timeIsValid ? Color.mute : Color.bad)
                     }
 

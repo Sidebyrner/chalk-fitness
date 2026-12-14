@@ -25,6 +25,7 @@ Every colour is a named asset with a light and a dark value. Views use the names
 | `lift` | `#7A4F8F` | `#C59BDD` | Lifting sessions: kind mark, week strip word, chart bars |
 | `climb` | `#2C7A77` | `#63C3B9` | Climbing sessions, the same places, and hardest sends in Trends |
 | `mobility` | `#8A7240` | `#C8B488` | Prehab and the minimum workout |
+| `swim` | `#4A55A2` | `#9AA6F0` | Swimming. Ultramarine, kept apart from `climb` teal and the blue accent; 5.9:1 on paper in light, 7.5:1 in dark |
 
 Rules:
 - Kind colours mark, they don't fill: a 4 pt upright bar at a row's leading edge, the kind word, or a chart series. The kind is always written as well.

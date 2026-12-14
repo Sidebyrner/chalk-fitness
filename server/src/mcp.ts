@@ -3,7 +3,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import {
-  BLOCK_TYPES, CATEGORIES, CIRCUIT_STYLES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PHASES, PROGRESSIONS, RISKS, SESSION_KINDS, type Ops,
+  BLOCK_TYPES, CATEGORIES, CIRCUIT_STYLES, DISCIPLINES, GRIPS, INTENSITIES, PATTERNS, PHASES, PROGRESSIONS, RISKS, SESSION_KINDS,
+  SWIM_DRILLS, SWIM_EFFORTS, SWIM_GEAR, SWIM_ROLES, SWIM_STROKES, type Ops,
 } from './ops.js';
 import { UserError } from './time.js';
 
@@ -13,6 +14,7 @@ How it works:
 - The plan is a set of template weeks that repeat in order from the plan's start date. Each session has blocks (main lift, accessory, shoulder accessory, limit boulders, volume, routes, hangboard, campus, warm-up, cool-down), and lifting blocks list exercises with sets, rep range, RPE target and a progression rule.
 - The phone adapts the plan to recovery and missed sessions (eases a session, swaps it with an easier one, moves or drops missed ones). These are overlays, listed as adaptations with their rule and reason. They are the phone's call; do not try to redo them, and do not rewrite the plan to undo them.
 - There is a 12 minute minimum workout (shoulder prehab and mobility) that always counts.
+- Swimming is programmed: a 26 week path to 1500 m without stopping and a faster 100 m, in five phases with exit tests. The pool is at the commercial gym, so swims are swim blocks at the end of lifting sessions, or a swim-only session (kind swim). After pull or push days the swim is easy technique with no pull buoy or paddles; CSS and speed sets go after leg days; climbing days have no pool. A 400 m short swim always counts. Read get_swim_summary before changing a swim, and move phases only on a passed exit test.
 
 The shoulder needs care. Keep heavy overhead pressing, dips, wide-grip and behind-the-neck work out of plans unless an exercise has a safer substitute; every lifting day should carry shoulder accessories (face pulls, external rotation, scapular work); the prehab track progresses on its own. Check get_shoulder_status before planning pressing.
 
@@ -86,6 +88,21 @@ const blockSpec = z.object({
     .nullable()
     .optional()
     .describe('Required for circuit blocks. openClimb blocks need nothing: climb and log as you go'),
+  swim: z
+    .object({
+      role: z.enum(SWIM_ROLES).describe('warmup, drill, main, kick, cooldown, or test (a timed 400, 200 or 100)'),
+      stroke: z.enum(SWIM_STROKES).optional().describe('free (default), back, breast, kick, pull (with the pull buoy), drill, choice'),
+      reps: z.number().int().min(1).max(40).optional().describe('Repeats, default 1'),
+      distanceM: z.number().int().min(25).max(3000).describe('Metres per repeat, in 25 m lengths'),
+      restSeconds: z.number().int().min(0).max(300).optional().describe('Rest after each repeat; the pool has no pace clock, so prefer rest to send-offs'),
+      sendOffSeconds: z.number().int().min(20).max(600).optional(),
+      effort: z.enum(SWIM_EFFORTS).optional().describe('easy (3/10), steady (5/10), css (7/10, CSS pace), fast (9/10), test (for time)'),
+      gear: z.array(z.enum(SWIM_GEAR)).optional().describe('Paddles only from phase 4; the phone takes them off otherwise (rule W7)'),
+      drill: z.enum(SWIM_DRILLS).optional().describe('A drill card for drill sets'),
+    })
+    .nullable()
+    .optional()
+    .describe('Required for swim blocks: one swim set per block, in order. Put swim blocks at the end of a lifting session ("after: pool"), or in a swim-only session (kind swim). See docs/SWIMMING.md for the phases'),
   exercises: z.array(exerciseSpec).optional(),
 });
 
@@ -147,7 +164,7 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
 
   register('list_logs', {
     title: 'Workouts',
-    description: 'Logged workouts, newest first, with sets, climbs and hangs. Defaults to the last four weeks.',
+    description: 'Logged workouts, newest first, with sets, climbs, hangs and swims. Defaults to the last four weeks.',
     inputSchema: { from: date.optional(), to: date.optional(), limit: z.number().int().min(1).max(200).optional() },
     annotations: read,
   }, tool(({ from, to, limit }) => ops.logs(from, to, limit)));
@@ -172,6 +189,13 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
     inputSchema: { weeks: z.number().int().min(1).max(52).optional() },
     annotations: read,
   }, tool(({ weeks }) => ops.climbingSummary(weeks)));
+
+  register('get_swim_summary', {
+    title: 'Swimming by week',
+    description: 'Metres and swims per week, the longest swim without stopping, the best pace per 100 m, CSS tests (a 400 and a 200 on the same day) and 100 m tests. Use it to decide when the swimmer passes a phase\'s exit test (docs/SWIMMING.md section 7).',
+    inputSchema: { weeks: z.number().int().min(1).max(52).optional() },
+    annotations: read,
+  }, tool(({ weeks }) => ops.swimSummary(weeks)));
 
   register('get_recovery', {
     title: 'Recovery',
@@ -359,6 +383,15 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
       notes: z.string().max(1000).optional(),
       sets: z.array(z.object({ exercise: z.string(), reps: z.number().int().min(0), weightLb: z.number(), rpe: z.number().optional() })).optional(),
       climbs: z.array(z.object({ discipline: z.enum(DISCIPLINES), grade: z.string(), attempts: z.number().int().min(1), sent: z.boolean() })).optional(),
+      swims: z.array(z.object({
+        stroke: z.enum(SWIM_STROKES).optional(),
+        reps: z.number().int().min(1).max(40).optional(),
+        distanceM: z.number().int().min(25).max(5000).describe('Metres per repeat'),
+        seconds: z.number().int().min(1).optional().describe('Time for the whole set'),
+        rpe: z.number().min(1).max(10).optional(),
+        continuous: z.boolean().optional().describe('Swum without stopping; defaults to true for a single repeat'),
+        note: z.string().max(200).optional(),
+      })).optional().describe('Swim sets, for a swim after a lift (kind lift) or a swim-only workout (kind swim)'),
     },
     annotations: write,
   }, tool((args) => ops.logWorkout(args)));

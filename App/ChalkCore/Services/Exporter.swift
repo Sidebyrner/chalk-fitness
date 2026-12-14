@@ -52,7 +52,9 @@ struct Exporter {
                     "targetGrade": b.targetGrade as Any, "targetMinutes": b.targetMinutes as Any,
                     "edgeMm": b.edgeMm as Any, "grip": b.gripRaw as Any, "loadLb": b.loadLb as Any,
                     "hangSeconds": b.hangSeconds as Any, "restSeconds": b.restSeconds as Any, "reps": b.reps as Any,
-                    "sets": b.sets as Any, "setRestSeconds": b.setRestSeconds as Any
+                    "sets": b.sets as Any, "setRestSeconds": b.setRestSeconds as Any, "circuit": b.circuitRaw as Any,
+                    "swimRole": b.swimRoleRaw as Any, "swimStroke": b.swimStrokeRaw as Any, "swimDistanceM": b.swimDistanceM as Any,
+                    "swimEffort": b.swimEffortRaw as Any, "swimGear": b.swimGearRaw as Any, "swimDrill": b.swimDrill as Any
                 ]) { $1 }
             },
             "plannedExercises": store.all(PlannedExercise.self).map { x in
@@ -112,6 +114,14 @@ struct Exporter {
                     "repsPlanned": h.repsPlanned, "repsDone": h.repsDone, "loggedAt": iso(h.loggedAt)
                 ]) { $1 }
             },
+            "swimLogs": store.all(SwimLog.self).map { s in
+                base(s.id, s.updatedAt, s.rev, s.deletedAt).merging([
+                    "workoutLogId": s.workoutLogId.uuidString, "plannedBlockId": s.plannedBlockId?.uuidString as Any,
+                    "order": s.order, "stroke": s.strokeRaw, "reps": s.reps, "distanceM": s.distanceM,
+                    "seconds": s.seconds as Any, "restSeconds": s.restSeconds as Any, "rpe": s.rpe as Any,
+                    "strokesPer25": s.strokesPer25 as Any, "continuous": s.continuous, "note": s.note, "loggedAt": iso(s.loggedAt)
+                ]) { $1 }
+            },
             "adaptationEvents": store.all(AdaptationEvent.self).map { e in
                 base(e.id, e.updatedAt, e.rev, e.deletedAt).merging([
                     "scheduledSessionId": e.scheduledSessionId.uuidString, "createdAt": iso(e.createdAt), "kind": e.kindRaw,
@@ -165,6 +175,12 @@ struct Exporter {
              store.all(HangLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
                  [ $0.workoutLogId.uuidString, day($0.workoutLogId), "\($0.edgeMm)", $0.gripRaw, Format.weight($0.loadLb),
                    "\($0.hangSeconds)", "\($0.restSeconds)", "\($0.repsPlanned)", "\($0.repsDone)" ] }),
+            ("swims", ["workout_id", "workout_started_at", "stroke", "reps", "distance_m", "metres", "seconds", "rest_s", "rpe",
+                       "strokes_per_25", "continuous", "note"],
+             store.all(SwimLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
+                 [ $0.workoutLogId.uuidString, day($0.workoutLogId), $0.strokeRaw, "\($0.reps)", "\($0.distanceM)", "\($0.metres)",
+                   $0.seconds.map(String.init) ?? "", $0.restSeconds.map(String.init) ?? "", $0.rpe.map(Format.rpe) ?? "",
+                   $0.strokesPer25.map(String.init) ?? "", $0.continuous ? "yes" : "no", $0.note ] }),
             ("recovery", ["date", "source", "score", "band", "sleep_hours", "hrv_ms", "resting_hr"],
              store.all(RecoverySnapshot.self, sortBy: [SortDescriptor(\.date)]).filter { $0.deletedAt == nil }.map {
                  [ iso($0.date), $0.sourceRaw, "\($0.score)", $0.bandRaw, $0.sleepSeconds.map { String(format: "%.2f", $0 / 3600) } ?? "",

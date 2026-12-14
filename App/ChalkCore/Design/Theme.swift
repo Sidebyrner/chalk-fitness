@@ -384,11 +384,12 @@ extension View {
 // MARK: - Session kinds
 
 extension SessionKind {
-    /// Plum for lifting, teal for climbing, sand for prehab and the minimum.
+    /// Plum for lifting, teal for climbing, ultramarine for swimming, sand for prehab and the minimum.
     var color: Color {
         switch self {
         case .lift: .lift
         case .climb: .climb
+        case .swim: .swim
         case .prehab, .minimum: .mobility
         }
     }

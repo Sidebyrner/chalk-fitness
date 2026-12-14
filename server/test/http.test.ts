@@ -88,7 +88,8 @@ describe('http', () => {
     expect(names(read)).not.toContain('schedule_session');
     expect(names(read)).toContain('get_block_review');
     expect(names(read)).not.toContain('set_block');
-    expect(names(full).length).toBe(30);
+    expect(names(read)).toContain('get_swim_summary');
+    expect(names(full).length).toBe(31);
   });
 
   test('Claude plans a time end to end and the phone pulls it', async () => {

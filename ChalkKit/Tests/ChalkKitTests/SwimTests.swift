@@ -215,4 +215,19 @@ struct SwimTests {
         #expect(SwimRules.Host(.minimum) == .minimum)
         #expect(SwimRules.Host(.rest) == .rest)
     }
+
+    // MARK: Swim-only days (DECISIONS.md, Swimming, item 3)
+
+    @Test func easySwimDayIsNotATrainingDay() {
+        let easy = WeekSession(day: 3, kind: .swim, intensity: .easy)
+        let hard = WeekSession(day: 3, kind: .swim, intensity: .hard)
+        #expect(!easy.isTrainingDay)
+        #expect(easy.occupiesDay)
+        #expect(hard.isTrainingDay)
+        let week = [WeekSession(day: 0, kind: .lift, intensity: .hard), WeekSession(day: 1, kind: .climb, intensity: .hard),
+                    WeekSession(day: 2, kind: .lift, intensity: .hard)]
+        // Three training days, then an easy swim: still three in a row.
+        #expect(Spacing.allows(easy, on: 3, in: week + [easy]))
+        #expect(Spacing.conflict(hard, on: 3, in: week + [hard]) == .tooManyInARow(4))
+    }
 }

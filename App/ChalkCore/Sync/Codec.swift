@@ -21,7 +21,7 @@ enum SyncTypes {
         AppSettings.self, Exercise.self, Plan.self, PlanWeek.self, PlannedSession.self, PlannedBlock.self,
         PlannedExercise.self, PrehabTrack.self, PrehabStage.self, ScheduledSession.self, AdaptationEvent.self,
         WorkoutLog.self, SetLog.self, ClimbLog.self, HangLog.self, ShoulderCheckIn.self, RecoverySnapshot.self,
-        ActivitySource.self, Activity.self, WorkoutLogItem.self, ProgressionStep.self
+        ActivitySource.self, Activity.self, WorkoutLogItem.self, ProgressionStep.self, SwimLog.self
     ]
 
     static func type(named entity: String) -> (any Syncable.Type)? {
@@ -210,7 +210,9 @@ extension PlannedBlock: Syncable {
          "targetGrade": Wire.any(targetGrade), "targetMinutes": Wire.any(targetMinutes), "edgeMm": Wire.any(edgeMm),
          "grip": Wire.any(gripRaw), "loadLb": Wire.any(loadLb), "hangSeconds": Wire.any(hangSeconds),
          "restSeconds": Wire.any(restSeconds), "reps": Wire.any(reps), "sets": Wire.any(sets), "setRestSeconds": Wire.any(setRestSeconds),
-         "circuit": Wire.any(circuitRaw)]
+         "circuit": Wire.any(circuitRaw), "swimRole": Wire.any(swimRoleRaw), "swimStroke": Wire.any(swimStrokeRaw),
+         "swimDistanceM": Wire.any(swimDistanceM), "swimEffort": Wire.any(swimEffortRaw), "swimGear": Wire.any(swimGearRaw),
+         "swimDrill": Wire.any(swimDrill)]
     }
 
     func apply(_ d: Fields) {
@@ -229,6 +231,12 @@ extension PlannedBlock: Syncable {
         d.setOptional("sets", d.int) { sets = $0 }
         d.setOptional("setRestSeconds", d.int) { setRestSeconds = $0 }
         d.setOptional("circuit", d.string) { circuitRaw = $0 }
+        d.setOptional("swimRole", d.string) { swimRoleRaw = $0 }
+        d.setOptional("swimStroke", d.string) { swimStrokeRaw = $0 }
+        d.setOptional("swimDistanceM", d.int) { swimDistanceM = $0 }
+        d.setOptional("swimEffort", d.string) { swimEffortRaw = $0 }
+        d.setOptional("swimGear", d.strings) { swimGearRaw = $0 }
+        d.setOptional("swimDrill", d.string) { swimDrill = $0 }
     }
 }
 
@@ -603,5 +611,35 @@ extension ProgressionStep: Syncable {
         d.set("changedPlannedExerciseIds", d.uuids) { changedPlannedExerciseIds = $0 }
         d.set("createdAt", d.date) { createdAt = $0 }
         d.setOptional("decidedAt", d.date) { decidedAt = $0 }
+    }
+}
+
+// MARK: - Swims
+
+extension SwimLog: Syncable {
+    static var entity: String { "swimLogs" }
+    static func make(id: UUID) -> SwimLog { SwimLog(id: id, workoutLogId: UUID(), order: 0, stroke: .free, reps: 1, distanceM: 0, loggedAt: .now) }
+
+    func encode() -> [String: Any] {
+        ["workoutLogId": workoutLogId.uuidString, "plannedBlockId": Wire.any(plannedBlockId), "order": order, "stroke": strokeRaw,
+         "reps": reps, "distanceM": distanceM, "seconds": Wire.any(seconds), "restSeconds": Wire.any(restSeconds),
+         "rpe": Wire.any(rpe), "strokesPer25": Wire.any(strokesPer25), "continuous": continuous, "note": note,
+         "loggedAt": Wire.string(loggedAt)]
+    }
+
+    func apply(_ d: Fields) {
+        d.set("workoutLogId", d.uuid) { workoutLogId = $0 }
+        d.setOptional("plannedBlockId", d.uuid) { plannedBlockId = $0 }
+        d.set("order", d.int) { order = $0 }
+        d.set("stroke", d.string) { strokeRaw = $0 }
+        d.set("reps", d.int) { reps = $0 }
+        d.set("distanceM", d.int) { distanceM = $0 }
+        d.setOptional("seconds", d.int) { seconds = $0 }
+        d.setOptional("restSeconds", d.int) { restSeconds = $0 }
+        d.setOptional("rpe", d.double) { rpe = $0 }
+        d.setOptional("strokesPer25", d.int) { strokesPer25 = $0 }
+        d.set("continuous", d.bool) { continuous = $0 }
+        d.set("note", d.string) { note = $0 }
+        d.set("loggedAt", d.date) { loggedAt = $0 }
     }
 }

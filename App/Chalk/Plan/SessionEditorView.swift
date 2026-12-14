@@ -67,7 +67,7 @@ struct SessionEditorView: View {
             TextField("Detail, such as \"with shoulder work\"", text: store.binding(session, \.detail))
             if !isMinimum {
                 Picker("Kind", selection: store.binding(session, \.kindRaw)) {
-                    ForEach([SessionKind.lift, .climb, .prehab], id: \.self) { kind in
+                    ForEach([SessionKind.lift, .climb, .swim, .prehab], id: \.self) { kind in
                         Text(kind.label).tag(kind.rawValue)
                     }
                 }

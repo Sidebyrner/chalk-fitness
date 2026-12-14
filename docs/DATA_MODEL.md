@@ -53,6 +53,8 @@ Schema 5 adds to `Plan`: `phases` (array of build / intensify / deload / maintai
 
 Schema 6 adds `circuit` to `PlannedBlock` (rounds / everyInterval / timed; nil for other blocks). A circuit keeps its numbers in the hangboard fields: rounds in `sets`, problems or intervals a round in `reps`, work seconds in `hangSeconds`, rest between intervals in `restSeconds`, rest between rounds in `setRestSeconds`. The server's `circuit` input on `upsert_session` takes them by name and maps them.
 
+Schema 7 (Phase 10, `docs/SWIMMING.md`) adds `swim` to `SessionKind` (a swim-only workout) and to `BlockType` (one swim set, placed after the lifting in a lift session). `PlannedBlock` gains `swimRole` (warmup / drill / main / kick / cooldown / test), `swimStroke` (free / back / breast / kick / pull / drill / choice), `swimDistanceM` (metres per repeat), `swimEffort` (easy / steady / css / fast / test), `swimGear` (kickboard / pullBuoy / snorkel / paddles) and `swimDrill` (a drill card id). A swim set keeps repeats in `reps`, rest after each repeat in `restSeconds` and an optional send-off in `hangSeconds`. The server's `swim` input on `upsert_session` takes them by name and maps them.
+
 `ProgressionStep` (schema 5): a suggested change of move. `exerciseId`, `toExerciseId`, `kind` (up / sideways / down), `reason`, `status` (suggested / accepted / dismissed / undone), `changedPlannedExerciseIds` (for undo), `createdAt`, `decidedAt`. Phone-written; synced last-write-wins.
 
 ## 4. Schedule
@@ -83,6 +85,8 @@ The effective session for a day is the planned session with all its events that 
 `SetLog`: `workoutLogId`, `exerciseId`, `order`, `reps`, `weightLb`, `rpe`, `isWarmup`, `plannedExerciseId` (optional), `substitutedForExerciseId` (optional)
 
 `ClimbLog`: `workoutLogId`, `order`, `discipline` (boulder / topRope / lead / sprayWall), `gradeSystem` (v / yds), `gradeLabel` ("V4", "5.11a"), `gradeIndex` (number for charts), `attempts`, `sent`, `sendStyle` (flash / onsight / redpoint / none), `angle`, `name`, `plannedBlockId` (schema 6, optional: the circuit or climbing block it was logged in)
+
+`SwimLog` (schema 7): `workoutLogId`, `plannedBlockId` (optional: the swim block it was logged against), `order`, `stroke`, `reps`, `distanceM` (per repeat), `seconds` (for the whole set, optional), `restSeconds`, `rpe`, `strokesPer25`, `continuous` (swum without stopping; a single repeat by default), `note`. A swim in a lift workout belongs to that log and never adds a session.
 
 `HangLog`: `workoutLogId`, `order`, `edgeMm`, `grip` (halfCrimp / openHand / threeFingerDrag / fullCrimp / sloper / jug), `loadLb` (negative for assisted), `hangSeconds`, `restSeconds`, `repsPlanned`, `repsDone`
 

@@ -27,6 +27,7 @@ extension Color {
     static let lift = Color(light: 0x7A4F8F, dark: 0xC59BDD)
     static let climb = Color(light: 0x2C7A77, dark: 0x63C3B9)
     static let mobility = Color(light: 0x8A7240, dark: 0xC8B488)
+    static let swim = Color(light: 0x4A55A2, dark: 0x9AA6F0)
     /// The glow on the muscles a move figure works. Only used there.
     static let muscle = Color(light: 0xE5482B, dark: 0xFF7A57)
 

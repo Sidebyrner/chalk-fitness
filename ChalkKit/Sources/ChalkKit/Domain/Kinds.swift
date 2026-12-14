@@ -5,6 +5,9 @@ import Foundation
 
 public enum SessionKind: String, Codable, Sendable, CaseIterable {
     case lift, climb, prehab, minimum
+    /// A day you only swim (docs/SWIMMING.md). A swim after a lift is a `swim` block in
+    /// the lifting session, not a session of its own.
+    case swim
 
     public var label: String {
         switch self {
@@ -12,6 +15,7 @@ public enum SessionKind: String, Codable, Sendable, CaseIterable {
         case .climb: "Climb"
         case .prehab: "Prehab"
         case .minimum: "Minimum"
+        case .swim: "Swim"
         }
     }
 }
@@ -27,6 +31,8 @@ public enum BlockType: String, Codable, Sendable, CaseIterable {
     case circuit
     /// Climb what you like and log it as you go.
     case openClimb
+    /// One swim set (`SwimSet`): role, stroke, repeats × distance, rest, effort, gear.
+    case swim
     case cooldown
 
     /// Logged climb by climb rather than set by set.
@@ -51,6 +57,7 @@ public enum BlockType: String, Codable, Sendable, CaseIterable {
         case .campus: "Campus"
         case .circuit: "Circuit"
         case .openClimb: "Open climbing"
+        case .swim: "Swim"
         case .cooldown: "Cool-down"
         }
     }

@@ -185,6 +185,12 @@ struct Store {
         return ((try? context.fetch(d)) ?? []).filter { $0.deletedAt == nil }
     }
 
+    func swims(in log: WorkoutLog) -> [SwimLog] {
+        let logId = log.id
+        let d = FetchDescriptor<SwimLog>(predicate: #Predicate { $0.workoutLogId == logId }, sortBy: [SortDescriptor(\.order)])
+        return ((try? context.fetch(d)) ?? []).filter { $0.deletedAt == nil }
+    }
+
     func hangs(in log: WorkoutLog) -> [HangLog] {
         let logId = log.id
         let d = FetchDescriptor<HangLog>(predicate: #Predicate { $0.workoutLogId == logId }, sortBy: [SortDescriptor(\.order)])
@@ -279,6 +285,7 @@ struct Store {
     func softDelete(_ set: SetLog) { set.deletedAt = .now; set.updatedAt = .now; save() }
     func softDelete(_ climb: ClimbLog) { climb.deletedAt = .now; climb.updatedAt = .now; save() }
     func softDelete(_ hang: HangLog) { hang.deletedAt = .now; hang.updatedAt = .now; save() }
+    func softDelete(_ swim: SwimLog) { swim.deletedAt = .now; swim.updatedAt = .now; save() }
 }
 
 // MARK: - Session steps

@@ -26,6 +26,12 @@ Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.
     - `SwimPace` is the maths.
     - The progression's phases are `SwimPhase`, kept apart from the training block's `Phase`. A swimmer moves on by passing the exit test, so the phase is stored; `SwimPhase.guide(week:)` is only the calendar default.
     - Swim totals are `SwimProgress` rather than part of `Consistency`. The counting rules in item 3 come in with the swim kind in S2.
+12. **S2 choices.**
+    - The `swim` colour is ultramarine (`#4A55A2` light, `#9AA6F0` dark). A cerulean read too close to the blue accent and to `climb` teal.
+    - The migration to schema 7 has no separate export step. It is lightweight (new optional fields and one new entity), and the app already exports JSON on demand.
+    - Dedup lets a log with swims in it take one swim activity on top of its one other activity. Other logs still take one, so a run that overlaps a lift is not hidden.
+    - Swim blocks are stored and synced in S2 but don't show in a session's steps until S3 adds the "After: pool" checklist.
+    - An easy swim-only day is not a training day for three-in-a-row, but it does fill the day, so the missed-session rules don't move another session onto it.
 
 ## Visual pass (14 December 2026)
 

@@ -20,7 +20,7 @@ import { isEntity, type Data, type Entity, type Rec, type Store } from './store.
 
 const LAST_WRITE_WINS = new Set<Entity>([
   'workoutLogs', 'setLogs', 'climbLogs', 'hangLogs', 'shoulderCheckIns', 'adaptationEvents', 'recoverySnapshots', 'settings',
-  'workoutLogItems', 'progressionSteps',
+  'workoutLogItems', 'progressionSteps', 'swimLogs',
 ]);
 const CLAUDE_FIELDS = ['startAt', 'endAt', 'plannerEventId'];
 

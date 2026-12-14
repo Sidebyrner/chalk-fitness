@@ -32,18 +32,27 @@ public struct WeekSession: Sendable, Equatable, Identifiable {
         self.minutes = minutes
     }
 
-    /// Takes up a training day. A minimum workout, a missed or dropped session does not.
+    /// Takes up a training day. A minimum workout, an easy swim-only day, a missed or
+    /// dropped session does not.
     public var isTrainingDay: Bool {
-        guard kind != .minimum else { return false }
+        guard kind != .minimum, !isEasySwim else { return false }
         switch status {
         case .planned, .inProgress, .done, .partial: return true
         default: return false
         }
     }
 
+    /// An easy or technique swim-only day: it never counts as a training day.
+    public var isEasySwim: Bool { kind == .swim && intensity == .easy }
+
     /// Has the day, whatever happened, so nothing else can be moved onto it.
     public var occupiesDay: Bool {
-        isTrainingDay || status == .minimum
+        if isTrainingDay || status == .minimum { return true }
+        guard kind == .swim else { return false }
+        switch status {
+        case .planned, .inProgress, .done, .partial: return true
+        default: return false
+        }
     }
 }
 
@@ -85,6 +94,8 @@ public enum Spacing {
                 return .shoulder(with: other.day)
             }
         }
+        // An easy swim-only day doesn't add to a run of training days.
+        guard !session.isEasySwim else { return nil }
         let days = Set(others.map(\.day)).union([day])
         var start = day, end = day
         while days.contains(start - 1) { start -= 1 }

@@ -1,5 +1,8 @@
 import type { DateTime } from 'luxon';
-import { gradeIndex, importedSessions, oneRepMax, streak, strengthByPattern, weekScore, type DayState } from './metrics.js';
+import {
+  css, formatPace, gradeIndex, importedSessions, longestContinuous, oneRepMax, per100, streak, strengthByPattern, swimMetres, weekScore,
+  type DayState, type SwimEntry,
+} from './metrics.js';
 import { SPORT_LABEL } from './sports.js';
 import type { Data, Entity, Rec, Store } from './store.js';
 import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
@@ -12,11 +15,21 @@ import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
  * - Claude owns a scheduled session's clock time and Planner link, the phone owns its status.
  */
 
-export const SESSION_KINDS = ['lift', 'climb', 'prehab', 'minimum'] as const;
+export const SESSION_KINDS = ['lift', 'climb', 'prehab', 'minimum', 'swim'] as const;
 export const INTENSITIES = ['hard', 'moderate', 'easy'] as const;
 export const BLOCK_TYPES = [
   'warmup', 'mainLift', 'accessory', 'shoulderAccessory', 'limitBoulder', 'volume', 'routes', 'hangboard', 'board', 'campus',
-  'circuit', 'openClimb', 'cooldown',
+  'circuit', 'openClimb', 'swim', 'cooldown',
+] as const;
+/** Swim sets (SWIMMING.md, ADAPTATION.md section 14). Mirror ChalkKit's SwimRole, SwimStroke, SwimEffort, SwimGear. */
+export const SWIM_ROLES = ['warmup', 'drill', 'main', 'kick', 'cooldown', 'test'] as const;
+export const SWIM_STROKES = ['free', 'back', 'breast', 'kick', 'pull', 'drill', 'choice'] as const;
+export const SWIM_EFFORTS = ['easy', 'steady', 'css', 'fast', 'test'] as const;
+export const SWIM_GEAR = ['kickboard', 'pullBuoy', 'snorkel', 'paddles'] as const;
+/** Drill card ids, as in ChalkKit's SwimDrill. */
+export const SWIM_DRILLS = [
+  'kick-on-side', 'six-kick-switch', 'catch-up', 'fingertip-drag', 'snorkel-swim', 'single-arm', 'fist-swim',
+  'backstroke-kick', 'breaststroke-arms', 'board-kick',
 ] as const;
 /** How a climbing circuit runs (ADAPTATION.md section 13). Mirrors ChalkKit `CircuitStyle`. */
 export const CIRCUIT_STYLES = ['rounds', 'everyInterval', 'timed'] as const;
@@ -73,7 +86,21 @@ export interface BlockSpec {
     restSeconds?: number;
     roundRestSeconds?: number;
   } | null;
+  /** Swim blocks: one set, reps × distanceM with restSeconds after each repeat. */
+  swim?: SwimSpec | null;
   exercises?: ExerciseSpec[];
+}
+
+export interface SwimSpec {
+  role: (typeof SWIM_ROLES)[number];
+  stroke?: (typeof SWIM_STROKES)[number];
+  reps?: number;
+  distanceM: number;
+  restSeconds?: number;
+  sendOffSeconds?: number;
+  effort?: (typeof SWIM_EFFORTS)[number];
+  gear?: (typeof SWIM_GEAR)[number][];
+  drill?: (typeof SWIM_DRILLS)[number];
 }
 
 export interface SessionSpec {
@@ -198,6 +225,7 @@ export class Ops {
         circuit: b.data.type === 'circuit'
           ? { style: b.data.circuit ?? 'rounds', rounds: b.data.sets, perRound: b.data.reps, workSeconds: b.data.hangSeconds ?? undefined, restSeconds: b.data.restSeconds ?? undefined, roundRestSeconds: b.data.setRestSeconds ?? undefined }
           : undefined,
+        swim: b.data.type === 'swim' ? this.swimSet(b.data) : undefined,
         exercises: this.plannedExercises(b.id).map((pe) => {
           const ex = this.store.get('exercises', pe.data.exerciseId);
           return {
@@ -262,6 +290,7 @@ export class Ops {
     const sets = this.store.where('setLogs', 'workoutLogId', log.id).filter((s) => !s.data.isWarmup);
     const climbs = this.store.where('climbLogs', 'workoutLogId', log.id);
     const hangs = this.store.where('hangLogs', 'workoutLogId', log.id);
+    const swims = this.store.where('swimLogs', 'workoutLogId', log.id).sort((a, b) => a.data.order - b.data.order);
     const minutes = log.data.endedAt ? Math.max(0, Math.round((Date.parse(log.data.endedAt) - Date.parse(log.data.startedAt)) / 60000)) : null;
     const byExercise = new Map<string, Rec[]>();
     for (const s of sets) byExercise.set(s.data.exerciseId, [...(byExercise.get(s.data.exerciseId) ?? []), s]);
@@ -282,6 +311,8 @@ export class Ops {
       })),
       climbs: climbs.length ? climbs.map((c) => `${c.data.gradeLabel} ${c.data.discipline}, ${c.data.attempts} tr${c.data.attempts === 1 ? 'y' : 'ies'}, ${c.data.sendStyle}`) : undefined,
       hangs: hangs.length ? hangs.map((h) => `${h.data.edgeMm} mm ${h.data.grip} +${h.data.loadLb} lb, ${h.data.repsDone}/${h.data.repsPlanned} reps`) : undefined,
+      swims: swims.length ? swims.map((w) => this.swimLine(w.data)) : undefined,
+      swimMetres: swims.length ? swimMetres(swims.map((w) => w.data as SwimEntry)) : undefined,
     };
   }
 
@@ -480,6 +511,71 @@ export class Ops {
       });
     }
     return out;
+  }
+
+  /** A planned swim block as a set, for get_week and get_plan. */
+  private swimSet(d: Data) {
+    return {
+      role: d.swimRole ?? 'main', stroke: d.swimStroke ?? 'free', reps: d.reps ?? 1, distanceM: d.swimDistanceM ?? 0,
+      restSeconds: d.restSeconds ?? 0, sendOffSeconds: d.hangSeconds ?? undefined, effort: d.swimEffort ?? 'easy',
+      gear: d.swimGear?.length ? d.swimGear : undefined, drill: d.swimDrill ?? undefined,
+    };
+  }
+
+  /** "6 × 50 free, 5:40, RPE 6" for a logged swim set. */
+  private swimLine(d: Data) {
+    const amount = d.reps > 1 ? `${d.reps} × ${d.distanceM}` : `${d.distanceM}`;
+    const parts = [`${amount} ${d.stroke}`];
+    if (d.seconds) parts.push(formatPace(d.seconds));
+    if (d.rpe != null) parts.push(`RPE ${d.rpe}`);
+    if (d.continuous && d.reps <= 1) parts.push('without stopping');
+    if (d.note) parts.push(d.note);
+    return parts.join(', ');
+  }
+
+  /**
+   * Swimming by week (SWIMMING.md section 6): metres, swims, the longest swim without
+   * stopping, and the tests. CSS comes from a 400 and a 200 logged against test blocks on
+   * the same day; 100 m times from a 100 test.
+   */
+  swimSummary(weeks = 8) {
+    const live = this.liveLogIds();
+    const swims = this.store.all('swimLogs').filter((w) => live.has(w.data.workoutLogId));
+    const role = (w: Rec) => (w.data.plannedBlockId ? this.store.get('plannedBlocks', w.data.plannedBlockId)?.data.swimRole : null);
+    const thisWeek = this.clock.weekStart();
+    const byWeek = [];
+    for (let i = weeks - 1; i >= 0; i--) {
+      const start = thisWeek.minus({ weeks: i });
+      const end = start.plus({ weeks: 1 });
+      const inWeek = swims.filter((w) => Date.parse(w.data.loggedAt) >= start.toMillis() && Date.parse(w.data.loggedAt) < end.toMillis());
+      const entries = inWeek.map((w) => w.data as SwimEntry);
+      byWeek.push({
+        weekStart: this.clock.dayKey(start),
+        metres: swimMetres(entries),
+        swims: new Set(inWeek.map((w) => w.data.workoutLogId)).size,
+        longestContinuousM: longestContinuous(entries),
+      });
+    }
+    const tests = swims.filter((w) => role(w) === 'test' && w.data.seconds);
+    const day = (w: Rec) => this.clock.dayKey(this.clock.instant(w.data.loggedAt));
+    const cssTests = [...new Set(tests.map(day))].sort().flatMap((d) => {
+      const t400 = tests.find((w) => day(w) === d && w.data.distanceM === 400);
+      const t200 = tests.find((w) => day(w) === d && w.data.distanceM === 200);
+      if (!t400 || !t200) return [];
+      const pace = css(t400.data.seconds, t200.data.seconds);
+      return [{ date: d, t400: formatPace(t400.data.seconds), t200: formatPace(t200.data.seconds), cssPer100: pace == null ? null : formatPace(pace), valid: pace != null }];
+    });
+    const hundreds = tests.filter((w) => w.data.distanceM === 100).sort((a, b) => Date.parse(a.data.loggedAt) - Date.parse(b.data.loggedAt))
+      .map((w) => ({ date: day(w), time: formatPace(w.data.seconds) }));
+    const timed = swims.filter((w) => w.data.seconds && w.data.reps <= 1 && w.data.distanceM >= 100);
+    const bestPace = timed.map((w) => per100(w.data.distanceM, w.data.seconds)).filter((p): p is number => p != null).sort((a, b) => a - b)[0];
+    return {
+      weeks: byWeek,
+      longestContinuousM: longestContinuous(swims.map((w) => w.data as SwimEntry)),
+      bestPacePer100: bestPace == null ? null : formatPace(bestPace),
+      cssTests,
+      hundredTests: hundreds,
+    };
   }
 
   recovery(days = 14) {
@@ -726,6 +822,8 @@ export class Ops {
       const c = b.type === 'circuit' ? b.circuit : null;
       if (b.type === 'circuit' && !c) throw new UserError('A circuit block needs circuit: {style, rounds, perRound, workSeconds?, restSeconds?, roundRestSeconds?}.');
       if (c && c.style !== 'rounds' && !c.workSeconds) throw new UserError('On-the-minute and timed circuits need workSeconds.');
+      const w = b.type === 'swim' ? b.swim : null;
+      if (b.type === 'swim' && !w) throw new UserError('A swim block needs swim: {role, distanceM, reps?, stroke?, restSeconds?, effort?, gear?, drill?}.');
       // Circuits share the hangboard timing fields: rounds in sets, per round in reps, work in hangSeconds.
       this.put('plannedBlocks', blockId, {
         sessionId: id, order: bi, type: b.type, notes: b.notes ?? '',
@@ -734,7 +832,16 @@ export class Ops {
         hangSeconds: h?.hangSeconds ?? c?.workSeconds ?? null, restSeconds: h?.restSeconds ?? c?.restSeconds ?? null,
         reps: h?.reps ?? c?.perRound ?? null, sets: h?.sets ?? c?.rounds ?? null,
         setRestSeconds: h ? (h.setRestSeconds ?? 180) : c ? (c.roundRestSeconds ?? 240) : null,
-        circuit: c?.style ?? null, deletedAt: null,
+        circuit: c?.style ?? null,
+        // Swim blocks keep repeats in reps, rest in restSeconds and a send-off in hangSeconds.
+        ...(w
+          ? {
+              reps: w.reps ?? 1, restSeconds: w.restSeconds ?? 0, hangSeconds: w.sendOffSeconds ?? null,
+              swimRole: w.role, swimStroke: w.stroke ?? (w.drill ? 'drill' : 'free'), swimDistanceM: w.distanceM,
+              swimEffort: w.effort ?? 'easy', swimGear: w.gear ?? [], swimDrill: w.drill ?? null,
+            }
+          : { swimRole: null, swimStroke: null, swimDistanceM: null, swimEffort: null, swimGear: null, swimDrill: null }),
+        deletedAt: null,
       });
       (b.exercises ?? []).forEach((e, ei) => {
         this.put('plannedExercises', newId(), {
@@ -1077,6 +1184,7 @@ export class Ops {
     sessionRPE?: number; notes?: string;
     sets?: { exercise: string; reps: number; weightLb: number; rpe?: number }[];
     climbs?: { discipline: (typeof DISCIPLINES)[number]; grade: string; attempts: number; sent: boolean }[];
+    swims?: { stroke?: (typeof SWIM_STROKES)[number]; reps?: number; distanceM: number; seconds?: number; rpe?: number; continuous?: boolean; note?: string }[];
   }) {
     return this.store.transaction(() => {
       const start = this.clock.instant(input.startedAt);
@@ -1088,7 +1196,7 @@ export class Ops {
       const id = newId();
       this.put('workoutLogs', id, {
         scheduledSessionId: entry?.id ?? null, plannedSessionId: planned?.id ?? null,
-        name: input.name ?? planned?.data.name ?? (kind === 'climb' ? 'Climbing' : 'Lifting'), kind,
+        name: input.name ?? planned?.data.name ?? ({ climb: 'Climbing', swim: 'Swim' } as Record<string, string>)[kind] ?? 'Lifting', kind,
         startedAt: this.clock.iso(start), endedAt: this.clock.iso(start.plus({ minutes: input.minutes })),
         sessionRPE: input.sessionRPE ?? null, notes: input.notes ?? '', isMinimum: kind === 'minimum', entryMode: 'quick', deletedAt: null,
       });
@@ -1106,6 +1214,14 @@ export class Ops {
           workoutLogId: id, order: i, discipline: c.discipline, gradeSystem: system, gradeLabel: c.grade, gradeIndex: index,
           attempts: c.attempts, sent: c.sent, sendStyle: !c.sent ? 'none' : c.attempts <= 1 ? 'flash' : 'redpoint',
           angle: null, name: '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
+        });
+      });
+      (input.swims ?? []).forEach((w, i) => {
+        const reps = w.reps ?? 1;
+        this.put('swimLogs', newId(), {
+          workoutLogId: id, plannedBlockId: null, order: i, stroke: w.stroke ?? 'free', reps, distanceM: w.distanceM,
+          seconds: w.seconds ?? null, restSeconds: null, rpe: w.rpe ?? null, strokesPer25: null,
+          continuous: w.continuous ?? reps <= 1, note: w.note ?? '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
         });
       });
       if (entry && entry.data.status === 'planned') this.store.patch('scheduledSessions', entry.id, { status: kind === 'minimum' ? 'minimum' : 'done' }, 'mcp');

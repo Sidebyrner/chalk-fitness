@@ -100,3 +100,37 @@ export function gradeIndex(label: string, system: 'v' | 'yds'): number | null {
   const i = (system === 'v' ? V_SCALE : YDS).indexOf(label);
   return i < 0 ? null : i;
 }
+
+// Swimming (SWIMMING.md sections 2 and 6), mirroring ChalkKit's SwimPace and SwimProgress.
+// Both are checked against shared/vectors/swim.json.
+
+/** CSS in seconds per 100 m: (400 time - 200 time) / 2. Null unless the 400 is slower than twice the 200. */
+export function css(seconds400: number, seconds200: number): number | null {
+  if (!(seconds200 > 0) || !(seconds400 > 2 * seconds200)) return null;
+  return (seconds400 - seconds200) / 2;
+}
+
+/** Seconds per 100 m, or null with no distance or time. */
+export function per100(distanceM: number, seconds: number): number | null {
+  if (!(distanceM > 0) || !(seconds > 0)) return null;
+  return (seconds / distanceM) * 100;
+}
+
+/** "2:20" for 140 seconds. */
+export function formatPace(seconds: number): string {
+  const whole = roundAway(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
+
+export interface SwimEntry { day: string; reps: number; distanceM: number; continuous?: boolean }
+
+/** A single repeat counts as continuous unless marked otherwise. */
+const isContinuous = (e: SwimEntry) => e.continuous ?? Math.max(1, e.reps) <= 1;
+
+export function swimMetres(entries: SwimEntry[]): number {
+  return entries.reduce((sum, e) => sum + Math.max(1, e.reps) * Math.max(0, e.distanceM), 0);
+}
+
+export function longestContinuous(entries: SwimEntry[]): number {
+  return entries.filter(isContinuous).reduce((best, e) => Math.max(best, e.distanceM), 0);
+}

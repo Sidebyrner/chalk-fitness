@@ -14,7 +14,8 @@ import { newId } from './time.js';
  *    Strava, heart rate (average, max, zones), strain and calories from Whoop, times from the recorder (a watch
  *    writing to Health, then Strava, then Whoop).
  * 4. An activity that overlaps a workout logged in Chalk links to it and is counted once,
- *    as the log.
+ *    as the log. Each log takes one activity, except that a log with swims in it can also
+ *    take one swim (a lift, then the pool, logged as one workout).
  *
  * Two Health workouts written by different apps (Garmin Connect and the Whoop app
  * both saving the same session) are different recorders, so they can match like any
@@ -180,14 +181,22 @@ function run(store: Store): DedupResult {
   }
 
   const logs = store.all('workoutLogs').filter((l) => l.data.endedAt);
+  // A log claims one activity. A log with swims logged in it may also claim one swim, so
+  // the pool after a lift counts once, as the log, beside the strength workout.
+  const withSwims = new Set(store.all('swimLogs').map((w) => w.data.workoutLogId));
   const claimed = new Set<string>();
+  const claimKey = (logId: string, sportFamily: string) => (sportFamily === 'swim' && withSwims.has(logId) ? `${logId}|swim` : logId);
   for (const [id, members] of [...groups].sort((a, b) => Date.parse(a[1][0].data.startAt) - Date.parse(b[1][0].data.startAt))) {
     const current = activities.get(id);
     const merged = mergeSources(members.map((m) => m.data), current?.data);
     const activitySpan = span(merged);
-    const log = logs.find((l) => !claimed.has(l.id) && closeInTime(activitySpan, { start: Date.parse(l.data.startedAt), end: Date.parse(l.data.endedAt) }));
+    const fam = String(merged.sportFamily ?? '');
+    const close = (l: Rec) => closeInTime(activitySpan, { start: Date.parse(l.data.startedAt), end: Date.parse(l.data.endedAt) });
+    // A swim prefers a log that has swims in it.
+    const log = (fam === 'swim' ? logs.find((l) => withSwims.has(l.id) && !claimed.has(claimKey(l.id, fam)) && close(l)) : undefined)
+      ?? logs.find((l) => !claimed.has(claimKey(l.id, fam)) && close(l));
     merged.workoutLogId = log?.id ?? null;
-    if (log) claimed.add(log.id);
+    if (log) claimed.add(claimKey(log.id, fam));
     if (!current) {
       store.put('activities', id, { ...merged, updatedAt: new Date().toISOString() }, { actor: 'import', note: 'new activity' });
       result.created++;

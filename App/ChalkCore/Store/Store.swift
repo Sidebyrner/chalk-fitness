@@ -320,6 +320,8 @@ struct SessionStep: Identifiable {
     var substitutedFrom: Exercise?
     /// A climbing block eased from limit to volume.
     var eased = false
+    /// The pool: what the swim rules changed today, and why (W1 to W8).
+    var change: String?
     /// The block phase this step ran under, and what it changed (Phase 8).
     var phase: Phase?
     var phaseFromSets: Int?

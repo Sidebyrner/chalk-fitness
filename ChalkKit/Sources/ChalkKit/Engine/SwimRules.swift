@@ -185,7 +185,7 @@ public enum SwimRules {
     }
 
     /// "main set 6 × 100 freestyle steady, not 8 × 100 freestyle at CSS".
-    static func mainLine(_ sets: [SwimSet], was before: [SwimSet]) -> String {
+    public static func mainLine(_ sets: [SwimSet], was before: [SwimSet]) -> String {
         guard let now = sets.first(where: { $0.role == .main }) else { return "main set changed" }
         guard let then = before.first(where: { $0.role == .main }), then != now else { return "main set \(now.summary)" }
         return "main set \(now.summary), not \(then.summary)"

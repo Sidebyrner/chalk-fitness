@@ -42,6 +42,13 @@ Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.
     - The in-app builder gets swim fields (part, stroke, effort, drill, repeats, metres, rest, gear), since a Swim block with the exercise list made no sense.
     - "Save as a session" shows only when lifting sets were logged; it never carried climbs, hangs or swims.
     - Debug builds take a `ChalkDemoSwim` flag that adds a pool to today's session and a "Swim tests" routine, under the same no-server guard as the demo history.
+14. **S4 choices.**
+    - The swim rules write one `swim` adaptation event per session and day. The pool step reads it, and its sets are copies of the planned blocks with today's numbers, so "Done as planned" logs what today asks for against the planned set.
+    - Unlike the recovery rules, the swim event is worked out again when its inputs change, and stops for the day once either "Do it as planned" is used.
+    - The phase for the paddle gate is the calendar's, from 14 December 2026. Storing the phase would need a schema change, and Claude already writes paddles only after a passed exit test.
+    - W5 counts a shoulder-flagged lift only when it works the upper body, so a leg day with back squat keeps its CSS set.
+    - Trends adds three swim charts: metres each week (with watch swims not logged in Chalk shown apart), the longest swim without stopping, and CSS and 100 m tests per 100 m.
+    - The demo swim flag also adds eight weeks of past swims with two CSS tests, for the charts.
 
 ## Visual pass (14 December 2026)
 

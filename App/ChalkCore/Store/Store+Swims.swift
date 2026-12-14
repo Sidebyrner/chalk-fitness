@@ -145,3 +145,22 @@ enum SwimText {
         return nil
     }
 }
+
+/// Where the 26 week progression stands (SWIMMING.md section 7). The phase is the calendar
+/// default: Claude moves the written swims on at each passed exit test, and the app only
+/// needs the phase for the paddle gate (W7).
+enum SwimPlan {
+    /// Monday of week 1.
+    static let start = DateComponents(year: 2026, month: 12, day: 14)
+
+    /// The 1-based week of the progression; 1 before it starts.
+    static func week(on date: Date, calendar: Calendar) -> Int {
+        guard let first = calendar.date(from: start) else { return 1 }
+        let days = calendar.dateComponents([.day], from: first, to: calendar.startOfDay(for: date)).day ?? 0
+        return max(1, days / 7 + 1)
+    }
+
+    static func phase(on date: Date, calendar: Calendar) -> SwimPhase {
+        SwimPhase.guide(week: week(on: date, calendar: calendar))
+    }
+}

@@ -14,6 +14,7 @@ struct Adapter {
         markMissed(now: now)
         applyBlock(now: now)
         applyRecovery(now: now)
+        applySwim(now: now)
     }
 
     // MARK: Blocks (B4)
@@ -181,6 +182,105 @@ struct Adapter {
         store.save()
     }
 
+    // MARK: Swims (W1 to W8)
+
+    /// Runs after the recovery rules and changes only today's pool. Unlike them it runs
+    /// again when what it reads changes (a reading arrives, a check-in is logged), until
+    /// you choose "Do it as planned".
+    func applySwim(now: Date) {
+        let today = calendar.startOfDay(for: now)
+        let entries = store.scheduled(on: today)
+        let isRest: (ScheduledSession) -> Bool = { s in
+            s.status == .dropped && self.store.events(for: s.id).contains { $0.isActive && $0.kind == .rest }
+        }
+        guard let scheduled = entries.first(where: { $0.status == .planned }) ?? entries.first(where: isRest),
+              let planned = store.plannedSession(scheduled.plannedSessionId), planned.kind != .minimum else { return }
+        let todays = store.events(for: scheduled.id).filter { calendar.isDate($0.createdAt, inSameDayAs: now) }
+        // "Do it as planned" ends it for the day.
+        if todays.contains(where: { $0.undoneAt != nil && ($0.kind.isRecovery || $0.kind == .swim) }) { return }
+        let blocks = store.blocks(of: planned).filter { $0.swimSet != nil }
+        let existing = todays.first { $0.isActive && $0.kind == .swim }
+        guard !blocks.isEmpty else {
+            if let existing { existing.deletedAt = now; existing.updatedAt = now; store.save() }
+            return
+        }
+
+        let active = todays.filter(\.isActive)
+        let host: SwimRules.Host = active.contains { $0.kind == .rest } ? .rest
+            : active.contains { $0.kind == .minimum } ? .minimum
+            : active.contains { $0.kind == .scale } ? .scaled : .asWritten
+        let reading = store.reading(on: today)
+        let thresholds = store.thresholds()
+        let shortSleep = reading?.sleepHours.map { $0 < thresholds.shortSleepHours } ?? false
+        let band = reading.map { r -> Band in
+            let band = thresholds.band(r.score)
+            return shortSleep && band == .green ? .yellow : band
+        }
+        var context = SwimRules.Context(
+            sets: blocks.compactMap(\.swimSet), host: host, band: band, recoveryScore: reading?.score,
+            sleepHours: reading?.sleepHours, hostLoadsUpperBody: hostLoadsUpperBody(scheduled, now: now),
+            shoulderFlag: (store.settings().shoulderAutoUntil ?? .distantPast) > now,
+            phase: SwimPlan.phase(on: now, calendar: calendar), daysSinceShoulderPain: daysSinceShoulderPain(now: now),
+            deload: store.blockState(on: now)?.position.phase == .deload, thresholds: thresholds)
+        let result = SwimRules.apply(context)
+
+        guard !result.rules.isEmpty else {
+            if let existing { existing.deletedAt = now; existing.updatedAt = now; store.save() }
+            return
+        }
+        // Each rule acts on one set at a time, so running a set alone says what became of it.
+        let changes: [SwimPayload.Change] = blocks.map { block in
+            context.sets = [block.swimSet].compactMap { $0 }
+            return SwimPayload.Change(blockId: block.id, set: SwimRules.apply(context).sets.first)
+        }
+        let payload = SwimPayload(blocks: result.dropped || result.shortSwimOffered ? [] : changes,
+                                  shortSwim: result.shortSwimOffered, dropped: result.dropped, rules: result.rules)
+        let after = JSON.string(payload)
+        if let existing {
+            if existing.afterJSON == after { return }
+            existing.deletedAt = now
+            existing.updatedAt = now
+        }
+        var inputs = ["rule": result.rules.joined(separator: " "), "phase": "\(context.phase.rawValue)"]
+        if let reading { inputs["score"] = "\(reading.score)" }
+        if let band { inputs["band"] = band.rawValue }
+        // Name the main set once: W2 and W8 already do; otherwise say it after the reasons.
+        var message = result.messages.joined(separator: " ")
+        if !result.dropped, !result.shortSwimOffered, !message.contains("main set"),
+           let original = blocks.compactMap(\.swimSet).first(where: { $0.role == .main }),
+           result.sets.contains(where: { $0.role == .main }), result.sets.first(where: { $0.role == .main }) != original {
+            let line = SwimRules.mainLine(result.sets, was: blocks.compactMap(\.swimSet))
+            message += " " + line.prefix(1).uppercased() + line.dropFirst() + "."
+        }
+        record(.swim, on: scheduled.id, rule: result.rules.joined(separator: " "), inputs: JSON.string(inputs),
+               after: after, message: message, now: now)
+        store.save()
+    }
+
+    /// W5: the session today, as adjusted, works the upper body hard: a flagged upper-body
+    /// lift, hangboard, limit bouldering or campus. Back squat is flagged but not upper body.
+    func hostLoadsUpperBody(_ scheduled: ScheduledSession, now: Date) -> Bool {
+        let upper: Set<String> = ["shoulders", "chest", "lats", "back", "upper back", "triceps", "biceps", "traps", "rear delts"]
+        return store.effectiveSteps(for: scheduled, now: now).contains { step in
+            switch step.kind {
+            case .exercise(_, let exercise):
+                return exercise.shoulderRisk != .none && !upper.isDisjoint(with: exercise.muscleGroups.map { $0.lowercased() })
+            case .hang: return true
+            case .climb(let block): return block.type == .limitBoulder || block.type == .campus
+            case .swim: return false
+            }
+        }
+    }
+
+    /// Days since the last shoulder check-in of 3 or more; nil if there has never been one.
+    func daysSinceShoulderPain(now: Date) -> Int? {
+        let last = store.all(ShoulderCheckIn.self, sortBy: [SortDescriptor(\.date, order: .reverse)])
+            .first { $0.deletedAt == nil && $0.pain >= 3 }
+        return last.flatMap {
+            calendar.dateComponents([.day], from: calendar.startOfDay(for: $0.date), to: calendar.startOfDay(for: now)).day
+        }
+    }
+
     // MARK: Undo
 
     /// Reverses an event. Recovery events on today's session are undone together
@@ -214,7 +314,7 @@ struct Adapter {
     }
 
     func doAsPlanned(_ scheduled: ScheduledSession, now: Date = .now) {
-        for event in store.events(for: scheduled.id) where event.isActive && event.kind.isRecovery {
+        for event in store.events(for: scheduled.id) where event.isActive && (event.kind.isRecovery || event.kind == .swim) {
             undo(event, now: now)
         }
     }

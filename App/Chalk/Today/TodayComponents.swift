@@ -45,6 +45,10 @@ struct ChangeNote: View {
     var body: some View {
         let parts = split(event.message)
         VStack(alignment: .leading, spacing: 3) {
+            if event.kind == .swim {
+                Text("Pool").font(.caption.weight(.semibold)).textCase(.uppercase).tracking(0.6)
+                    .foregroundStyle(Color.swim)
+            }
             Text(parts.head).font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
             if !parts.rest.isEmpty {
                 Text(parts.rest).font(.subheadline).foregroundStyle(Color.ink)
@@ -58,7 +62,7 @@ struct ChangeNote: View {
         }
         .padding(.leading, 12)
         .overlay(alignment: .leading) {
-            Rectangle().fill(band?.color ?? Color.line).frame(width: 3)
+            Rectangle().fill(event.kind == .swim ? Color.swim : band?.color ?? Color.line).frame(width: 3)
         }
         .padding(.bottom, 16)
     }

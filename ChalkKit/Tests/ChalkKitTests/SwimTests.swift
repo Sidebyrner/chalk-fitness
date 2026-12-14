@@ -146,10 +146,12 @@ struct SwimTests {
         sets[2].gear = [.pullBuoy]
         let r = SwimRules.apply(.init(sets: sets, band: .green, hostLoadsUpperBody: true, phase: .threshold))
         #expect(r.rules == ["W5"])
+        #expect(SwimRules.mainLine(r.sets, was: sets) == "main set 8 × 100 freestyle steady, 15 s rest, not 8 × 100 pull at CSS with pull buoy, 15 s rest")
         #expect(main(r)?.gear == [])
         #expect(main(r)?.stroke == .free)
         #expect(main(r)?.effort == .steady)
         #expect(main(r)?.reps == 8)
+        #expect(r.messages == ["Easy on the shoulders after an upper-body session: no paddles or pull buoy, hard sets swum steady."])
     }
 
     @Test func w6ShoulderFlagHalvesAndEases() {

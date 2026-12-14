@@ -124,7 +124,7 @@ enum DemoHistory {
             addSets(planned, [
                 SwimSet(role: .warmup, reps: 1, distanceM: 200, effort: .easy),
                 SwimSet(role: .drill, stroke: .drill, reps: 6, distanceM: 50, restSeconds: 20, effort: .easy, drill: "catch-up"),
-                SwimSet(role: .main, reps: 4, distanceM: 50, restSeconds: 15, effort: .steady),
+                SwimSet(role: .main, stroke: .pull, reps: 8, distanceM: 100, restSeconds: 15, effort: .css, gear: [.pullBuoy]),
                 SwimSet(role: .cooldown, stroke: .back, reps: 1, distanceM: 100, effort: .easy),
             ])
         }
@@ -139,7 +139,52 @@ enum DemoHistory {
                 SwimSet(role: .cooldown, reps: 1, distanceM: 100, effort: .easy),
             ])
         }
+        addPastSwims(store, now: now)
         store.save()
+    }
+
+    /// Eight weeks of swims for Trends: two a week, the continuous swim growing, a CSS test
+    /// (a 400 and a 200) three weeks ago and last week, and a 100 m test with each.
+    private static func addPastSwims(_ store: Store, now: Date) {
+        let calendar = store.calendar
+        let thisWeek = WeekMath.weekStart(for: now, calendar: calendar)
+        let testBlocks = [400, 200, 100].map { distance -> PlannedBlock in
+            let block = PlannedBlock(sessionId: UUID(), order: 0, type: .swim)
+            block.swimSet = SwimSet(role: .test, distanceM: distance, effort: .test)
+            store.context.insert(block)
+            return block
+        }
+        for back in 1...8 {
+            guard let monday = calendar.date(byAdding: .day, value: -7 * back, to: thisWeek) else { continue }
+            for (i, dayOffset) in [1, 4].enumerated() {
+                guard let start = calendar.date(byAdding: DateComponents(day: dayOffset, hour: 18), to: monday) else { continue }
+                let log = WorkoutLog(name: "Swim", kind: .swim, startedAt: start, entryMode: .quick)
+                log.endedAt = start.addingTimeInterval(35 * 60)
+                store.context.insert(log)
+                let week = 9 - back
+                var order = 0
+                func add(_ reps: Int, _ distance: Int, seconds: Int? = nil, block: PlannedBlock? = nil, continuous: Bool? = nil) {
+                    let swim = SwimLog(workoutLogId: log.id, plannedBlockId: block?.id, order: order, stroke: .free,
+                                       reps: reps, distanceM: distance, loggedAt: start.addingTimeInterval(TimeInterval(order * 300)))
+                    swim.seconds = seconds
+                    swim.continuous = continuous ?? (reps <= 1)
+                    store.context.insert(swim)
+                    order += 1
+                }
+                add(1, 200)
+                add(6, 50, continuous: false)
+                if i == 1 && (back == 1 || back == 4) {
+                    let gain = back == 1 ? 8 : 0
+                    add(1, 400, seconds: 560 - gain, block: testBlocks[0])
+                    add(1, 200, seconds: 268 - gain / 2, block: testBlocks[1])
+                    add(1, 100, seconds: 122 - gain / 2, block: testBlocks[2])
+                } else {
+                    add(1, 150 + week * 75)
+                    add(4, 100, continuous: false)
+                }
+                add(1, 100)
+            }
+        }
     }
 
     private static func fill(_ log: WorkoutLog, planned: PlannedSession, store: Store, week: Int) {

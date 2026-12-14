@@ -187,7 +187,13 @@ Vectors are in `CircuitTests.swift`: a 4x4's position after 0, 3, 4 and 16 climb
 
 ## 14. Swims (Phase 10)
 
-A swim is a list of sets (`SwimSet`: role, stroke, repeats × distance, rest, effort, gear) at the end of a lifting session, or a session of its own. `SwimRules.apply` in ChalkKit eases it. It runs after the host session's recovery rules and changes only the swim. The rules change the swim the same way each time; the "what changed" messages, and the undo, come with Today in S4.
+A swim is a list of sets (`SwimSet`: role, stroke, repeats × distance, rest, effort, gear) at the end of a lifting session, or a session of its own. `SwimRules.apply` in ChalkKit eases it. It runs after the host session's recovery rules and changes only the swim. The rules change the swim the same way each time.
+
+On the phone (S4) the result is one `swim` adaptation event on today's session, holding each planned swim set as the rules left it. Today shows it under a "Pool" label with its own "Do it as planned", which also comes with the session's "Do it as planned". Unlike R1 to R5 it is worked out again whenever what it reads changes (a reading arrives, a check-in is logged), until either undo is used that day. The message gives the reasons, then the main set, once: "main set 8 × 100 freestyle steady, not 8 × 100 pull at CSS with pull buoy".
+
+- **W5's host test** is a shoulder-flagged lift that works the upper body (back squat is flagged but is not), hangboard, limit bouldering or campus, in the session as adjusted.
+- **The phase** for W7 is the calendar default from week 1 on 14 December 2026 (`SwimPlan`). Claude writes paddles only after a passed exit test, so the calendar only has to hold them back.
+- **W3's short swim** joins the 12 minute version as a pool step, offered and never required.
 
 **W1 Green.** The swim is done as written. No event.
 

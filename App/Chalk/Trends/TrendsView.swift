@@ -12,6 +12,7 @@ struct TrendsView: View {
     @Query private var activities: [Activity]
     @Query private var recovery: [RecoverySnapshot]
     @Query private var scheduled: [ScheduledSession]
+    @Query private var swims: [SwimLog]
     @State private var span: Span = .quarter
     @State private var exerciseId: UUID?
 
@@ -46,11 +47,13 @@ struct TrendsView: View {
                     MovementChart(data: data)
                     SectionTitle(text: "Strength")
                     StrengthChart(data: data, selection: $exerciseId)
+                    SectionTitle(text: "Swimming")
+                    SwimSection(swim: SwimTrends(store: store, starts: data.starts, xDomain: data.xDomain))
                 }
                 .padding(.horizontal, Metrics.margin)
                 .padding(.vertical, 12)
                 // Reads the queries so the screen redraws when anything they cover changes.
-                .id(logs.count &+ activities.count &+ recovery.count &+ scheduled.count)
+                .id(logs.count &+ activities.count &+ recovery.count &+ scheduled.count &+ swims.count)
             }
             .screenBackground()
             .navigationTitle("Trends")

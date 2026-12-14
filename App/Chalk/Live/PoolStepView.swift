@@ -40,6 +40,13 @@ struct PoolStepView: View {
             Text(intro)
                 .font(.subheadline).foregroundStyle(Color.mute)
                 .padding(.top, 6)
+            if let change = step.change {
+                Text(change)
+                    .font(.subheadline).foregroundStyle(Color.ink)
+                    .padding(.leading, 12)
+                    .overlay(alignment: .leading) { Rectangle().fill(Color.swim).frame(width: 3) }
+                    .padding(.top, 12)
+            }
 
             if !blocks.isEmpty {
                 VStack(spacing: 0) {

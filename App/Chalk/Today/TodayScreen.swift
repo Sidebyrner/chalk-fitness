@@ -257,9 +257,10 @@ struct TodayView: View {
                     adapter.doAsPlanned(scheduled)
                 }
             }
-            ForEach(todayEvents.filter { !$0.kind.isRecovery }) { event in
+            ForEach(todayEvents.filter { !$0.kind.isRecovery && $0.kind != .swim }) { event in
                 ChangeNote(event: event, band: nil, onUndo: nil)
             }
+            swimNotes
 
             Button("Start workout") { start(planned, scheduled: scheduled, minimum: false) }
                 .buttonStyle(.primary)
@@ -267,6 +268,13 @@ struct TodayView: View {
                 .padding(.top, 8)
         }
         .card(padding: 18)
+    }
+
+    /// W1 to W8: what changed in the pool, undone on its own.
+    @ViewBuilder private var swimNotes: some View {
+        ForEach(todayEvents.filter { $0.kind == .swim }) { event in
+            ChangeNote(event: event, band: nil) { adapter.undo(event) }
+        }
     }
 
     private func minimumDayCard(_ planned: PlannedSession, _ scheduled: ScheduledSession) -> some View {
@@ -279,6 +287,9 @@ struct TodayView: View {
                 .padding(.bottom, 16)
             ForEach(todayEvents.filter { $0.kind == .minimum }) { event in
                 ChangeNote(event: event, band: .red, onUndo: nil)
+            }
+            ForEach(todayEvents.filter { $0.kind == .swim }) { event in
+                ChangeNote(event: event, band: nil, onUndo: nil)
             }
             Button("Start the 12 minutes") {
                 if let minimum = store.minimumSession() { start(minimum, scheduled: scheduled, minimum: true) }
@@ -299,6 +310,9 @@ struct TodayView: View {
                 .padding(.bottom, 12)
             ForEach(todayEvents.filter { $0.kind == .rest }) { event in
                 ChangeNote(event: event, band: .red) { adapter.doAsPlanned(scheduled) }
+            }
+            ForEach(todayEvents.filter { $0.kind == .swim }) { event in
+                ChangeNote(event: event, band: nil, onUndo: nil)
             }
             minimumButton(scheduled: nil, label: "Want to move anyway? Do the 12 minute version")
         }
@@ -447,7 +461,7 @@ struct TodayView: View {
         let start = WeekMath.weekStart(for: now, calendar: calendar)
         let todayId = todayScheduled?.id
         let others = events
-            .filter { $0.isActive && $0.createdAt >= start && $0.scheduledSessionId != todayId && !$0.kind.isRecovery && $0.kind != .phase }
+            .filter { $0.isActive && $0.createdAt >= start && $0.scheduledSessionId != todayId && !$0.kind.isRecovery && $0.kind != .phase && $0.kind != .swim }
             .sorted { $0.createdAt > $1.createdAt }
             .prefix(3)
         if !others.isEmpty {

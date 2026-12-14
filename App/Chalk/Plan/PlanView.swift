@@ -251,6 +251,7 @@ struct PlanView: View {
 /// The plan on stone: the week, the plan's name and goal, what the week holds, and where it
 /// sits in the training block with the block's weeks as capsules.
 private struct PlanHero: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let plan: Plan
     let weekStart: Date
     let block: BlockState?
@@ -300,11 +301,15 @@ private struct PlanHero: View {
 
     private func blockPart(_ state: BlockState) -> some View {
         let p = state.position
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 10) {
+            layout {
                 Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                Spacer(minLength: 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 PlanWeekCapsules(week: p.week, length: p.length, future: Color.white.opacity(0.16))
             }
             Text(state.forcedBy?.message ?? p.phase.summary)

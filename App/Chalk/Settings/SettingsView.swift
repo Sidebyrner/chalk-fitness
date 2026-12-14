@@ -184,18 +184,12 @@ struct SettingsView: View {
     /// The app's name in the display face with a stroke of chalk under it.
     private var header: some View {
         Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Eyebrow(text: "Settings")
-                Text("Chalk")
-                    .font(.screenTitle)
-                    .tracking(-0.9)
-                    .foregroundStyle(Color.ink)
-                    .accessibilityAddTraits(.isHeader)
-                ChalkStroke(start: CGPoint(x: 0, y: 0.5), end: CGPoint(x: 1, y: 0.4), seed: 11, bow: 0.06)
-                    .stroke(Color.ink.opacity(0.18), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .frame(width: 92, height: 8)
-                    .accessibilityHidden(true)
-            }
+            Text("Settings")
+                .font(.screenTitle)
+                .tracking(-0.9)
+                .foregroundStyle(Color.ink)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)

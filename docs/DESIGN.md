@@ -1,94 +1,108 @@
 # Design
 
-Chosen from `mock/chalk.html`: **Chalk & Slate in light mode, Night Shift in dark mode.** The mock's Field Notebook direction is not used. The app follows the system appearance; there is no in-app theme switch.
+**Chalk on stone** (December 2026). Chalk marks on dark stone, in a gym at any hour. It replaces the first look (Chalk & Slate by day, Night Shift by night), which read as generic. The app follows the system appearance; there is no in-app theme switch.
 
-The feeling to hit: trustworthy, dedicated, approachable. Not hype-fitness, not clinical. It should read like a coach's clipboard in daylight and like a quiet bar back-room at 1 am.
+The feeling to hit: trustworthy, dedicated, approachable, and made by hand. Not hype-fitness, not clinical. Every screen has one hero, one loud moment and a lot of quiet.
+
+## 0. The rules that make it
+
+1. **One hero per screen.** The thing you act on or look at first is big. Often it is a stone surface. Nothing else on the screen competes with it.
+2. **The figure is the signature.** The animated move figures (`MoveFigure`) get one large moment per screen where a move is in play: Today's hero, the live exercise, a move's detail. Elsewhere they are 44 pt thumbnails.
+3. **Words before numbers.** One coach sentence leads; the metrics follow.
+4. **Amber only on what you press,** and on the current step.
+5. **Hand-made marks over system defaults:** chalk tally, chalk tick, ruled rows, grain. No SF Symbol + label + chevron rows repeated down a page unless it is a real list.
+6. **Cut hard.** Live logging shows the current move, its sets and one line about what's next.
 
 ## 1. Tokens
 
-Every colour is a named asset with a light and a dark value. Views use the names only.
+Colours are in `App/Shared/Palette.swift`. Views use the names only.
 
-| Token | Light (Chalk & Slate) | Dark (Night Shift) | Use |
+| Token | Light (Daylight) | Dark (Night Shift) | Use |
 |---|---|---|---|
-| `paper` | `#EEF1EF` | `#151B26` | Screen background |
-| `surface` | `#FBFCFB` | `#1E2634` | Cards, sheets |
-| `ink` | `#22292D` | `#ECE6D8` | Primary text, done states |
-| `mute` | `#5E6A6F` | `#97A0B2` | Secondary text |
-| `line` | `#CCD4D0` | `#2E3849` | Dividers, empty tracks |
-| `accent` | `#2F5F85` | `#E3A43C` | Primary button, current step, chart line |
-| `onAccent` | `#F4F8FB` | `#1A1408` | Text on accent |
-| `tint` | `#DCE7EF` | `#2B2A22` | Neutral chips, segmented track |
-| `good` / `goodTint` | `#3F7A58` / `#D8E9DD` | `#7FC29B` / `#1F3A30` | Sent, done, green recovery |
-| `warn` / `warnTint` | `#9A6A12` / `#F3E7CB` | `#E3A43C` / `#3A3020` | Shoulder caution, yellow recovery |
-| `bad` / `badTint` | `#A6432F` / `#F2DAD3` | `#EE8A72` / `#40282A` | Red recovery only |
-| `muscle` | `#E5482B` | `#FF7A57` | The glow on a move figure's working muscles only |
-| `lift` | `#7A4F8F` | `#C59BDD` | Lifting sessions: kind mark, week strip word, chart bars |
-| `climb` | `#2C7A77` | `#63C3B9` | Climbing sessions, the same places, and hardest sends in Trends |
-| `mobility` | `#8A7240` | `#C8B488` | Prehab and the minimum workout |
-| `swim` | `#4A55A2` | `#9AA6F0` | Swimming. Ultramarine, kept apart from `climb` teal and the blue accent; 5.9:1 on paper in light, 7.5:1 in dark |
+| `paper` | `#F3F0E8` | `#0D1116` | Screen background, with grain |
+| `surface` | `#FFFDF8` | `#161C24` | Cards, sheets |
+| `tint` | `#EAE5D9` | `#222A35` | Filled tiles: chips, thumbnails, pills |
+| `ink` | `#17191C` | `#F1ECE0` | Primary text |
+| `mute` | `#62666D` | `#9AA2AF` | Secondary text |
+| `line` | `#E0DACD` | `#252D38` | Hairlines, empty tracks |
+| `stone` | `#1B2127` | `#1A222C` | The hero surface. Dark in both modes |
+| `accent` | `#E9A23B` | `#EFAA45` | Amber. Primary button fill, current step, plates, markers. Never text on paper |
+| `onAccent` | `#1A1205` | `#1A1205` | Text on amber |
+| `accentText` | `#8A5A00` | `#F0B35A` | Links and accent text |
+| `good` / `goodTint` | `#2A7347` / `#DCEBDD` | `#6FD39A` / `#183427` | Done, sent, green recovery |
+| `warn` / `warnTint` | `#8F5E00` / `#F6E6C4` | `#F0B35A` / `#3A2E19` | Shoulder caution, yellow recovery |
+| `bad` / `badTint` | `#B0391F` / `#F6DDD5` | `#FF8A70` / `#3E2224` | Red recovery and destructive actions only |
+| `lift` | `#6A4BD8` | `#A890FF` | Lifting |
+| `climb` | `#08766A` | `#3CCDB8` | Climbing |
+| `swim` | `#2B5FD9` | `#7AA2FF` | Swimming |
+| `mobility` | `#776033` | `#CDB78A` | Prehab and the minimum |
+| `muscle` | `#E5482B` | `#FF7A57` | The glow on a figure's working muscles only |
+
+`Glow.lift`, `.climb`, `.swim`, `.mobility`, `.rest`, `.amber` (and `SessionKind.glow`) are the fixed, vivid colours lighting a stone surface.
 
 Rules:
-- Kind colours mark, they don't fill: a 4 pt upright bar at a row's leading edge, the kind word, or a chart series. The kind is always written as well.
-- One accent per mode. The accent changes hue between modes on purpose: blue chalk-bag in daylight, amber bar light at night.
-- `bad` is for red recovery and destructive actions. A missed session is shown in `mute`, never red.
-- In dark mode `warn` equals `accent`. A caution chip is told apart by its tint background and its word, not by hue. Never rely on colour alone.
-- Check contrast for every text and background pair at build time; body text must reach 4.5:1.
+- Kind colours are text-safe on paper and may now fill: a done day in the week strip, a chart series, a kind pill's dot, a tile behind a kind symbol at 12%. The kind is always written as well.
+- A missed session is `mute`, never red.
+- Every text and background pair reaches 4.5:1 (checked when the palette was set).
 
 ## 2. Type
 
-- **Display:** Bricolage Grotesque (bundled, OFL), weight 650, tracking -2%. Screen titles, session names, the dial number. Scaled with `relativeTo:` so it follows Dynamic Type.
-- **Text:** SF Pro through the system text styles. All body, labels and buttons.
-- **Numbers:** SF Pro with `.monospacedDigit()` wherever a number can change in place: timers, sets, weights, scores.
+Bricolage Grotesque, cut from the variable font into static weights in `App/Shared/Fonts`, plus SF Pro. All in `App/Shared/Typography.swift`, all scaled with `relativeTo:`.
 
-Night Shift used Manrope in the mock. The app uses one type system across both modes, so Manrope is dropped.
-
-| Role | Style |
+| Role | Font |
 |---|---|
-| Screen title | Display 31, `relativeTo: .largeTitle` |
-| Session name | Display 25, `relativeTo: .title` |
-| Section heading | Display 19, `relativeTo: .title3` |
-| Body | `.body` |
-| Secondary | `.subheadline`, `mute` |
-| Timer | SF Pro 38 bold monospaced; hangboard 84 |
+| Hero title (session name on stone) | `.heroTitle`: ExtraBold 38, tracking -0.8 |
+| Screen title | `ScreenTitle` / `.screenTitle`: ExtraBold 36, tracking -0.9 |
+| Session name elsewhere | `.sessionTitle`: Bold 26 |
+| Section title | `SectionTitle(text:trailing:)`: Bold 21, 32 above |
+| Eyebrow (date, kind, phase over a title) | `Eyebrow` / `.eyebrow`: footnote semibold, `mute` |
+| Big numbers | `.numerals(size, relativeTo:)`: Condensed ExtraBold, with `.monospacedDigit()` and `.contentTransition(.numericText())` when they change |
+| Quiet display labels | `.displayMedium(size, relativeTo:)` |
+| Body, labels, buttons | SF Pro text styles |
 
-Sentence case everywhere. No all-caps labels.
+One very large thing per screen, then body, then small labels. Avoid screens carried by grey `.subheadline`. Sentence case everywhere; no all-caps labels.
 
-## 3. Layout
+## 3. Layout and surfaces
 
-- Screen margin 18, card padding 16, 12 between cards, 26 above a section heading.
-- Corner radius: cards 22 light / 16 dark is a mock artefact; the app uses **20 for cards, 14 for buttons and inputs, full for chips** in both modes.
-- Cards are `surface` on `paper`. Light mode adds a very soft shadow; dark mode uses no shadow and no border.
-- One card per screen, for the thing you act on: Today's session, the weekly split, Week's planned and done. Everything else is rows between hairlines on `paper` (`.ruled()`), so screens don't read as stacks of identical boxes.
-- Left-aligned text. Numbers that belong to a row sit right-aligned on the same baseline.
-- Minimum touch target 44 pt. Set ticks, steppers and the start button are deliberately larger: they are used with chalky or tired hands.
-- One primary button per screen. The minimum workout is always the secondary button directly beneath it.
+All in `App/ChalkCore/Design/Surfaces.swift`.
+
+- `Metrics`: margin 20, card padding 18, card radius 24, hero radius 30, control radius 16, section gap 32.
+- `.screenBackground()`: paper with grain. Every screen.
+- `.stone(glow:)`: the hero. Stone, a mesh glow from the top trailing corner, grain, a lit top edge and a deep shadow. **Content inside renders in dark mode**, so `ink`, `mute` and the figure read as chalk on stone. At most one per screen.
+- `.card()`: surface with a hairline and a soft two-layer shadow in light mode. For a secondary grouped thing (the week on Today, a chart). Not for every section.
+- `.ruled()` rows between hairlines on paper for lists. Thumbnail 44, 14 between thumbnail and text, 12 vertical padding, hairline inset to the text.
+- Left-aligned text. Numbers that belong to a row sit right-aligned in `.subheadline.weight(.medium).monospacedDigit()` at ink 80%.
+- Minimum touch target 44 pt; set ticks, steppers and Start are larger.
+- One primary button per screen.
+- Glass (`glassEffect`, iOS and macOS 26, behind `if #available`) only on floating controls, never on content.
 
 ## 4. Motion
 
-- Answer actions; do not decorate. Ticking a set fills the tick and starts the rest bar. Switching recovery state cross-fades the changed lines.
-- Rest and hang timers move once a second. Nothing else animates on its own.
-- Respect Reduce Motion: replace movement with a fade.
-- Haptics: a light tap on set tick, a firmer one when a rest or hang ends, and a selection click at each notch of the weight ruler.
-- Plates slide onto the bar and spring as the weight changes: they answer the drag, so they are allowed to move. Reduce Motion turns them into a fade. On a dip belt they drop onto the chain from above.
-- Three small moments, each once: the tick's checkmark bounces; a record set's "Best yet" line gets one accent sweep and a medium tap; the finish sheet's numbers count up from zero and saving gives a success tap. Reduce Motion fades them in.
+`App/ChalkCore/Design/Motion.swift`: `Motion.snappy` (state changes), `Motion.gentle` (arrivals), `Motion.press`, and `.entrance(i)`: a section rises in once, i beats after the screen opens.
+
+- Answer actions. Don't add motion to frequent actions beyond a quick press and a tap.
+- Bigger moments: starting (zoom from Today's hero into the live session), ticking a set (chalk tick draws, light haptic), a record (accent sweep, medium tap), finishing (numbers count up, success tap), the week filling in (a tally stroke draws).
+- Numbers roll with `.contentTransition(.numericText())`.
+- Haptics with `sensoryFeedback`: selection on pickers and steppers, impact on start, success on save and rest end.
+- Reduce Motion turns every movement into a fade (`.entrance` and the tally already do).
+- The figures and the weight picker's plates keep their own motion, unchanged.
 
 ## 5. Components
 
-- **Recovery dial:** ring filled to the score in the band colour, number inside, source and the two inputs beside it. "Estimated" replaces "Whoop" when the score comes from Health.
-- **Session card (hero):** name, time, length, place; the change note; start button; minimum button.
-- **Change note:** a 3 pt bar in the band colour on the leading edge, a short bold line, one or two sentences with the number, and "Do it as planned".
-- **Caution chip:** "Shoulder" on `warnTint`, with the suggested substitute on the line beneath the exercise name.
-- **Set row:** set number, weight, reps, RPE, tick. Pre-filled from the target; tap a cell to change it.
-- **Stepper:** large minus and plus around a big value (grade, attempts, reps, RPE).
-- **Weight picker:** the set sheet's top half. The weight in display type with "lb", one line saying what it means ("25 + 5 a side on the 45 lb bar", "Each dumbbell", "Under the 65 lb safety bar. The weight counts the bar."), a picture of the load (a bar with its plates, or a dumbbell whose heads grow), a ruler dragged under an accent marker, and jumps: "Last 105", −5, +5, +10. Plates of 25 lb and up are accent, smaller ones ink. Tapping the number types a weight. A bar lift with nothing picked opens at the empty bar.
-- **Load line:** above a bar lift's set rows, a small bar with the next set's plates and "Load 25 + 5 a side." For a weighted pull-up or dip, a small belt and "Hang 25 + 10 on the belt."
-- **Best yet:** under a lift's sets after a record set, on `tint` with an accent arrow: "Best yet: 8 × 55 lb."
-- **Kind mark:** a 4 pt capsule in the session kind's colour at a row's leading edge.
-- **Hang timer:** phase word, very large seconds, one pill per rep.
-- **Week strip:** seven days, today on `surface`, session kind under each letter in its kind colour, rest days in `mute`.
-- **Stat tile:** large number in display type, short label, a thin rule on its leading edge; four across, two by two at accessibility sizes. Used only on the scorecard, and hidden until something is logged.
-- **Step list:** each step with its move's figure at 36 pt (a climbing or hand symbol for climbs and hangs), rows between hairlines.
-- **Charts:** Swift Charts, `ink` bars, `accent` lines, kind colours where a chart splits by kind, one sentence of plain-language finding under each. On the Mac, the week under the pointer shows its numbers.
+- **Buttons:** `.primary` (amber, 56 tall, lit top edge, press scale), `.secondary` (filled `ink` 7%, no outline), `.textLink` (`accentText` semibold, 44 tall).
+- **Chips:** `Chip(text:tone:)`, `ShoulderChip`, `KindPill(kind:onStone:)` (dot + word), `KindMark` (4 pt bar).
+- **Pills:** `PillPicker`: selected `ink` fill, others `tint` fill, no outlines, selection haptic.
+- **Stepper:** `BigStepper`: round `tint` buttons 52, value in numerals 36 that rolls.
+- **Chalk marks** (`App/Shared/ChalkMarks.swift`, also in widgets): `ChalkTally(done:target:)`, `ChalkTick(on:)`, `ChalkStroke` shape, `GrainLayer`.
+- **Recovery dial:** an open 270 degree arc in the band colour, score in numerals, fills on appear.
+- **Change note:** a 3 pt bar in the band colour, a bold first sentence, the rest in footnote, "Do it as planned" as a text link, on a faint `ink` 6% tile.
+- **Today hero:** stone with the kind's glow; kind, time and length pills; the name in hero type with the detail and place; the first main move's figure animating at 132 × 150 on the trailing side (an SF Symbol for climbs, swims and rest); change notes; Start; the 12 minute version.
+- **Week tally:** `WeekTally(done:target:note:)` beside the count in numerals.
+- **Week strip:** seven tiles: dashed kind outline while planned, filled kind colour with a white chalk tick when done, a short dash on rest days, an ink ring on today.
+- **Block line:** the phase sentence with a row of week capsules, the current one amber.
+- **Caution:** "Shoulder" chip on `warnTint`, substitute on the line under the name.
+- **Weight picker, load line, belt, Best yet:** behaviour and drawing unchanged (`WeightPicker.swift` is not edited); only the chrome around them follows this system.
+- **Charts:** Swift Charts. Kind colours where a chart splits by kind, `ink` bars, `accent` lines and marks, rounded bar ends, no grid clutter, one plain finding sentence above each chart in the eyebrow-then-sentence pattern. Mac shows values under the pointer.
 
 ## 6. Copy in the UI
 

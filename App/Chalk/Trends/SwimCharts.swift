@@ -79,40 +79,26 @@ struct SwimTrends {
     }
 }
 
+/// Swimming in three sections, each with its own finding: metres, the longest swim
+/// without stopping, and CSS and 100 m times.
 struct SwimSection: View {
     let swim: SwimTrends
 
     var body: some View {
         if swim.isEmpty {
-            Text("Swims you log, and swims your watch records, show here: metres each week, your longest swim without stopping, and your CSS and 100 m times.")
-                .font(.subheadline).foregroundStyle(Color.mute)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .card()
+            TrendSection(eyebrow: "Swimming",
+                         finding: "Swims you log, and swims your watch records, show here: metres each week, your longest swim without stopping, and your CSS and 100 m times.",
+                         waiting: true) { EmptyView() }
+                .trendScrollFade()
         } else {
-            VStack(spacing: 12) {
-                SwimMetresChart(swim: swim)
-                SwimLongestChart(swim: swim)
-                SwimTimesChart(swim: swim)
+            VStack(alignment: .leading, spacing: 0) {
+                SwimMetresChart(swim: swim).trendScrollFade()
+                TrendRule()
+                SwimLongestChart(swim: swim).trendScrollFade()
+                TrendRule()
+                SwimTimesChart(swim: swim).trendScrollFade()
             }
         }
-    }
-}
-
-private struct SwimFinding: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.subheadline).foregroundStyle(Color.mute)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 12)
-    }
-}
-
-@MainActor @AxisContentBuilder private var swimAxisDates: some AxisContent {
-    AxisMarks(preset: .aligned, values: .stride(by: .weekOfYear, count: 4)) { _ in
-        AxisGridLine().foregroundStyle(Color.line)
-        AxisValueLabel(format: .dateTime.day().month(.abbreviated))
     }
 }
 
@@ -121,15 +107,15 @@ struct SwimMetresChart: View {
     @State private var hovered: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Metres each week").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                .padding(.bottom, 8)
+        TrendSection(eyebrow: "Swimming, metres each week", finding: finding) {
             Chart {
                 ForEach(swim.weeks) { w in
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.loggedM))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.loggedM), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Source", "Logged in Chalk"))
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.importedM))
+                        .cornerRadius(TrendStyle.barRadius)
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.importedM), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Source", "From the watch"))
+                        .cornerRadius(TrendStyle.barRadius)
                 }
                 if let w = swim.week(hovered) {
                     HoverRule(week: w.start, lines: [
@@ -141,14 +127,13 @@ struct SwimMetresChart: View {
             .chartForegroundStyleScale(["Logged in Chalk": Color.swim, "From the watch": Color.swim.opacity(0.4)])
             .weekHover(swim.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: swim.xDomain)
-            .chartXAxis { swimAxisDates }
-            .chartLegend(position: .bottom, alignment: .leading)
+            .chartXAxis { trendDateAxis }
+            .chartYAxis { trendCountAxis }
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
             .chartLegend(swim.weeks.contains { $0.importedM > 0 } ? .visible : .hidden)
-            .frame(height: 170)
+            .frame(height: TrendStyle.height - 10)
             .accessibilityLabel("Metres swum each week")
-            SwimFinding(text: finding)
         }
-        .card()
     }
 
     private var finding: String {
@@ -165,29 +150,27 @@ struct SwimLongestChart: View {
     private var points: [SwimTrends.Week] { swim.weeks.filter { $0.longestM > 0 } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Longest without stopping").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                .padding(.bottom, 8)
-            if points.isEmpty {
-                Text("A swim you log as one length of 100 m or more, without stopping, shows here.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-            } else {
+        if points.isEmpty {
+            TrendSection(eyebrow: "Longest without stopping",
+                         finding: "A swim you log as one length of 100 m or more, without stopping, shows here.",
+                         waiting: true) { EmptyView() }
+        } else {
+            TrendSection(eyebrow: "Longest without stopping", finding: finding) {
                 Chart(points) { w in
                     LineMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.longestM))
                         .foregroundStyle(Color.swim)
+                        .lineStyle(TrendStyle.line)
                     PointMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Metres", w.longestM))
                         .foregroundStyle(Color.swim)
-                        .symbolSize(30)
+                        .symbolSize(36)
                 }
                 .chartXScale(domain: swim.xDomain)
-                .chartXAxis { swimAxisDates }
-                .frame(height: 150)
+                .chartXAxis { trendDateAxis }
+                .chartYAxis { trendCountAxis }
+                .frame(height: TrendStyle.height - 30)
                 .accessibilityLabel("Longest swim without stopping each week")
-                SwimFinding(text: finding)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private var finding: String {
@@ -202,17 +185,16 @@ struct SwimTimesChart: View {
     let swim: SwimTrends
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("CSS and 100 m").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                .padding(.bottom, 8)
-            if swim.times.isEmpty {
-                Text("Your first CSS test is in week 10: a 400 and a 200, timed. Your CSS and your 100 m times show here, per 100 m.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
+        if swim.times.isEmpty {
+            TrendSection(eyebrow: "CSS and 100 m",
+                         finding: "Your first CSS test is in week 10: a 400 and a 200, timed. Your CSS and your 100 m times show here, per 100 m.",
+                         waiting: true) { EmptyView() }
+        } else {
+            TrendSection(eyebrow: "CSS and 100 m", finding: finding) {
                 Chart(swim.times) { t in
                     LineMark(x: .value("Day", t.day), y: .value("Per 100 m", t.seconds))
                         .foregroundStyle(by: .value("Series", t.series))
+                        .lineStyle(TrendStyle.line)
                     PointMark(x: .value("Day", t.day), y: .value("Per 100 m", t.seconds))
                         .foregroundStyle(by: .value("Series", t.series))
                         .symbolSize(40)
@@ -220,19 +202,16 @@ struct SwimTimesChart: View {
                 .chartForegroundStyleScale([SwimTrends.css: Color.swim, SwimTrends.hundred: Color.ink])
                 .chartYScale(domain: yDomain)
                 .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in
-                    AxisGridLine().foregroundStyle(Color.line)
-                    AxisValueLabel { Text(SwimPace.format(v.as(Double.self) ?? 0)) }
+                    AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+                    AxisValueLabel { TrendAxisNumber(text: SwimPace.format(v.as(Double.self) ?? 0)) }
                 } }
                 .chartXScale(domain: swim.xDomain)
-                .chartXAxis { swimAxisDates }
-                .chartLegend(position: .bottom, alignment: .leading)
-                .frame(height: 170)
+                .chartXAxis { trendDateAxis }
+                .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+                .frame(height: TrendStyle.height - 10)
                 .accessibilityLabel("CSS and 100 metre times, per 100 metres")
-                SwimFinding(text: finding)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private var yDomain: ClosedRange<Double> {

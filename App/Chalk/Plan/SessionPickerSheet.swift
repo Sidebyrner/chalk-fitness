@@ -29,15 +29,24 @@ struct SessionPickerSheet: View {
                         Button { dismiss(); onEdit(current) } label: {
                             SessionPickerRow(session: current, detail: "Edit its blocks and moves.", icon: "square.and.pencil")
                         }
+                        .buttonStyle(.plain)
                         Button(role: .destructive) {
                             store.clear(day: day, inWeek: week.id)
                             rebuild()
                             dismiss()
                         } label: {
-                            Label("Make \(dayName) a rest day", systemImage: "moon").foregroundStyle(Color.bad)
+                            HStack(spacing: 12) {
+                                PlanKindTile(symbol: "moon", color: .bad, size: 40)
+                                Text("Make \(dayName) a rest day")
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(Color.bad)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     } header: {
-                        Text("On \(dayName) now")
+                        PlanFormHeader("On \(dayName) now")
                     }
                     .listRowBackground(Color.surface)
                 }
@@ -48,7 +57,7 @@ struct SessionPickerSheet: View {
                     Section {
                         ForEach(onDays) { row($0) }
                     } header: {
-                        Text(current == nil ? "Move here from another day" : "Swap with another day")
+                        PlanFormHeader(current == nil ? "Move here from another day" : "Swap with another day")
                     } footer: {
                         Text(current == nil ? "Its old day becomes a rest day." : "\(current?.name ?? "") takes its old day.")
                     }
@@ -56,16 +65,20 @@ struct SessionPickerSheet: View {
                 }
 
                 ForEach(SessionGroup.groups(all.filter { $0.dayOffset == nil }), id: \.group) { entry in
-                    Section(entry.group.title) {
+                    Section {
                         ForEach(entry.sessions) { row($0) }
+                    } header: {
+                        PlanFormHeader(entry.group.title)
                     }
                     .listRowBackground(Color.surface)
                 }
 
                 Section {
                     Button { dismiss(); onNew() } label: {
-                        Label("New session on \(dayName)", systemImage: "plus")
+                        PlanAddLabel(text: "New session on \(dayName)")
+                            .frame(minHeight: 44)
                     }
+                    .buttonStyle(.plain)
                 } footer: {
                     Text("Routines stay in your plan when they come off a day, ready to use again.")
                 }
@@ -95,6 +108,7 @@ struct SessionPickerSheet: View {
             SessionPickerRow(session: session, detail: detail(session), icon: SessionGroup.icon(for: session),
                              warning: warning(for: session))
         }
+        .buttonStyle(.plain)
     }
 
     private func detail(_ session: PlannedSession) -> String {
@@ -170,48 +184,59 @@ enum SessionGroup: Int, CaseIterable {
     }
 }
 
-/// One session in the picker: icon, name, what it is, minutes, effort and any warning.
+/// One session in the picker: an icon tile in the kind's colour, the name, what it is,
+/// the minutes with a "Hard" tag under them, and any spacing warning on its own line.
 struct SessionPickerRow: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let session: PlannedSession
     let detail: String
     let icon: String
     var warning: String? = nil
 
+    private var accessible: Bool { typeSize.isAccessibilitySize }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon).font(.title3).foregroundStyle(Color.accent).frame(width: 28).padding(.top, 2)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                if !detail.isEmpty {
-                    Text(detail).font(.footnote).foregroundStyle(Color.mute)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                if !accessible {
+                    PlanKindTile(symbol: icon, color: session.kind.color, size: 40)
                 }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(Format.minutes(session.estimatedMinutes))
-                    .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute)
-                if session.intensity == .hard {
-                    Text(session.stressesFingers ? "Hard on fingers" : "Hard")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.warn)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Color.warnTint.opacity(0.6), in: Capsule())
-                        .fixedSize()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    if !detail.isEmpty {
+                        Text(detail).font(.footnote).foregroundStyle(Color.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if accessible { effort(alignment: .leading).padding(.top, 3) }
                 }
+                .padding(.top, 1)
+                Spacer(minLength: 8)
+                if !accessible { effort(alignment: .trailing) }
+            }
+            if let warning {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                    Text(warning).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.footnote.weight(.medium)).foregroundStyle(Color.warn)
+                .padding(.leading, accessible ? 0 : 52)
             }
         }
-        if let warning {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "exclamationmark.triangle")
-                Text(warning).fixedSize(horizontal: false, vertical: true)
-            }
-            .font(.footnote).foregroundStyle(Color.warn)
-            .padding(.leading, 40)
-        }
-        }
+        .padding(.vertical, 4)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func effort(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 5) {
+            Text(Format.minutes(session.estimatedMinutes))
+                .font(.subheadline.weight(.medium).monospacedDigit())
+                .foregroundStyle(Color.ink.opacity(0.8))
+                .fixedSize()
+            if session.intensity == .hard {
+                Chip(text: session.stressesFingers ? "Hard on fingers" : "Hard", tone: .warn)
+            }
+        }
     }
 }

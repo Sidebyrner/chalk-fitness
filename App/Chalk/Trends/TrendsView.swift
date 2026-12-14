@@ -29,35 +29,58 @@ struct TrendsView: View {
             ScrollView {
                 let data = TrendsData(store: store, weeks: span.rawValue, now: .now)
                 VStack(alignment: .leading, spacing: 0) {
-                    Picker("Range", selection: $span) {
-                        ForEach(Span.allCases) { Text($0.label).tag($0) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Eyebrow(text: range(data))
+                        #if os(iOS)
+                        ScreenTitle(text: "Trends")
+                            .padding(.top, 2)
+                        #endif
+                        PillPicker(options: Span.allCases, selection: $span) { $0.label }
+                            .padding(.top, 14)
+                            .accessibilityLabel("Range")
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.bottom, 4)
+                    .entrance(0)
 
-                    SectionTitle(text: "Sessions each week")
-                    SessionsChart(data: data)
-                    SectionTitle(text: "Adherence and recovery")
-                    AdherenceChart(data: data)
-                    SectionTitle(text: "Minutes each week")
-                    MinutesChart(data: data)
-                    SectionTitle(text: "Climbing")
-                    ClimbingChart(data: data)
-                    SectionTitle(text: "Strength by movement")
-                    MovementChart(data: data)
-                    SectionTitle(text: "Strength")
-                    StrengthChart(data: data, selection: $exerciseId)
-                    SectionTitle(text: "Swimming")
-                    SwimSection(swim: SwimTrends(store: store, starts: data.starts, xDomain: data.xDomain))
+                    // The hero: how often you train, on stone.
+                    SessionsChart(data: data, onStone: true)
+                        .stone(glow: Glow.rest)
+                        .padding(.top, 24)
+                        .entrance(1)
+
+                    Group {
+                        AdherenceChart(data: data).trendScrollFade().padding(.top, 40).entrance(2)
+                        TrendRule()
+                        MinutesChart(data: data).trendScrollFade().entrance(3)
+                        TrendRule()
+                        ClimbingChart(data: data).trendScrollFade().entrance(4)
+                        TrendRule()
+                        MovementChart(data: data).trendScrollFade().entrance(5)
+                        TrendRule()
+                        StrengthChart(data: data, selection: $exerciseId).trendScrollFade().entrance(6)
+                        TrendRule()
+                        SwimSection(swim: SwimTrends(store: store, starts: data.starts, xDomain: data.xDomain)).entrance(7)
+                    }
                 }
                 .padding(.horizontal, Metrics.margin)
-                .padding(.vertical, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                // A readable column on the Mac and iPad; no effect on a phone.
+                .frame(maxWidth: 820)
+                .frame(maxWidth: .infinity)
                 // Reads the queries so the screen redraws when anything they cover changes.
                 .id(logs.count &+ activities.count &+ recovery.count &+ scheduled.count &+ swims.count)
             }
             .screenBackground()
+            #if os(macOS)
             .navigationTitle("Trends")
+            #endif
         }
+    }
+
+    /// The weeks the charts cover: "15 September to 14 December".
+    private func range(_ data: TrendsData) -> String {
+        let first = data.weeks.first?.start ?? .now
+        return "\(first.formatted(.dateTime.day().month(.wide))) to \(Date.now.formatted(.dateTime.day().month(.wide)))"
     }
 }
 
@@ -173,44 +196,123 @@ struct TrendsData {
     }
 }
 
-// MARK: - Charts
+// MARK: - Section and chart style
 
-@MainActor @AxisContentBuilder private var axisDates: some AxisContent {
-    // .aligned keeps a label that falls at the end of the range inside the chart.
-    AxisMarks(preset: .aligned, values: .stride(by: .weekOfYear, count: 4)) { _ in
-        AxisGridLine().foregroundStyle(Color.line)
-        AxisValueLabel(format: .dateTime.day().month(.abbreviated))
-    }
-}
-
-private struct Finding: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(Color.mute)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 12)
-    }
-}
-
-struct SessionsChart: View {
-    let data: TrendsData
-    @State private var hovered: Date?
+/// One section of Trends (DESIGN.md §5): what it shows, the plain finding in display type,
+/// then the chart. While there's nothing to chart, the sentence says what will show, quietly.
+struct TrendSection<Content: View>: View {
+    let eyebrow: String
+    let finding: String?
+    /// The sentence says what will show here rather than a finding: body text, not display.
+    var waiting = false
+    var hero = false
+    @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            Eyebrow(text: eyebrow)
+                .accessibilityAddTraits(.isHeader)
+            if let finding, !finding.isEmpty {
+                Text(finding)
+                    .font(waiting ? .body : hero ? .displayHeavy(27, relativeTo: .title) : .displayBold(22, relativeTo: .title3))
+                    .tracking(waiting ? 0 : hero ? -0.6 : -0.4)
+                    .foregroundStyle(waiting ? Color.mute : Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 6)
+            }
+            content
+                .padding(.top, 18)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The hairline between sections.
+struct TrendRule: View {
+    var body: some View {
+        Rectangle().fill(Color.line).frame(height: 1)
+            .padding(.vertical, 32)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Sections fade back a little as they scroll off the edge.
+private struct TrendScrollFade: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let shrink = reduceMotion ? 0 : 0.025
+        return content.scrollTransition(.interactive, axis: .vertical) { view, phase in
+            view
+                .opacity(1 - abs(phase.value) * 0.45)
+                .scaleEffect(1 - abs(phase.value) * shrink)
+        }
+    }
+}
+
+extension View {
+    func trendScrollFade() -> some View { modifier(TrendScrollFade()) }
+}
+
+enum TrendStyle {
+    /// Light dashed gridlines, quiet on paper and on stone.
+    static let grid = StrokeStyle(lineWidth: 0.6, dash: [2, 4])
+    static let gridColor = Color.ink.opacity(0.14)
+    static let line = StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
+    static let barRadius: CGFloat = 4
+    static let barWidth: MarkDimension = .ratio(0.62)
+    static let height: CGFloat = 200
+}
+
+/// A y-axis value in the numerals face.
+struct TrendAxisNumber: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.numerals(13, relativeTo: .caption).monospacedDigit()).foregroundStyle(Color.mute)
+    }
+}
+
+/// Dates every four weeks along the bottom, no gridlines.
+@MainActor @AxisContentBuilder var trendDateAxis: some AxisContent {
+    // .aligned keeps a label that falls at the end of the range inside the chart.
+    AxisMarks(preset: .aligned, values: .stride(by: .weekOfYear, count: 4)) { _ in
+        AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(Color.mute)
+    }
+}
+
+/// Counts up the side, on dashed gridlines.
+@MainActor @AxisContentBuilder var trendCountAxis: some AxisContent {
+    AxisMarks(values: .automatic(desiredCount: 4)) { v in
+        AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+        AxisValueLabel { TrendAxisNumber(text: v.as(Int.self).map(String.init) ?? "") }
+    }
+}
+
+// MARK: - Charts
+
+struct SessionsChart: View {
+    let data: TrendsData
+    var onStone = false
+    @State private var hovered: Date?
+
+    var body: some View {
+        TrendSection(eyebrow: "Sessions each week", finding: finding, hero: onStone) {
             Chart {
                 ForEach(data.weeks) { w in
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.done))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.done), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Kind", "From the plan"))
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.imported))
+                        .cornerRadius(TrendStyle.barRadius)
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Sessions", w.score.imported), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Kind", "Other sports"))
+                        .cornerRadius(TrendStyle.barRadius)
                     if w.score.target > 0 {
-                        RuleMark(xStart: .value("Week", w.start), xEnd: .value("Week", w.start.addingTimeInterval(6 * 86_400)),
+                        RuleMark(xStart: .value("Week", w.start.addingTimeInterval(0.6 * 86_400)),
+                                 xEnd: .value("Week", w.start.addingTimeInterval(6.4 * 86_400)),
                                  y: .value("Target", w.score.target))
-                            .foregroundStyle(Color.accentText)
-                            .lineStyle(StrokeStyle(lineWidth: 2))
+                            .foregroundStyle(Color.accent)
+                            .lineStyle(TrendStyle.line)
                     }
                 }
                 if let w = data.week(hovered) {
@@ -223,13 +325,12 @@ struct SessionsChart: View {
             .chartForegroundStyleScale(["From the plan": Color.ink, "Other sports": Color.mute.opacity(0.55)])
             .weekHover(data.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: data.xDomain)
-            .chartXAxis { axisDates }
-            .chartLegend(position: .bottom, alignment: .leading)
-            .frame(height: 190)
+            .chartXAxis { trendDateAxis }
+            .chartYAxis { trendCountAxis }
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+            .frame(height: TrendStyle.height + 10)
             .accessibilityLabel("Sessions each week against the target")
-            Finding(text: finding)
         }
-        .card()
     }
 
     private var finding: String {
@@ -247,19 +348,21 @@ struct AdherenceChart: View {
     @State private var hovered: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        TrendSection(eyebrow: "Adherence and recovery", finding: finding) {
             Chart {
                 ForEach(data.weeks.filter { $0.score.target > 0 }) { w in
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", (w.score.adherence * 100).rounded()))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", (w.score.adherence * 100).rounded()), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Series", "Plan done"))
+                        .cornerRadius(TrendStyle.barRadius)
                 }
                 ForEach(data.weeks.filter { $0.averageRecovery != nil }) { w in
                     LineMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", w.averageRecovery!.rounded()))
                         .foregroundStyle(by: .value("Series", "Average recovery"))
+                        .lineStyle(TrendStyle.line)
                         .interpolationMethod(.monotone)
                     PointMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Percent", w.averageRecovery!.rounded()))
                         .foregroundStyle(by: .value("Series", "Average recovery"))
-                        .symbolSize(24)
+                        .symbolSize(30)
                 }
                 if let w = data.week(hovered) {
                     HoverRule(week: w.start, lines: [
@@ -273,16 +376,14 @@ struct AdherenceChart: View {
             .chartXScale(domain: data.xDomain)
             .chartYScale(domain: 0...100)
             .chartYAxis { AxisMarks(values: [0, 50, 100]) { v in
-                AxisGridLine().foregroundStyle(Color.line)
-                AxisValueLabel { Text("\(v.as(Int.self) ?? 0)%") }
+                AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+                AxisValueLabel { TrendAxisNumber(text: "\(v.as(Int.self) ?? 0)%") }
             } }
-            .chartXAxis { axisDates }
-            .chartLegend(position: .bottom, alignment: .leading)
-            .frame(height: 190)
+            .chartXAxis { trendDateAxis }
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+            .frame(height: TrendStyle.height)
             .accessibilityLabel("Share of the plan done each week, with average recovery")
-            Finding(text: finding)
         }
-        .card()
     }
 
     private var finding: String {
@@ -305,15 +406,18 @@ struct MinutesChart: View {
     @State private var hovered: Date?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        TrendSection(eyebrow: "Minutes each week", finding: finding) {
             Chart {
                 ForEach(data.weeks) { w in
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.liftMinutes))
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.liftMinutes), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Kind", "Lifting"))
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.climbMinutes))
+                        .cornerRadius(TrendStyle.barRadius)
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.climbMinutes), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Kind", "Climbing"))
-                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.otherMinutes))
+                        .cornerRadius(TrendStyle.barRadius)
+                    BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.otherMinutes), width: TrendStyle.barWidth)
                         .foregroundStyle(by: .value("Kind", "Other sports"))
+                        .cornerRadius(TrendStyle.barRadius)
                 }
                 if let w = data.week(hovered) {
                     HoverRule(week: w.start, lines: [
@@ -326,13 +430,12 @@ struct MinutesChart: View {
             .chartForegroundStyleScale(["Lifting": Color.lift, "Climbing": Color.climb, "Other sports": Color.mute.opacity(0.4)])
             .weekHover(data.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: data.xDomain)
-            .chartXAxis { axisDates }
-            .chartLegend(position: .bottom, alignment: .leading)
-            .frame(height: 190)
+            .chartXAxis { trendDateAxis }
+            .chartYAxis { trendCountAxis }
+            .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+            .frame(height: TrendStyle.height)
             .accessibilityLabel("Minutes trained each week, by kind")
-            Finding(text: finding)
         }
-        .card()
     }
 
     private var finding: String {
@@ -350,18 +453,18 @@ struct ClimbingChart: View {
     let data: TrendsData
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if data.grades.isEmpty {
-                Text("Sends you log show here, hardest each week.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-            } else {
+        if data.grades.isEmpty {
+            TrendSection(eyebrow: "Climbing", finding: "Sends you log show here, hardest each week.", waiting: true) { EmptyView() }
+        } else {
+            TrendSection(eyebrow: "Climbing", finding: finding) {
                 Chart(data.grades) { p in
                     if p.series == "Hardest send" {
                         LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
                             .foregroundStyle(by: .value("Series", p.series))
+                            .lineStyle(TrendStyle.line)
                         PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
                             .foregroundStyle(by: .value("Series", p.series))
-                            .symbolSize(30)
+                            .symbolSize(36)
                     } else {
                         // Flashes as rings, so they read on top of a send at the same grade.
                         PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Grade", p.index))
@@ -373,22 +476,16 @@ struct ClimbingChart: View {
                 .chartForegroundStyleScale(["Hardest send": Color.climb, "Hardest flash": Color.ink])
                 .chartYScale(domain: yDomain)
                 .chartYAxis { AxisMarks(values: .stride(by: 1)) { v in
-                    AxisGridLine().foregroundStyle(Color.line)
-                    AxisValueLabel { Text(Grades.label(at: v.as(Int.self) ?? 0, in: data.gradeSystem)) }
+                    AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+                    AxisValueLabel { TrendAxisNumber(text: Grades.label(at: v.as(Int.self) ?? 0, in: data.gradeSystem)) }
                 } }
                 .chartXScale(domain: data.xDomain)
-                .chartXAxis { axisDates }
-                // The app's own colours, distinct in light and dark (accent and warn match in dark).
-                .chartForegroundStyleScale(domain: data.movements.prefix(5).map(\.pattern.label),
-                                           range: [Color.accent, Color.good, Color.bad, Color.ink, Color.mute])
-                .chartLegend(position: .bottom, alignment: .leading)
-                .frame(height: 190)
+                .chartXAxis { trendDateAxis }
+                .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+                .frame(height: TrendStyle.height)
                 .accessibilityLabel("Hardest send and hardest flash each week")
-                Finding(text: finding)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private var yDomain: ClosedRange<Int> {
@@ -431,36 +528,35 @@ struct MovementChart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if data.movements.isEmpty {
-                Text("Once a movement has weighted sets in two different weeks, its estimated max shows here.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-            } else {
+        if data.movements.isEmpty {
+            TrendSection(eyebrow: "Strength by movement",
+                         finding: "Once a movement has weighted sets in two different weeks, its estimated max shows here.",
+                         waiting: true) { EmptyView() }
+        } else {
+            TrendSection(eyebrow: "Strength by movement", finding: finding) {
                 Chart(points) { p in
                     LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Change", p.change))
                         .foregroundStyle(by: .value("Movement", p.movement))
+                        .lineStyle(TrendStyle.line)
                         .interpolationMethod(.monotone)
                     PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Change", p.change))
                         .foregroundStyle(by: .value("Movement", p.movement))
-                        .symbolSize(24)
+                        .symbolSize(28)
                 }
-                .chartYAxis { AxisMarks { v in
-                    AxisGridLine().foregroundStyle(Color.line)
-                    AxisValueLabel { Text("\(Int(v.as(Double.self) ?? 0))%") }
+                .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in
+                    AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+                    AxisValueLabel { TrendAxisNumber(text: "\(Int(v.as(Double.self) ?? 0))%") }
                 } }
                 .chartXScale(domain: data.xDomain)
-                .chartXAxis { axisDates }
+                .chartXAxis { trendDateAxis }
                 // The app's own colours, distinct in light and dark (accent and warn match in dark).
                 .chartForegroundStyleScale(domain: data.movements.prefix(5).map(\.pattern.label),
                                            range: [Color.accent, Color.good, Color.bad, Color.ink, Color.mute])
-                .chartLegend(position: .bottom, alignment: .leading)
-                .frame(height: 190)
+                .chartLegend(position: .bottom, alignment: .leading, spacing: 12)
+                .frame(height: TrendStyle.height)
                 .accessibilityLabel("Change in estimated max by movement since its first week")
-                Finding(text: finding)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private var finding: String {
@@ -485,45 +581,55 @@ struct StrengthChart: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let current {
-                Menu {
-                    Picker("Exercise", selection: Binding(get: { current.exercise.id }, set: { selection = $0 })) {
-                        ForEach(data.lifts, id: \.exercise.id) { Text($0.exercise.name).tag($0.exercise.id) }
+        if let current {
+            TrendSection(eyebrow: "Strength", finding: finding(current.points)) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Menu {
+                        Picker("Exercise", selection: Binding(get: { current.exercise.id }, set: { selection = $0 })) {
+                            ForEach(data.lifts, id: \.exercise.id) { Text($0.exercise.name).tag($0.exercise.id) }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(current.exercise.name).font(.subheadline.weight(.semibold))
+                            Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(Color.ink)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 38)
+                        .background(Color.tint, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(current.exercise.name).font(.headline)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption)
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel("Exercise, \(current.exercise.name)")
+                    .sensoryFeedback(.selection, trigger: selection)
+
+                    Chart(current.points) { p in
+                        LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
+                            .foregroundStyle(Color.accent)
+                            .lineStyle(TrendStyle.line)
+                            .interpolationMethod(.monotone)
+                        PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
+                            .foregroundStyle(Color.accent)
+                            .symbolSize(34)
                     }
-                    .frame(minHeight: 44)
+                    .chartYScale(domain: .automatic(includesZero: false))
+                    .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in
+                        AxisGridLine(stroke: TrendStyle.grid).foregroundStyle(TrendStyle.gridColor)
+                        AxisValueLabel { TrendAxisNumber(text: "\(Int(v.as(Double.self) ?? 0)) lb") }
+                    } }
+                    .chartXScale(domain: data.xDomain)
+                    .chartXAxis { trendDateAxis }
+                    .frame(height: TrendStyle.height - 10)
+                    .accessibilityLabel("Estimated one-rep max each week for \(current.exercise.name)")
                 }
-                .accessibilityLabel("Exercise, \(current.exercise.name)")
-                Chart(current.points) { p in
-                    LineMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
-                        .foregroundStyle(Color.accentText)
-                        .interpolationMethod(.monotone)
-                    PointMark(x: .value("Week", p.week, unit: .weekOfYear), y: .value("Estimated max", p.oneRepMax))
-                        .foregroundStyle(Color.accentText)
-                        .symbolSize(28)
-                }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .chartYAxis { AxisMarks { v in
-                    AxisGridLine().foregroundStyle(Color.line)
-                    AxisValueLabel { Text("\(Int(v.as(Double.self) ?? 0)) lb") }
-                } }
-                .chartXScale(domain: data.xDomain)
-                .chartXAxis { axisDates }
-                .frame(height: 170)
-                .accessibilityLabel("Estimated one-rep max each week for \(current.exercise.name)")
-                Finding(text: finding(current.points))
-            } else {
-                Text("Lifts you log in two or more weeks show here, as an estimated one-rep max.")
-                    .font(.subheadline).foregroundStyle(Color.mute)
             }
+        } else {
+            TrendSection(eyebrow: "Strength",
+                         finding: "Lifts you log in two or more weeks show here, as an estimated one-rep max.",
+                         waiting: true) { EmptyView() }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     private func finding(_ points: [TrendsData.StrengthPoint]) -> String {
@@ -534,7 +640,6 @@ struct StrengthChart: View {
         return "Estimated max is \(change > 0 ? "up" : "down") \(amount) lb across \(weeks) weeks, from the best set each week."
     }
 }
-
 
 // MARK: - Hover
 
@@ -552,8 +657,8 @@ struct HoverRule: ChartContent {
 
     var body: some ChartContent {
         RuleMark(x: .value("Week", week, unit: .weekOfYear))
-            .foregroundStyle(Color.mute.opacity(0.35))
-            .lineStyle(StrokeStyle(lineWidth: 1))
+            .foregroundStyle(Color.mute.opacity(0.5))
+            .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Week of \(week.formatted(.dateTime.day().month(.abbreviated)))")
@@ -563,10 +668,11 @@ struct HoverRule: ChartContent {
                         Text(line).font(.caption.monospacedDigit()).foregroundStyle(Color.mute)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Color.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.line))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.ink.opacity(0.08)))
+                .shadow(color: Color.black.opacity(0.12), radius: 10, y: 4)
             }
     }
 }

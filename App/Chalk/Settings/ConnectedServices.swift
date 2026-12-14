@@ -30,10 +30,12 @@ struct ConnectedServicesSection: View {
             if let error { Text(error).foregroundStyle(Color.bad) }
             if items.contains(where: \.connected) {
                 Button(busy == "import" ? "Importing…" : "Import now") { importNow() }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentText)
                     .disabled(busy != nil)
             }
         } header: {
-            Text("Whoop and Strava")
+            FormHeader(text: "Whoop and Strava")
         } footer: {
             Text("Your server signs in and checks every 30 minutes, so Claude sees fresh recovery even when this iPhone is closed. Whoop recovery replaces the estimate. Runs, rides and other sports count toward your week, merged with Apple Health so each is counted once.")
         }
@@ -49,28 +51,66 @@ struct ConnectedServicesSection: View {
     }
 
     @ViewBuilder private func row(_ item: IntegrationStatus) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: symbol(item))
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(item.connected ? Color.ink : Color.mute)
+                    .frame(width: 36, height: 36)
+                    .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
                 Text(item.name)
-                Text(detail(item))
-                    .font(.footnote)
-                    .foregroundStyle(item.lastError != nil ? Color.warn : Color.mute)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                Spacer(minLength: 8)
+                status(item)
             }
-            Spacer()
-            if !item.configured {
-                EmptyView()
-            } else if item.connected {
-                Button("Disconnect") { confirmDisconnect = item }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(Color.mute)
-            } else {
-                Button(busy == item.provider ? "Opening…" : "Connect") { connect(item) }
-                    .buttonStyle(.borderless)
-                    .fontWeight(.semibold)
-                    .disabled(busy != nil)
+            Text(detail(item))
+                .font(.footnote)
+                .foregroundStyle(item.lastError != nil ? Color.warn : Color.mute)
+                .fixedSize(horizontal: false, vertical: true)
+            if item.configured {
+                if item.connected {
+                    Button("Disconnect") { confirmDisconnect = item }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.bad)
+                        .frame(minHeight: 44)
+                        .buttonStyle(.borderless)
+                } else {
+                    Button(busy == item.provider ? "Opening…" : "Connect") { connect(item) }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.onAccent)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Color.accent, in: Capsule())
+                        .buttonStyle(.borderless)
+                        .disabled(busy != nil)
+                        .opacity(busy != nil ? 0.5 : 1)
+                }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
+    }
+
+    /// The state in one word on a chip: connected, not connected, not set up, or a problem.
+    @ViewBuilder private func status(_ item: IntegrationStatus) -> some View {
+        if !item.configured {
+            Chip(text: "Not set up")
+        } else if !item.connected {
+            Chip(text: "Not connected")
+        } else if item.lastError != nil {
+            Chip(text: "Needs a look", tone: .warn)
+        } else {
+            Chip(text: "Connected", tone: .good)
+        }
+    }
+
+    private func symbol(_ item: IntegrationStatus) -> String {
+        switch item.provider {
+        case "whoop": "waveform.path.ecg"
+        case "strava": "figure.run"
+        default: "link"
+        }
     }
 
     private func detail(_ item: IntegrationStatus) -> String {

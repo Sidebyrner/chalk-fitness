@@ -21,6 +21,8 @@ struct LogEditorView: View {
     @State private var pickingExercise = false
     @State private var confirmDelete = false
     @State private var savedNotice: String?
+    /// The bar shows the name once the big title has scrolled away.
+    @State private var titleScrolledAway = false
 
     private var store: Store { Store(context: context) }
     private var sets: [SetLog] { allSets.filter { $0.workoutLogId == log.id && $0.deletedAt == nil } }
@@ -30,41 +32,60 @@ struct LogEditorView: View {
 
     var body: some View {
         Form {
+            header
+
             summarySection
 
             ForEach(exerciseGroups, id: \.exerciseId) { group in
                 if let exercise = store.exercise(group.exerciseId) {
-                    Section(exercise.name) {
+                    Section {
                         ForEach(Array(group.sets.enumerated()), id: \.element.id) { i, set in
                             Button { editingSet = set } label: {
-                                HStack {
-                                    Text("Set \(i + 1)").foregroundStyle(Color.mute)
-                                    Spacer()
+                                HStack(spacing: 12) {
+                                    Text("\(i + 1)")
+                                        .font(.numerals(15, relativeTo: .subheadline).monospacedDigit())
+                                        .foregroundStyle(Color.mute)
+                                        .frame(width: 26, height: 26)
+                                        .background(Color.tint, in: Circle())
+                                        .accessibilityLabel("Set \(i + 1)")
+                                    Spacer(minLength: 8)
                                     Text(setLine(set, exercise))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Color.ink)
+                                        .font(.subheadline.weight(.medium).monospacedDigit())
+                                        .foregroundStyle(Color.ink.opacity(0.85))
                                 }
+                                .touchHeight()
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
                             .swipeActions { Button("Delete", role: .destructive) { store.softDelete(set) } }
                         }
-                        Button("Add a set") { addSet(exerciseId: exercise.id, copying: group.sets.last) }
+                        addButton("Add a set") { addSet(exerciseId: exercise.id, copying: group.sets.last) }
+                    } header: {
+                        HStack(spacing: 10) {
+                            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 32)
+                            FormHeader(text: exercise.name)
+                        }
                     }
                     .listRowBackground(Color.surface)
                 }
             }
 
             Section {
-                Button("Add a move") { pickingExercise = true }
+                addButton("Add a move") { pickingExercise = true }
             }
             .listRowBackground(Color.surface)
 
             if log.kind == .climb || !climbs.isEmpty {
-                Section("Climbs") {
+                Section {
                     ForEach(climbs) { climb in
-                        Button { editingClimb = climb } label: { ClimbRow(climb: climb) }
+                        Button { editingClimb = climb } label: { ClimbRow(climb: climb).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
                             .swipeActions { Button("Delete", role: .destructive) { store.softDelete(climb) } }
                     }
-                    Button("Add a climb") { addingClimb = true }
+                    addButton("Add a climb") { addingClimb = true }
+                } header: {
+                    FormHeader(text: "Climbs")
                 }
                 .listRowBackground(Color.surface)
             }
@@ -72,12 +93,13 @@ struct LogEditorView: View {
             if log.kind == .swim || !swims.isEmpty {
                 Section {
                     ForEach(swims) { swim in
-                        Button { editingSwim = swim } label: { SwimLogRow(swim: swim) }
+                        Button { editingSwim = swim } label: { SwimLogRow(swim: swim).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
                             .swipeActions { Button("Delete", role: .destructive) { store.softDelete(swim) } }
                     }
-                    Button("Add a swim") { addingSwim = true }
+                    addButton("Add a swim") { addingSwim = true }
                 } header: {
-                    Text("Swims")
+                    FormHeader(text: "Swims")
                 } footer: {
                     let metres = swims.reduce(0) { $0 + $1.metres }
                     if metres > 0 { Text("\(SwimText.metres(metres)) in all.") }
@@ -86,27 +108,41 @@ struct LogEditorView: View {
             }
 
             if !hangs.isEmpty {
-                Section("Hangboard") {
+                Section {
                     ForEach(hangs) { hang in
                         HStack {
                             Text("\(hang.edgeMm) mm, \(hang.grip.label)")
+                                .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                             Spacer()
                             Text("\(Format.load(hang.loadLb, bodyweight: true)), \(hang.repsDone) of \(hang.repsPlanned)")
-                                .monospacedDigit().foregroundStyle(Color.mute)
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .foregroundStyle(Color.ink.opacity(0.8))
                         }
+                        .accessibilityElement(children: .combine)
                         .swipeActions { Button("Delete", role: .destructive) { store.softDelete(hang) } }
                     }
+                } header: {
+                    FormHeader(text: "Hangboard")
                 }
                 .listRowBackground(Color.surface)
             }
 
             if !sets.isEmpty {
                 Section {
-                    Button("Save as a session") {
+                    Button {
                         if let session = store.saveAsSession(log, name: log.name) {
                             savedNotice = "Saved as \(session.name) in your plan, off the week. Give it a day in the plan editor, or start it from Today."
                         }
+                    } label: {
+                        Label("Save as a session", systemImage: savedNotice == nil ? "square.and.arrow.down" : "checkmark.circle.fill")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Color.accentText)
+                            .touchHeight()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .sensoryFeedback(.success, trigger: savedNotice)
                 } footer: {
                     Text(savedNotice ?? "Makes a session from these moves, with these sets, reps and top weights.")
                 }
@@ -115,13 +151,25 @@ struct LogEditorView: View {
 
             Section {
                 Button("Delete workout", role: .destructive) { confirmDelete = true }
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Color.bad)
+                    .frame(maxWidth: .infinity)
+                    .touchHeight()
             }
             .listRowBackground(Color.surface)
         }
         .formSurface()
         .screenBackground()
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 70
+        } action: { _, away in
+            withAnimation(Motion.snappy) { titleScrolledAway = away }
+        }
+        #if os(macOS)
         .navigationTitle(log.name)
+        #else
+        .navigationTitle(titleScrolledAway ? log.name : "")
+        #endif
         .inlineTitle()
         .onDisappear { log.updatedAt = .now; store.save() }
         .sheet(item: $editingSet) { set in
@@ -184,22 +232,69 @@ struct LogEditorView: View {
 
     // MARK: Summary
 
+    private var kind: SessionKind { log.isMinimum ? .minimum : log.kind }
+
+    /// The workout's name over the form, with its kind and day.
+    private var header: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Circle().fill(kind.color).frame(width: 7, height: 7)
+                    Eyebrow(text: "\(kind.label), \(log.startedAt.formatted(.dateTime.weekday(.wide).day().month()))")
+                }
+                Text(log.name)
+                    .font(.sessionTitle)
+                    .tracking(-0.4)
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .accessibilityElement(children: .combine)
+            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 0, trailing: 4))
+            .listRowBackground(Color.clear)
+        }
+    }
+
     private var summarySection: some View {
         Section {
             DatePicker("Started", selection: $log.startedAt)
             if log.endedAt != nil {
-                Stepper("Length: \(Format.minutes(log.minutes))", value: lengthBinding, in: 5...300, step: 5)
+                BigStepper(value: "\(log.minutes)", caption: "Minutes",
+                           decrement: { lengthBinding.wrappedValue = max(5, roundedLength - 5) },
+                           increment: { lengthBinding.wrappedValue = min(300, roundedLength + 5) },
+                           decrementLabel: "5 minutes shorter", incrementLabel: "5 minutes longer")
+                    .padding(.vertical, 6)
             } else {
                 LabeledContent("Length", value: "In progress")
             }
-            Picker("Session RPE", selection: rpeBinding) {
-                Text("Not set").tag(0)
-                ForEach(1...10, id: \.self) { Text("\($0)").tag($0) }
-            }
+            BigStepper(value: log.sessionRPE.map(String.init) ?? "–", caption: "Session RPE",
+                       decrement: { rpeBinding.wrappedValue = max(0, rpeBinding.wrappedValue - 1) },
+                       increment: { rpeBinding.wrappedValue = min(10, rpeBinding.wrappedValue + 1) },
+                       decrementLabel: "Lower session RPE", incrementLabel: "Higher session RPE")
+                .padding(.vertical, 6)
             TextField("Notes", text: $log.notes, axis: .vertical)
                 .lineLimit(2...5)
         }
         .listRowBackground(Color.surface)
+    }
+
+    /// Length moves on the five-minute marks, as the stepper did.
+    private var roundedLength: Int {
+        let m = log.minutes
+        return ((m + 2) / 5) * 5
+    }
+
+    /// "Add a set", "Add a climb": a plus and the words in the accent text colour.
+    private func addButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: "plus.circle.fill")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.accentText)
+                .touchHeight()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var lengthBinding: Binding<Int> {
@@ -251,12 +346,20 @@ struct ClimbEditorSheet: View {
     @State private var attempts = 1
     @State private var sent = true
     @State private var ready = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Side by side, or stacked at accessibility sizes.
+    private var stepperPair: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 20) {
                 PillPicker(options: ClimbDiscipline.allCases, selection: $discipline) { $0.label }
-                HStack(spacing: 12) {
+                stepperPair {
                     BigStepper(value: grade, caption: "Grade",
                                decrement: { grade = Grades.step(grade, by: -1, in: discipline.gradeSystem) },
                                increment: { grade = Grades.step(grade, by: 1, in: discipline.gradeSystem) },
@@ -265,14 +368,17 @@ struct ClimbEditorSheet: View {
                                decrement: { attempts = max(1, attempts - 1) }, increment: { attempts += 1 },
                                decrementLabel: "Fewer attempts", incrementLabel: "More attempts")
                 }
+                .card(padding: 14)
                 Toggle("Sent", isOn: $sent)
                     .font(.body.weight(.semibold))
                     .tint(Color.good)
-                Spacer()
+                    .padding(.horizontal, 4)
+                Spacer(minLength: 0)
                 Button("Save") { onSave(discipline, grade, attempts, sent); dismiss() }
                     .buttonStyle(.primary)
                 if let onDelete {
                     Button("Delete climb", role: .destructive) { onDelete(); dismiss() }
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Color.bad)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
@@ -297,5 +403,18 @@ struct ClimbEditorSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// A form section's header in the display face, sentence case, in ink.
+struct FormHeader: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.displayBold(17, relativeTo: .headline))
+            .foregroundStyle(Color.ink)
+            .textCase(nil)
+            .accessibilityAddTraits(.isHeader)
     }
 }

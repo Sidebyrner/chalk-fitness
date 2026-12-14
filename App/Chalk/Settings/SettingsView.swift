@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var notice: String?
     @State private var serverURL = SyncSettings.url?.absoluteString ?? ""
     @State private var deviceToken = SyncSettings.token ?? ""
+    /// The bar shows "Settings" once the header has scrolled away.
+    @State private var titleScrolledAway = false
     private let sync = SyncEngine.shared
 
     private var store: Store { Store(context: context) }
@@ -40,6 +42,8 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                header
+
                 Section {
                     TextField("Server address", text: $serverURL)
                         .keyboardType(.URL)
@@ -50,15 +54,16 @@ struct SettingsView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     Button(sync.phase == .syncing ? "Syncing…" : "Save and sync now") { saveServer() }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Color.accentText)
                         .disabled(sync.phase == .syncing || serverURL.isEmpty || deviceToken.isEmpty)
                     if let error = sync.lastError {
-                        Text(error).foregroundStyle(Color.bad)
+                        statusLine(Text(error), color: .bad)
                     } else if let at = sync.lastSyncAt {
-                        (Text("Synced ") + Text(at, style: .relative) + Text(" ago. ") + Text(sync.lastSummary ?? ""))
-                            .foregroundStyle(Color.mute)
+                        statusLine(Text("Synced ") + Text(at, style: .relative) + Text(" ago. ") + Text(sync.lastSummary ?? ""), color: .good)
                     }
                 } header: {
-                    Text("Home server")
+                    FormHeader(text: "Home server")
                 } footer: {
                     Text("Your server on Tailscale, where Claude reads your training and writes plans and session times. The address looks like https://chalk.your-tailnet.ts.net:8443. The token is the server's DEVICE_TOKEN and stays in this iPhone's Keychain. Without a server, everything still works on this iPhone.")
                 }
@@ -68,6 +73,7 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Workout reminders", isOn: $reminders)
+                        .tint(Color.good)
                     if reminders, let settings = settingsRows.first {
                         Stepper("\(settings.reminderLeadMinutes) minutes before",
                                 value: Binding(get: { settings.reminderLeadMinutes },
@@ -75,7 +81,7 @@ struct SettingsView: View {
                                 in: 10...120, step: 5)
                     }
                 } header: {
-                    Text("Reminders")
+                    FormHeader(text: "Reminders")
                 } footer: {
                     Text("Reminders fire from the times set on sessions, plus a summary on Sunday evening.")
                 }
@@ -83,15 +89,16 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Read Apple Health", isOn: $health)
+                        .tint(Color.good)
                 } header: {
-                    Text("Apple Health")
+                    FormHeader(text: "Apple Health")
                 } footer: {
                     Text("Reads sleep, HRV and resting heart rate to estimate recovery when there's no Whoop score, and workouts from your watch and other apps so they count toward your week. The estimate needs a week of HRV history. Chalk never writes to Health.")
                 }
                 .listRowBackground(Color.surface)
 
                 if let notice {
-                    Section { Text(notice).foregroundStyle(Color.warn) }
+                    Section { statusLine(Text(notice), color: .warn) }
                         .listRowBackground(Color.surface)
                 }
 
@@ -99,34 +106,47 @@ struct SettingsView: View {
                     if let exportURL {
                         ShareLink(item: exportURL) {
                             Label("Export everything as JSON", systemImage: "square.and.arrow.up")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentText)
                         }
                     }
                     if !csvURLs.isEmpty {
                         ShareLink(items: csvURLs) {
                             Label("Export logs as CSV", systemImage: "tablecells")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.accentText)
                         }
                     }
                     if let exportError {
-                        Text(exportError).foregroundStyle(Color.bad)
+                        statusLine(Text(exportError), color: .bad)
                     } else if exportURL == nil {
                         ProgressView()
                     }
                 } header: {
-                    Text("Your data")
+                    FormHeader(text: "Your data")
                 } footer: {
                     Text("JSON holds everything, the plan included. CSV gives one file each for workouts, sets, climbs, hangs, recovery, shoulder check-ins and changes. \(logs.filter { $0.deletedAt == nil }.count) workouts so far.")
                 }
                 .listRowBackground(Color.surface)
 
-                Section("About") {
-                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
+                Section {
+                    LabeledContent("Version") {
+                        Text(version).monospacedDigit()
+                    }
                     LabeledContent("Data", value: sync.isConfigured ? "This iPhone and your server" : "On this iPhone")
+                } header: {
+                    FormHeader(text: "About")
                 }
                 .listRowBackground(Color.surface)
             }
             .scrollContentBackground(.hidden)
             .screenBackground()
-            .navigationTitle("Settings")
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > 90
+            } action: { _, away in
+                withAnimation(Motion.snappy) { titleScrolledAway = away }
+            }
+            .navigationTitle(titleScrolledAway ? "Settings" : "")
             .inlineTitle()
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task { prepareExport() }
@@ -154,6 +174,41 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
+    }
+
+    /// The app's name in the display face with a stroke of chalk under it.
+    private var header: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Eyebrow(text: "Settings")
+                Text("Chalk")
+                    .font(.screenTitle)
+                    .tracking(-0.9)
+                    .foregroundStyle(Color.ink)
+                    .accessibilityAddTraits(.isHeader)
+                ChalkStroke(start: CGPoint(x: 0, y: 0.5), end: CGPoint(x: 1, y: 0.4), seed: 11, bow: 0.06)
+                    .stroke(Color.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .frame(width: 92, height: 8)
+                    .accessibilityHidden(true)
+            }
+            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 4, trailing: 4))
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// A sync, export or permission message with a dot in its tone.
+    private func statusLine(_ text: Text, color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(color).frame(width: 7, height: 7)
+                .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
+                .accessibilityHidden(true)
+            text.font(.subheadline).foregroundStyle(color == .good ? Color.mute : color)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

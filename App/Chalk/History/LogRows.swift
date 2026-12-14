@@ -42,39 +42,66 @@ struct SetEditorSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 14) {
+                        MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 52)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(exercise.name)
+                                .font(.sessionTitle)
+                                .tracking(-0.4)
+                                .foregroundStyle(Color.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                    }
+                    .padding(.bottom, 22)
+
                     if exercise.takesWeight || value.weight != 0 {
                         WeightPicker(weight: $value.weight, tool: exercise.loadTool,
                                      step: PlateMath.step(increment: exercise.defaultIncrement),
                                      bodyweight: exercise.isBodyweight, lastWeight: lastWeight)
-                        Divider().overlay(Color.line)
+                            .padding(.bottom, 24)
                     }
-                    BigStepper(value: "\(value.reps)", caption: exercise.measure == .seconds ? "Seconds" : "Reps",
-                               decrement: { value.reps = max(0, value.reps - repStep) }, increment: { value.reps += repStep },
-                               decrementLabel: "Fewer", incrementLabel: "More")
-                    BigStepper(value: Format.rpe(value.rpe), caption: "RPE",
-                               decrement: { value.rpe = max(5, (value.rpe ?? 8) - 0.5) },
-                               increment: { value.rpe = min(10, (value.rpe ?? 7) + 0.5) },
-                               decrementLabel: "Lower RPE", incrementLabel: "Higher RPE")
+                    VStack(spacing: 0) {
+                        BigStepper(value: "\(value.reps)", caption: exercise.measure == .seconds ? "Seconds" : "Reps",
+                                   decrement: { value.reps = max(0, value.reps - repStep) }, increment: { value.reps += repStep },
+                                   decrementLabel: "Fewer", incrementLabel: "More")
+                            .padding(.vertical, 6)
+                        Rectangle().fill(Color.line).frame(height: 1).padding(.vertical, 8)
+                        BigStepper(value: Format.rpe(value.rpe), caption: "RPE",
+                                   decrement: { value.rpe = max(5, (value.rpe ?? 8) - 0.5) },
+                                   increment: { value.rpe = min(10, (value.rpe ?? 7) + 0.5) },
+                                   decrementLabel: "Lower RPE", incrementLabel: "Higher RPE")
+                            .padding(.vertical, 6)
+                    }
+                    .card(padding: 14)
                 }
                 .padding(Metrics.margin)
             }
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     Button("Save") { onSave(value); dismiss() }
                         .buttonStyle(.primary)
                     if let onDelete {
                         Button("Remove this set", role: .destructive) { onDelete(); dismiss() }
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.bad)
-                            .frame(minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
                 .padding(.horizontal, Metrics.margin)
-                .padding(.top, 8)
-                .background(Color.paper)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+                .background {
+                    // Paper that fades in over the scrolling content, so the button floats.
+                    LinearGradient(stops: [.init(color: Color.paper.opacity(0), location: 0),
+                                           .init(color: Color.paper, location: 0.3)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea()
+                }
             }
-            .navigationTitle(exercise.name)
+            .navigationTitle("")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -8,17 +8,34 @@ import ChalkKit
 struct SwimLogRow: View {
     let swim: SwimLog
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(alignment: .center, spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: "figure.pool.swim")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Color.swim)
+                    .frame(width: 36, height: 36)
+                    .background(Color.swim.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(amount).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(Color.mute) }
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(Color.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             if let time = SwimText.time(swim.seconds) {
-                Text(time).font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute)
+                Text(time)
+                    .font(.numerals(20, relativeTo: .body).monospacedDigit())
+                    .foregroundStyle(Color.ink.opacity(0.85))
+                    .fixedSize()
             }
         }
+        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
@@ -43,16 +60,34 @@ struct SwimDrillCard: View {
     let drill: SwimDrill
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(drill.purpose).font(.subheadline).foregroundStyle(Color.ink)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Capsule().fill(Color.swim).frame(width: 3)
+                Text(drill.purpose)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(drill.cues.enumerated()), id: \.offset) { i, cue in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(i + 1)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(Color.swim)
-                    Text(cue).font(.subheadline).foregroundStyle(Color.ink)
+                HStack(alignment: .top, spacing: 10) {
+                    Text("\(i + 1)")
+                        .font(.numerals(14, relativeTo: .subheadline).monospacedDigit())
+                        .foregroundStyle(Color.swim)
+                        .frame(width: 24, height: 24)
+                        .background(Color.swim.opacity(0.14), in: Circle())
+                    Text(cue)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.ink)
+                        .padding(.top, 2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
+                .accessibilityElement(children: .combine)
             }
             Text("Stop the drill if \(drill.stopIf.prefix(1).lowercased() + drill.stopIf.dropFirst())")
-                .font(.footnote).foregroundStyle(Color.mute)
+                .font(.footnote)
+                .foregroundStyle(Color.mute)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -94,21 +129,26 @@ struct SwimEditorSheet: View {
                                    decrement: { value.distanceM = max(25, value.distanceM - 25) }, increment: { value.distanceM += 25 },
                                    decrementLabel: "25 metres less", incrementLabel: "25 metres more")
                     }
-                    Text("\(SwimText.metres(value.reps * value.distanceM)) in all.")
-                        .font(.subheadline).foregroundStyle(Color.mute)
+                    (Text(SwimText.metres(value.reps * value.distanceM)).font(.numerals(22, relativeTo: .title3)).foregroundStyle(Color.ink)
+                     + Text(" in all.").font(.subheadline).foregroundStyle(Color.mute))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .animation(Motion.snappy, value: value.reps * value.distanceM)
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(value.reps > 1 ? "Time for the whole set" : "Time")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                        FormHeader(text: value.reps > 1 ? "Time for the whole set" : "Time")
                         TextField("Minutes and seconds, like 8:40", text: $timeText)
-                            .font(.title3.monospacedDigit())
+                            .font(.numerals(24, relativeTo: .title3).monospacedDigit())
                             .focused($timeFocused)
                             #if os(iOS)
                             .keyboardType(.numbersAndPunctuation)
                             #endif
-                            .padding(12)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 52)
                             .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous).stroke(Color.line, lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
+                                .strokeBorder(timeFocused ? Color.accent : Color.line, lineWidth: timeFocused ? 1.5 : 1))
+                            .animation(Motion.snappy, value: timeFocused)
                         Text(timeIsValid ? "From your watch. Leave it empty if you didn't time it." : "Enter minutes and seconds, like 8:40.")
                             .font(.footnote).foregroundStyle(timeIsValid ? Color.mute : Color.bad)
                     }
@@ -131,6 +171,10 @@ struct SwimEditorSheet: View {
                     }
                     TextField("Note", text: $value.note, axis: .vertical)
                         .lineLimit(1...3)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
                 }
                 .padding(Metrics.margin)
             }
@@ -146,13 +190,20 @@ struct SwimEditorSheet: View {
                     .disabled(!timeIsValid)
                     if let onDelete {
                         Button("Remove this set", role: .destructive) { onDelete(); dismiss() }
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Color.bad)
-                            .frame(minHeight: 44)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                 }
                 .padding(.horizontal, Metrics.margin)
-                .padding(.top, 8)
-                .background(Color.paper)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+                .background {
+                    LinearGradient(stops: [.init(color: Color.paper.opacity(0), location: 0),
+                                           .init(color: Color.paper, location: 0.3)],
+                                   startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea()
+                }
             }
             .navigationTitle(title)
             .inlineTitle()

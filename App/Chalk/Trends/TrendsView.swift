@@ -296,7 +296,7 @@ struct MinutesChart: View {
                         .foregroundStyle(by: .value("Kind", "Other sports"))
                 }
             }
-            .chartForegroundStyleScale(["Lifting": Color.ink, "Climbing": Color.ink.opacity(0.55), "Other sports": Color.mute.opacity(0.4)])
+            .chartForegroundStyleScale(["Lifting": Color.lift, "Climbing": Color.climb, "Other sports": Color.mute.opacity(0.4)])
             .chartXScale(domain: data.xDomain)
             .chartXAxis { axisDates }
             .chartLegend(position: .bottom, alignment: .leading)
@@ -342,7 +342,7 @@ struct ClimbingChart: View {
                             .symbolSize(110)
                     }
                 }
-                .chartForegroundStyleScale(["Hardest send": Color.accent, "Hardest flash": Color.ink])
+                .chartForegroundStyleScale(["Hardest send": Color.climb, "Hardest flash": Color.ink])
                 .chartYScale(domain: yDomain)
                 .chartYAxis { AxisMarks(values: .stride(by: 1)) { v in
                     AxisGridLine().foregroundStyle(Color.line)

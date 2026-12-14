@@ -117,9 +117,10 @@ struct PlanView: View {
         SectionTitle(text: "Weekly split")
         let week = store.templateWeek(for: now)
         let weekSessions = week.map { store.sessions(inWeek: $0.id) } ?? []
-        VStack(spacing: 6) {
+        VStack(spacing: 0) {
             ForEach(0..<7, id: \.self) { offset in
                 let day = store.calendar.date(byAdding: .day, value: offset, to: weekStart) ?? weekStart
+                if offset > 0 { Divider().overlay(Color.line).padding(.leading, 12) }
                 if let session = weekSessions.first(where: { $0.dayOffset == offset }) {
                     HStack(spacing: 6) {
                         NavigationLink(value: session.id) {
@@ -133,7 +134,7 @@ struct PlanView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Color.accent)
                                     .frame(width: 44, height: 48)
-                                    .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Change \(day.formatted(.dateTime.weekday(.wide)))")
@@ -151,6 +152,8 @@ struct PlanView: View {
                 }
             }
         }
+        .padding(.vertical, 4)
+        .card(padding: 0)
         Text("Tap a rest day to add a session or routine. Use the arrows to swap one in, or press and hold a day for quick changes.")
             .font(.footnote).foregroundStyle(Color.mute)
             .padding(.top, 8)
@@ -167,7 +170,9 @@ struct PlanView: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color.mute)
                 }
-                .card()
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+                .ruled()
             }
             .buttonStyle(.plain)
         }
@@ -243,22 +248,16 @@ private struct DayRow: View {
         .foregroundStyle(Color.ink)
         .padding(.horizontal, 12)
         .padding(.vertical, typeSize.isAccessibilitySize ? 10 : 0)
-        .frame(minHeight: 48)
-        .background(session == nil ? Color.clear : Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-        .overlay {
-            if session == nil {
-                RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous)
-                    .strokeBorder(Color.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            }
-        }
-        // The whole row answers taps, not just its text: rest days have a clear background.
-        .contentShape(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+        .frame(minHeight: 52)
+        // The whole row answers taps, not just its text.
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var content: some View {
         HStack(spacing: 10) {
             if let session {
+                KindMark(kind: session.kind)
                 (Text(session.name).fontWeight(.semibold) + Text(session.detail.isEmpty ? "" : " \(session.detail)").foregroundColor(.mute).font(.footnote))
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 Spacer(minLength: 6)
@@ -296,18 +295,20 @@ private struct PrehabCard: View {
                 ForEach(Array(current.items.enumerated()), id: \.offset) { i, item in
                     if i > 0 { Divider().overlay(Color.line) }
                     if let exercise = store.exercise(item.exerciseId) {
-                        HStack {
+                        HStack(spacing: 12) {
+                            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 32)
                             Text(exercise.name).foregroundStyle(Color.ink)
                             Spacer()
                             Text("\(item.sets) × \(exercise.measure == .seconds ? Format.duration(seconds: item.amount) : "\(item.amount)")")
                                 .font(.subheadline.monospacedDigit()).foregroundStyle(Color.mute)
                         }
-                        .padding(.vertical, 9)
+                        .padding(.vertical, 7)
                     }
                 }
             }
         }
-        .card()
+        .padding(.top, 12)
+        .ruled()
     }
 }
 

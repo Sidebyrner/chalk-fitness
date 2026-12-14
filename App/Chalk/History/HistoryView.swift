@@ -97,6 +97,8 @@ private struct LogRow: View {
     let summary: String
 
     var body: some View {
+        HStack(spacing: 10) {
+        KindMark(kind: log.isMinimum ? .minimum : log.kind, height: 32)
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(log.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
@@ -109,6 +111,7 @@ private struct LogRow: View {
             }
             Text("\(log.startedAt.formatted(.dateTime.weekday(.wide).day().month())). \(log.isOpen ? "" : Format.minutes(log.minutes) + ". ")\(summary)")
                 .font(.footnote).foregroundStyle(Color.mute)
+        }
         }
         .padding(.vertical, 4)
     }

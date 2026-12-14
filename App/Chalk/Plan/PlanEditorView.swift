@@ -218,9 +218,12 @@ private struct SessionRow: View {
     let isMinimum: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
-            Text(subtitle).font(.footnote).foregroundStyle(Color.mute)
+        HStack(spacing: 10) {
+            KindMark(kind: session.kind, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(session.name).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                Text(subtitle).font(.footnote).foregroundStyle(Color.mute)
+            }
         }
         .padding(.vertical, 4)
     }

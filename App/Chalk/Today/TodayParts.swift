@@ -4,7 +4,8 @@ import ChalkKit
 
 // MARK: - Step list
 
-/// The session at a glance: each exercise or block with its target.
+/// The session at a glance: each exercise or block with its target, and a still of
+/// the move beside it. Rows sit on the screen background, not in a card.
 struct StepList: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let steps: [SessionStep]
@@ -20,12 +21,35 @@ struct StepList: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                if index > 0 { Divider().overlay(Color.line) }
-                row(step)
-                    .padding(.vertical, 11)
+                if index > 0 { Divider().overlay(Color.line).padding(.leading, accessible ? 0 : 48) }
+                HStack(alignment: .center, spacing: 12) {
+                    if !accessible { thumbnail(step) }
+                    row(step)
+                }
+                .padding(.vertical, 10)
             }
         }
-        .card(padding: 16)
+        .ruled()
+    }
+
+    @ViewBuilder private func thumbnail(_ step: SessionStep) -> some View {
+        switch step.kind {
+        case .exercise(_, let exercise):
+            MoveThumbnail(pattern: exercise.pattern, name: exercise.name, muscles: exercise.muscleGroups, size: 36)
+        case .climb:
+            symbol("figure.climbing")
+        case .hang:
+            symbol("hand.raised")
+        }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.body)
+            .foregroundStyle(Color.climb)
+            .frame(width: 36, height: 36)
+            .background(Color.tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private func row(_ step: SessionStep) -> some View {
@@ -134,7 +158,8 @@ struct WeekStrip: View {
                         .foregroundStyle(isToday ? Color.ink : Color.mute)
                     Text(kindLabel(day))
                         .font(.caption2)
-                        .foregroundStyle(day.kind == nil ? Color.mute : Color.ink)
+                        .fontWeight(day.kind == nil ? .regular : .semibold)
+                        .foregroundStyle(day.kind?.color ?? Color.mute)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     icon(day)
@@ -165,7 +190,7 @@ struct WeekStrip: View {
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good)
         case .missed: Image(systemName: "minus.circle").foregroundStyle(Color.mute)
         case .off: Image(systemName: "circle").foregroundStyle(Color.clear)
-        case .pending: Image(systemName: "circle").foregroundStyle(day.kind == nil ? Color.clear : Color.line)
+        case .pending: Image(systemName: "circle").foregroundStyle(day.kind.map { $0.color.opacity(0.5) } ?? Color.clear)
         }
     }
 

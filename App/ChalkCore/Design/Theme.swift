@@ -379,3 +379,43 @@ extension View {
         #endif
     }
 }
+
+
+// MARK: - Session kinds
+
+extension SessionKind {
+    /// Plum for lifting, teal for climbing, sand for prehab and the minimum.
+    var color: Color {
+        switch self {
+        case .lift: .lift
+        case .climb: .climb
+        case .prehab, .minimum: .mobility
+        }
+    }
+}
+
+/// A short upright bar in the session kind's colour, at the leading edge of a row.
+struct KindMark: View {
+    let kind: SessionKind
+    var height: CGFloat = 22
+
+    var body: some View {
+        Capsule()
+            .fill(kind.color)
+            .frame(width: 4, height: height)
+            .accessibilityHidden(true)
+    }
+}
+
+
+// MARK: - Ruled rows
+
+extension View {
+    /// Rows sitting on the screen background between two hairlines, for sections
+    /// that don't need a card of their own (DESIGN.md §5).
+    func ruled() -> some View {
+        self
+            .overlay(alignment: .top) { Rectangle().fill(Color.line).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.line).frame(height: 1) }
+    }
+}

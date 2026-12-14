@@ -23,6 +23,10 @@ extension Color {
     static let warnTint = Color(light: 0xF3E7CB, dark: 0x3A3020)
     static let bad = Color(light: 0xA6432F, dark: 0xEE8A72)
     static let badTint = Color(light: 0xF2DAD3, dark: 0x40282A)
+    /// Session kinds: a mark on Plan, Week, History and Trends, never a fill behind text.
+    static let lift = Color(light: 0x7A4F8F, dark: 0xC59BDD)
+    static let climb = Color(light: 0x2C7A77, dark: 0x63C3B9)
+    static let mobility = Color(light: 0x8A7240, dark: 0xC8B488)
     /// The glow on the muscles a move figure works. Only used there.
     static let muscle = Color(light: 0xE5482B, dark: 0xFF7A57)
 

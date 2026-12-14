@@ -26,7 +26,9 @@ struct WeekView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
-                    tiles.padding(.top, 16)
+                    if !isEmptySoFar {
+                        tiles.padding(.top, 18)
+                    }
                     SectionTitle(text: "Planned and done")
                     plannedAndDone
                     otherSports
@@ -71,7 +73,7 @@ struct WeekView: View {
             Text(subtitle(s))
                 .font(.subheadline).foregroundStyle(Color.mute)
                 .padding(.top, 6)
-            if let line = comparison(s) {
+            if !isEmptySoFar, let line = comparison(s) {
                 Text(line)
                     .font(.subheadline).foregroundStyle(Color.mute)
                     .padding(.top, 4)
@@ -103,8 +105,15 @@ struct WeekView: View {
         return (isCurrent ? "So far: " + minutes.prefix(1).lowercased() + minutes.dropFirst() : minutes) + tail
     }
 
+    /// The current week before anything is logged: no numbers yet, just what's planned.
+    private var isEmptySoFar: Bool {
+        let s = score
+        return isCurrent && s.done == 0 && s.minutes == 0 && s.imported == 0 && s.minimum == 0
+    }
+
     private func title(_ s: Consistency.WeekScore) -> String {
         guard s.target > 0 else { return "No plan this week" }
+        if isEmptySoFar { return "\(Words.number(s.target)) planned this week." }
         let text = "\(Words.number(s.done)) of \(Words.number(s.target).lowercased())"
         return isCurrent ? text + " so far" : text
     }
@@ -121,19 +130,25 @@ struct WeekView: View {
         if s.imported > 0 {
             parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which count toward your days and minutes.")
         }
-        if isCurrent, s.target > s.done {
+        if isEmptySoFar {
+            // The title already says how many; the list below says which.
+        } else if isCurrent, s.target > s.done {
             parts.append("\(s.target - s.done) to go.")
         } else if !isCurrent, s.target > s.done {
             parts.append("\(Words.number(s.target - s.done)) missed.")
         }
+        if parts.isEmpty, isEmptySoFar { return "Nothing logged yet." }
         return parts.isEmpty ? (isCurrent ? "Nothing more planned this week." : "Every planned session done.") : parts.joined(separator: " ")
     }
 
     // MARK: Tiles
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var tiles: some View {
         let s = score
-        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+        let columns = typeSize.isAccessibilitySize ? 2 : 4
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns), alignment: .leading, spacing: 14) {
             StatTile(value: "\(s.done)", suffix: " / \(s.target)", label: "Planned sessions done")
             StatTile(value: "\(Int((s.adherence * 100).rounded()))%", suffix: nil,
                      label: s.target == s.planned ? "Of the plan" : "Of the adjusted plan")
@@ -161,6 +176,11 @@ struct WeekView: View {
                     Text(day.formatted(.dateTime.weekday(.abbreviated)))
                         .font(.subheadline.weight(.bold))
                         .frame(width: 40, alignment: .leading)
+                        .overlay(alignment: .leading) {
+                            if let kind = planned.compactMap({ store.plannedSession($0.plannedSessionId)?.kind }).first {
+                                KindMark(kind: kind, height: 16).offset(x: -10)
+                            }
+                        }
                     Text(plannedText(planned))
                         .font(.subheadline).foregroundStyle(Color.mute)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -231,7 +251,7 @@ struct WeekView: View {
                     .padding(.vertical, 10)
                 }
             }
-            .card()
+            .ruled()
             if !week.isEmpty {
                 Text("These count toward your days, minutes and streak. Switch one off to leave it out.")
                     .font(.footnote).foregroundStyle(Color.mute)
@@ -268,7 +288,7 @@ struct WeekView: View {
                     .padding(.vertical, 8)
                 }
             }
-            .card()
+            .ruled()
         }
     }
 
@@ -281,10 +301,17 @@ struct WeekView: View {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(found.enumerated()), id: \.offset) { i, line in
                     if i > 0 { Divider().overlay(Color.line) }
-                    Text(line).font(.subheadline).foregroundStyle(Color.ink).padding(.vertical, 9)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.accent)
+                            .accessibilityHidden(true)
+                        Text(line).font(.subheadline).foregroundStyle(Color.ink)
+                    }
+                    .padding(.vertical, 9)
                 }
             }
-            .card()
+            .ruled()
         }
     }
 
@@ -335,14 +362,17 @@ struct StatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            (Text(value).font(.system(size: 30, weight: .bold).monospacedDigit())
-             + Text(suffix ?? "").font(.system(size: 17, weight: .semibold).monospacedDigit()))
+            (Text(value).font(.display(30, relativeTo: .title).monospacedDigit())
+             + Text(suffix ?? "").font(.display(17, relativeTo: .headline).monospacedDigit()).foregroundColor(.mute))
                 .foregroundStyle(Color.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label).font(.footnote).foregroundStyle(Color.mute)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .card(padding: 14)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .padding(.leading, 10)
+        .overlay(alignment: .leading) { Capsule().fill(Color.line).frame(width: 2) }
         .accessibilityElement(children: .combine)
     }
 }

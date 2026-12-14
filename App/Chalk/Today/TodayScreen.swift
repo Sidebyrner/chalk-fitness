@@ -158,18 +158,7 @@ struct TodayView: View {
     }
 
     private var weekDays: [WeekStrip.Day] {
-        let start = WeekMath.weekStart(for: now, calendar: calendar)
-        return WeekMath.days(ofWeekStarting: start, calendar: calendar).map { day in
-            let entries = scheduledAll.filter { $0.date == day && $0.deletedAt == nil }
-            let live = entries.filter { $0.status != .missed && $0.status != .dropped }
-            let kind = live.compactMap { store.plannedSession($0.plannedSessionId)?.kind }.first
-            let state: WeekStrip.Day.State
-            if entries.contains(where: { $0.status.counts }) { state = .done }
-            else if entries.contains(where: { $0.status == .missed }) && live.isEmpty { state = .missed }
-            else if entries.contains(where: { $0.status == .dropped }) && live.isEmpty { state = .off }
-            else { state = .pending }
-            return WeekStrip.Day(date: day, kind: kind, state: state)
-        }
+        WeekStrip.days(store: store, scheduled: scheduledAll, now: now)
     }
 
     private var weekSummary: String {
@@ -437,29 +426,7 @@ struct TodayView: View {
     /// Where this week sits in the training block (Phase 8), in one or two lines.
     @ViewBuilder private var blockLine: some View {
         if let state = store.blockState(on: now) {
-            let p = state.position
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Week \(p.week + 1) of \(p.length): \(p.phase.label.lowercased()).")
-                    .font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
-                if let event = state.forcedBy {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(event.message).font(.subheadline).foregroundStyle(Color.mute)
-                        Button("Undo") { adapter.undo(event); refresh() }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accent)
-                    }
-                } else {
-                    Text(p.phase.summary).font(.subheadline).foregroundStyle(Color.mute)
-                }
-                if let focus = state.focus {
-                    Text(focus).font(.subheadline).foregroundStyle(Color.mute)
-                }
-                if p.isLastWeek {
-                    Text("This block ends Sunday. Claude can plan the next one.")
-                        .font(.subheadline).foregroundStyle(Color.mute)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            BlockLine(state: state) { event in adapter.undo(event); refresh() }
         }
     }
 

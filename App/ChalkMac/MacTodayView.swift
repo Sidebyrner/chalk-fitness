@@ -10,6 +10,7 @@ struct MacTodayView: View {
     @Query(sort: \ScheduledSession.date) private var scheduledAll: [ScheduledSession]
     @Query private var events: [AdaptationEvent]
     @Query private var snapshots: [RecoverySnapshot]
+    @Query(sort: \WorkoutLog.startedAt, order: .reverse) private var logs: [WorkoutLog]
 
     private var store: Store { Store(context: context) }
     private var now: Date { .now }
@@ -24,7 +25,16 @@ struct MacTodayView: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 0) {
                         recovery
+                        if let state = store.blockState(on: now) {
+                            BlockLine(state: state).padding(.bottom, 14)
+                        }
                         session
+                        SectionTitle(text: "This week")
+                        WeekStrip(days: WeekStrip.days(store: store, scheduled: scheduledAll, now: now),
+                                  today: store.calendar.startOfDay(for: now))
+                        Text(weekSummary)
+                            .font(.subheadline).foregroundStyle(Color.mute)
+                            .padding(.top, 10)
                     }
                     .frame(maxWidth: 520, alignment: .leading)
                     if let steps, !steps.isEmpty {
@@ -107,6 +117,12 @@ struct MacTodayView: View {
         if isMinimumDay { return store.minimumSteps(now: now) }
         return s.status == .planned ? store.effectiveSteps(for: s, now: now)
             : store.plannedSession(s.plannedSessionId).map { store.steps(for: $0) }
+    }
+
+    private var weekSummary: String {
+        _ = logs.count
+        let score = Stats(store: store).week(containing: now)
+        return "\(score.done) of \(score.target) planned sessions done this week."
     }
 
     private func statusLine(_ scheduled: ScheduledSession, _ planned: PlannedSession) -> String {

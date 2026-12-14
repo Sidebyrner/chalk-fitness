@@ -84,6 +84,11 @@ struct HistoryView: View {
             }
         }
         .formSurface()
+        #if os(macOS)
+        // A readable column with margins, not rows stretched across the window.
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
+        #endif
     }
 
     private func header(for start: Date, count: Int) -> String {

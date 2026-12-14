@@ -21,6 +21,10 @@ struct MovesView: View {
     var showsCancel = true
     /// The body area the list opens on, such as the one of a move being swapped.
     var startArea: BodyArea?
+    /// On the Mac, browsing shows the move beside the list: a click selects it here
+    /// instead of pushing it.
+    var onSelect: ((UUID) -> Void)?
+    var selectedId: UUID?
 
     @State private var search = ""
     @State private var area: BodyArea?
@@ -151,8 +155,16 @@ struct MovesView: View {
     @ViewBuilder private func row(_ exercise: Exercise) -> some View {
         switch mode {
         case .browse:
-            // By value, so a detail is built only when opened, not one per row.
-            NavigationLink(value: MoveRoute(id: exercise.id)) { MoveRow(exercise: exercise) }
+            if let onSelect {
+                Button { onSelect(exercise.id) } label: {
+                    MoveRow(exercise: exercise).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .listRowBackground(exercise.id == selectedId ? Color.tint : Color.surface)
+            } else {
+                // By value, so a detail is built only when opened, not one per row.
+                NavigationLink(value: MoveRoute(id: exercise.id)) { MoveRow(exercise: exercise) }
+            }
         case .pick(let multiple, _, _, let onPick):
             HStack(spacing: 8) {
                 Button {

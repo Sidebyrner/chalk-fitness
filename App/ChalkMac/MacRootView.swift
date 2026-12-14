@@ -36,7 +36,7 @@ struct MacRootView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(MacSection.storageKey) private var section: MacSection = .today
     @Environment(\.scenePhase) private var scenePhase
-    @State private var movesPath = NavigationPath()
+    @State private var selectedMove: UUID?
     private let sync = SyncEngine.shared
 
     var body: some View {
@@ -54,7 +54,7 @@ struct MacRootView: View {
                 switch section {
                 case .today: MacTodayView()
                 case .plan: MacPlanView()
-                case .moves: NavigationStack(path: $movesPath) { MovesView() }
+                case .moves: MacMovesView(selected: $selectedMove)
                 case .history: HistoryView()
                 case .week: WeekView()
                 case .trends: TrendsView()
@@ -83,9 +83,8 @@ struct MacRootView: View {
         #if DEBUG
         .onAppear {
             MacQA.applyAppearance()
-            if let name = MacQA.move,
-               let exercise = (try? context.fetch(FetchDescriptor<Exercise>()))?.first(where: { $0.name == name && $0.deletedAt == nil }) {
-                movesPath.append(MoveRoute(id: exercise.id))
+            if let name = MacQA.move, let exercise = (try? context.fetch(FetchDescriptor<Exercise>()))?.first(where: { $0.name == name && $0.deletedAt == nil }) {
+                selectedMove = exercise.id
             }
         }
         #endif
@@ -111,5 +110,39 @@ struct MacRootView: View {
         .lineLimit(3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
+    }
+}
+
+
+/// Moves on the Mac: the library on the left, the chosen move beside it (DESIGN.md §8).
+struct MacMovesView: View {
+    @Binding var selected: UUID?
+    @Query(sort: \Exercise.name) private var exercises: [Exercise]
+
+    var body: some View {
+        GeometryReader { geo in
+            let listWidth = min(380, max(300, geo.size.width * 0.38))
+            HStack(spacing: 0) {
+                NavigationStack {
+                    MovesView(showsCancel: false, onSelect: { selected = $0 }, selectedId: selected)
+                }
+                .frame(width: listWidth)
+                Divider()
+                NavigationStack {
+                    if let id = selected, let exercise = exercises.first(where: { $0.id == id }) {
+                        MoveDetailView(exercise: exercise).id(id)
+                    } else {
+                        ContentUnavailableView("Choose a move", systemImage: "figure.strengthtraining.traditional",
+                                               description: Text("Pick a move on the left to see how it's done."))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .screenBackground()
+                    }
+                }
+                .frame(width: max(0, geo.size.width - listWidth - 1))
+            }
+        }
+        .onAppear {
+            if selected == nil { selected = exercises.first(where: { $0.deletedAt == nil })?.id }
+        }
     }
 }

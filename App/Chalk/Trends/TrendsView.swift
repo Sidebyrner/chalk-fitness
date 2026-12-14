@@ -193,6 +193,7 @@ private struct Finding: View {
 
 struct SessionsChart: View {
     let data: TrendsData
+    @State private var hovered: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -209,8 +210,15 @@ struct SessionsChart: View {
                             .lineStyle(StrokeStyle(lineWidth: 2))
                     }
                 }
+                if let w = data.week(hovered) {
+                    HoverRule(week: w.start, lines: [
+                        "\(w.score.done) of \(w.score.target) planned",
+                        w.score.imported > 0 ? "\(w.score.imported) other" : nil,
+                    ])
+                }
             }
             .chartForegroundStyleScale(["From the plan": Color.ink, "Other sports": Color.mute.opacity(0.55)])
+            .weekHover(data.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: data.xDomain)
             .chartXAxis { axisDates }
             .chartLegend(position: .bottom, alignment: .leading)
@@ -233,6 +241,7 @@ struct SessionsChart: View {
 
 struct AdherenceChart: View {
     let data: TrendsData
+    @State private var hovered: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -249,8 +258,15 @@ struct AdherenceChart: View {
                         .foregroundStyle(by: .value("Series", "Average recovery"))
                         .symbolSize(24)
                 }
+                if let w = data.week(hovered) {
+                    HoverRule(week: w.start, lines: [
+                        w.score.target > 0 ? "\(Int((w.score.adherence * 100).rounded()))% of the plan" : nil,
+                        w.averageRecovery.map { "Recovery \(Int($0.rounded()))" },
+                    ])
+                }
             }
             .chartForegroundStyleScale(["Plan done": Color.ink, "Average recovery": Color.accent])
+            .weekHover(data.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: data.xDomain)
             .chartYScale(domain: 0...100)
             .chartYAxis { AxisMarks(values: [0, 50, 100]) { v in
@@ -283,6 +299,7 @@ struct AdherenceChart: View {
 
 struct MinutesChart: View {
     let data: TrendsData
+    @State private var hovered: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -295,8 +312,16 @@ struct MinutesChart: View {
                     BarMark(x: .value("Week", w.start, unit: .weekOfYear), y: .value("Minutes", w.otherMinutes))
                         .foregroundStyle(by: .value("Kind", "Other sports"))
                 }
+                if let w = data.week(hovered) {
+                    HoverRule(week: w.start, lines: [
+                        w.liftMinutes > 0 ? "Lifting \(Format.minutes(w.liftMinutes))" : nil,
+                        w.climbMinutes > 0 ? "Climbing \(Format.minutes(w.climbMinutes))" : nil,
+                        w.otherMinutes > 0 ? "Other \(Format.minutes(w.otherMinutes))" : nil,
+                    ])
+                }
             }
             .chartForegroundStyleScale(["Lifting": Color.lift, "Climbing": Color.climb, "Other sports": Color.mute.opacity(0.4)])
+            .weekHover(data.weeks.map(\.start), selected: $hovered)
             .chartXScale(domain: data.xDomain)
             .chartXAxis { axisDates }
             .chartLegend(position: .bottom, alignment: .leading)
@@ -504,5 +529,70 @@ struct StrengthChart: View {
         let amount = Int(abs(change).rounded())
         if amount < 3 { return "Estimated max is steady across \(weeks) weeks." }
         return "Estimated max is \(change > 0 ? "up" : "down") \(amount) lb across \(weeks) weeks, from the best set each week."
+    }
+}
+
+
+// MARK: - Hover
+
+extension TrendsData {
+    func week(_ start: Date?) -> Week? {
+        guard let start else { return nil }
+        return weeks.first { $0.start == start }
+    }
+}
+
+/// The week under the pointer: a rule through it with its numbers above.
+struct HoverRule: ChartContent {
+    let week: Date
+    let lines: [String?]
+
+    var body: some ChartContent {
+        RuleMark(x: .value("Week", week, unit: .weekOfYear))
+            .foregroundStyle(Color.mute.opacity(0.35))
+            .lineStyle(StrokeStyle(lineWidth: 1))
+            .annotation(position: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Week of \(week.formatted(.dateTime.day().month(.abbreviated)))")
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.ink)
+                    let shown = lines.compactMap { $0 }
+                    ForEach(shown.isEmpty ? ["Nothing logged"] : shown, id: \.self) { line in
+                        Text(line).font(.caption.monospacedDigit()).foregroundStyle(Color.mute)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Color.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.line))
+            }
+    }
+}
+
+extension View {
+    /// Tracks the week under the pointer, on the Mac and with a pointer on iPad.
+    func weekHover(_ weeks: [Date], selected: Binding<Date?>) -> some View {
+        chartOverlay { proxy in
+            GeometryReader { geo in
+                Rectangle().fill(.clear).contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let location):
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = location.x - geo[plot].origin.x
+                            guard x >= 0, x <= geo[plot].width, let date: Date = proxy.value(atX: x) else {
+                                selected.wrappedValue = nil
+                                return
+                            }
+                            // Bars sit mid-week, so measure from the middle of each week.
+                            selected.wrappedValue = weeks.min {
+                                abs($0.addingTimeInterval(3.5 * 86_400).timeIntervalSince(date))
+                                    < abs($1.addingTimeInterval(3.5 * 86_400).timeIntervalSince(date))
+                            }
+                        case .ended:
+                            selected.wrappedValue = nil
+                        }
+                    }
+            }
+        }
     }
 }

@@ -72,6 +72,18 @@ These steps follow Planner's setup, in a container of its own so it has its own 
 
 Update later with `/opt/chalk/server/deploy/update.sh` (pull, test, build, restart).
 
+## Swims in the plan
+
+`scripts/routines.py --write-swims --phase N` adds the swims to the active plan (docs/SWIMMING.md section 7): a pool block at the end of each lifting routine that has one, and five swim-only routines (long swim, technique, short swim, and the two tests). It reads the server first and changes nothing else, so routines keep their days and your edits. Running it again with the next phase, after a passed exit test, rewrites only those swim blocks. Add `--dry-run` to see the count first.
+
+Run it on the box so the token stays there. From the Mac, with the script fed over ssh:
+
+```
+ssh root@pve "pct exec 110 -- sh -c 'CHALK_TOKEN=\$(grep ^DEVICE_TOKEN= /etc/chalk.env | cut -d= -f2-) python3 - --write-swims --phase 1 --dry-run'" < server/scripts/routines.py
+```
+
+Install a phone build with swimming (schema 7) before writing them: an older build shows swim blocks as empty accessory blocks.
+
 ## Whoop and Strava
 
 The server signs in to both, keeps the tokens (encrypted with `INTEGRATION_KEY`) and imports every `POLL_MINUTES` (30): the last 60 days the first time, then from three days before the last good import. Whoop recovery becomes the day's recovery (source `whoop`, preferred over a typed score and the Health estimate); workouts from both become activity sources, merged with Health workouts by `dedup.ts`.

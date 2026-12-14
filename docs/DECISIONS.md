@@ -49,6 +49,12 @@ Taken with the swimming plan; the evidence is in `docs/SWIMMING.md`.
     - W5 counts a shoulder-flagged lift only when it works the upper body, so a leg day with back squat keeps its CSS set.
     - Trends adds three swim charts: metres each week (with watch swims not logged in Chalk shown apart), the longest swim without stopping, and CSS and 100 m tests per 100 m.
     - The demo swim flag also adds eight weeks of past swims with two CSS tests, for the charts.
+15. **S5 choices.**
+    - The swims are added, not rewritten with the routines. The days on the real week are the routine records themselves, and re-running the whole routine library would take them off their days and undo any edits. `--write-swims` writes only pool blocks (order 100 on, after the lifting) and the swim-only routines.
+    - The swim numbers change by phase from one table in `routines.py`. A phase change rewrites the same blocks by stable id and removes any left over, sending each record's current rev so the server takes the update.
+    - Hosts follow SWIMMING.md: technique after Pull strength, Push and arms and Short: pull and core; aerobic after Legs for the mountain, Full body and Snowboard power and balance (CSS from phase 3, speed on the snowboard day from phase 4); the short swim after Short: legs and push. No paddles are written; Claude adds them only through the W7 gate.
+    - Five swim-only routines: long swim (the phase's continuous distance), technique swim, short swim, the week 1 test (100 m for time and the longest easy swim) and the CSS test.
+    - On 14 December 2026 the home server was updated to the swim build, the phone got a build with swimming (schema 7), and then phase 1 was written: 53 swim blocks and 5 swim-only routines, with every session keeping its day.
 
 ## Visual pass (14 December 2026)
 

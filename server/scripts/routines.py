@@ -3,6 +3,10 @@
 
 Run with no arguments to write docs/ROUTINES.md. With --mutations <weekId> it prints the
 sync mutations (missing moves, sessions, blocks, prescriptions) as JSON for POST /api/sync.
+With --swim-mutations <weekId> [revs] --phase N it prints only the swims: pool blocks added to
+the end of the lifting routines and the swim-only routines, leaving everything else as it is.
+With --write-swims --phase N [--dry-run] it reads the server (CHALK_SERVER, CHALK_TOKEN) and
+posts those swims itself; run it on the server after each passed exit test.
 Ids are stable (derived from names the same way StableId.named does), so running it again
 updates the same records instead of adding copies.
 """
@@ -205,6 +209,116 @@ ROUTINES += [
     ]),
 ]
 
+# Swimming (docs/SWIMMING.md section 7). A swim set is (role, stroke, reps, metres, rest,
+# effort, gear, drill), one planned swim block each, the same fields as SwimSet in ChalkKit.
+# The numbers change by phase: run with --phase N when Claude moves the swimmer on. The pool
+# is at the commercial gym, so climbing days have no swim.
+SWIM_PHASES = {
+    1: dict(label="Settle", main=4, main_rest=20, pull=0, continuous=200, quality="aerobic"),
+    2: dict(label="Aerobic base", main=6, main_rest=15, pull=2, continuous=600, quality="aerobic"),
+    3: dict(label="Threshold", main=8, main_rest=15, pull=2, continuous=1100, quality="css"),
+    4: dict(label="Distance and speed", main=8, main_rest=15, pull=2, continuous=1400, quality="css", speed=True),
+    5: dict(label="Consolidate", main=8, main_rest=15, pull=2, continuous=1500, quality="css", speed=True),
+}
+
+
+def swim(role, distance, reps=1, stroke="free", rest=0, effort="easy", gear=(), drill=None):
+    return (role, stroke, reps, distance, rest, effort, list(gear), drill)
+
+
+def swim_template(name, phase):
+    p = SWIM_PHASES[phase]
+    if name == "technique":
+        return [swim("warmup", 200, stroke="choice"),
+                swim("drill", 50, 6, "drill", 20, drill="catch-up" if phase % 2 else "six-kick-switch"),
+                swim("main", 50, 4, rest=15),
+                swim("cooldown", 100, stroke="back")]
+    if name == "aerobic":
+        sets = [swim("warmup", 200), swim("drill", 25, 4, "drill", 20, drill="kick-on-side" if phase == 1 else "fingertip-drag"),
+                swim("main", 100, p["main"], rest=p["main_rest"], effort="steady")]
+        if p["pull"]:
+            sets.append(swim("main", 100, p["pull"], "pull", p["main_rest"], "steady", ["pullBuoy"]))
+        return sets + [swim("kick", 25, 4, "kick", 20, gear=["kickboard"]),
+                       swim("cooldown", 100, stroke="breast" if phase >= 3 else "back")]
+    if name == "css":
+        return [swim("warmup", 200), swim("drill", 50, 4, rest=20, effort="steady"),
+                swim("main", 100, p["main"], rest=15, effort="css"), swim("cooldown", 100, stroke="breast")]
+    if name == "speed":
+        return [swim("warmup", 200), swim("drill", 50, 4, rest=20, effort="steady"),
+                swim("main", 25, 10, rest=40, effort="fast"), swim("main", 100, 2, rest=120, effort="steady"),
+                swim("cooldown", 100, stroke="breast")]
+    if name == "short":
+        return [swim("warmup", 100), swim("drill", 25, 4, "drill", 15, drill="catch-up"),
+                swim("main", 25, 4, rest=15, effort="steady"), swim("cooldown", 100)]
+    if name == "long":
+        return [swim("warmup", 200), swim("drill", 50, 4, "drill", 20, drill="snorkel-swim"),
+                swim("main", p["continuous"], effort="steady"), swim("cooldown", 100, stroke="back")]
+    raise KeyError(name)
+
+
+# Which swim follows which lifting routine (SWIMMING.md, "Where the swims go").
+def host_swim(routine, phase):
+    p = SWIM_PHASES[phase]
+    quality = {"Legs for the mountain": p["quality"],
+               "Snowboard power and balance": "speed" if p.get("speed") else p["quality"],
+               "Full body": "aerobic",
+               "Pull strength": "technique", "Push and arms": "technique", "Short: pull and core": "technique",
+               "Short: legs and push": "short"}
+    return quality.get(routine)
+
+
+def swim_routines(phase):
+    p = SWIM_PHASES[phase]
+    return [
+        dict(name="Long swim", detail=f"{p['continuous']} m without stopping", kind="swim", intensity="moderate", minutes=40,
+             place="Commercial gym", group="Swimming", swims=swim_template("long", phase),
+             notes="Swim the main set without stopping, at a pace you could talk at. Stop and rest at the wall if you need to; the watch keeps the distance."),
+        dict(name="Technique swim", detail="drills and easy lengths", kind="swim", intensity="easy", minutes=25,
+             place="Commercial gym", group="Swimming", swims=swim_template("technique", phase)),
+        dict(name="Short swim", detail="400 m that always counts", kind="swim", intensity="easy", minutes=12,
+             place="Commercial gym", group="Swimming", swims=swim_template("short", phase),
+             notes="The swim version of the 12 minute workout."),
+        dict(name="Swim test: 100 m and longest", detail="the week 1 baseline", kind="swim", intensity="hard", minutes=30,
+             place="Commercial gym", group="Swimming", swims=[
+                 swim("warmup", 200), swim("drill", 50, 4, rest=20, effort="steady"),
+                 swim("test", 100, effort="test"), swim("main", 300, effort="easy"), swim("cooldown", 100, stroke="back")],
+             notes="Swim the 100 steady but honest and enter the time. Count strokes on the second length. Rest fully, then swim easy as far as you can without stopping, up to 300 m."),
+        dict(name="Swim test: CSS", detail="a 400 and a 200, timed", kind="swim", intensity="hard", minutes=40,
+             place="Commercial gym", group="Swimming", swims=[
+                 swim("warmup", 300), swim("drill", 50, 4, rest=20, effort="steady"),
+                 swim("test", 400, effort="test"), swim("test", 200, effort="test"), swim("cooldown", 100, stroke="back")],
+             notes="Swim the 400 as fast as you can hold evenly, then rest 5 to 10 minutes, easy, before the 200. Enter both times: the app works out your CSS."),
+    ]
+
+
+SWIM_LABELS = {"warmup": "Warm-up", "drill": "Drills", "main": "Main", "kick": "Kick", "cooldown": "Cool-down", "test": "Test"}
+STROKE_LABELS = {"free": "freestyle", "back": "backstroke", "breast": "breaststroke", "kick": "kick", "pull": "pull",
+                 "drill": "drill", "choice": "any stroke"}
+EFFORT_LABELS = {"easy": "easy", "steady": "steady", "css": "at CSS", "fast": "fast", "test": "for time"}
+DRILL_NAMES = {"kick-on-side": "kick on side", "six-kick-switch": "6-kick switch", "catch-up": "catch-up",
+               "fingertip-drag": "fingertip drag", "snorkel-swim": "snorkel swim", "single-arm": "single arm",
+               "fist-swim": "fist swim", "backstroke-kick": "backstroke kick", "board-kick": "kick with the board",
+               "breaststroke-arms": "breaststroke arms with flutter kick"}
+GEAR_LABELS = {"kickboard": "kickboard", "pullBuoy": "pull buoy", "snorkel": "snorkel", "paddles": "paddles"}
+
+
+def swim_line(sets):
+    parts = []
+    for role, stroke, reps, dist, rest, effort, gear, drill in sets:
+        text = (f"{reps} × {dist}" if reps > 1 else f"{dist}") + f" {STROKE_LABELS[stroke]}"
+        if stroke != "drill":
+            text += f" {EFFORT_LABELS[effort]}"
+        else:
+            text += f" ({DRILL_NAMES.get(drill, drill)})" if drill else ""
+        if gear:
+            text += " with " + " and ".join(GEAR_LABELS[g] for g in gear)
+        if reps > 1 and rest:
+            text += f", {rest} s rest"
+        parts.append(text)
+    metres = sum(s[2] * s[3] for s in sets)
+    return "; ".join(parts) + f". {metres} m."
+
+
 SECONDS = {"Wall sit", "Hollow body hold", "Side plank", "Couch stretch", "Pigeon stretch", "Isometric external rotation hold",
            "Dead hang", "Plank", "Hip flexor stretch"}
 NO_PROGRESSION_BLOCKS = {"warmup", "cooldown"}
@@ -261,7 +375,7 @@ def climb_line(b):
     return f"{minutes}{grade}. {b.get('notes', '')}".strip(". ").strip()
 
 
-def markdown():
+def markdown(phase=1):
     out = ["# Routines", "",
            "Ready-made sessions in the active plan, off the week. Start one from Today with \"Start something else\", "
            "or give it a day in the plan editor. Written by `server/scripts/routines.py`; edit there and run it again.", "",
@@ -290,7 +404,17 @@ def markdown():
             for m, sets, lo, hi, rpe, rest in moves:
                 parts.append(f"{m} {sets} × {amount(m, lo, hi)}" + (f" @ RPE {rpe:g}" if rpe else ""))
             out.append(f"- **{labels[btype]}:** " + "; ".join(parts))
+        if host_swim(r["name"], phase):
+            out.append(f"- **After: pool ({host_swim(r['name'], phase)}):** " + swim_line(swim_template(host_swim(r["name"], phase), phase)))
         out.append("")
+    out += ["## Swimming", "",
+            f"Phase {phase}, {SWIM_PHASES[phase]['label'].lower()} (docs/SWIMMING.md section 7). The lifting routines above carry their "
+            "pool after the lifting; these are for a day you only swim. Run the script with `--phase N` when you pass a phase's exit test.", ""]
+    for r in swim_routines(phase):
+        out += [f"### {r['name']}", f"{r['detail'][0].upper() + r['detail'][1:]}. {r['minutes']} min, {r['place'].lower()}.", ""]
+        if r.get("notes"):
+            out += [r["notes"], ""]
+        out += ["- " + swim_line(r["swims"]), ""]
     return "\n".join(out)
 
 
@@ -350,7 +474,126 @@ def mutations(week_id: str, existing_names: set[str], ids: dict[str, str] | None
     return muts
 
 
+def swim_block_data(session_id, order, swim_set):
+    role, stroke, reps, dist, rest, effort, gear, drill = swim_set
+    return {"sessionId": session_id, "order": order, "type": "swim", "notes": "", "targetGrade": None, "targetMinutes": None,
+            "edgeMm": None, "grip": None, "loadLb": None, "hangSeconds": None, "restSeconds": rest, "reps": reps, "sets": None,
+            "setRestSeconds": None, "circuit": None, "swimRole": role, "swimStroke": stroke, "swimDistanceM": dist,
+            "swimEffort": effort, "swimGear": gear, "swimDrill": drill}
+
+
+def swim_mutations(week_id: str, phase: int, revs: dict[str, int] | None = None, live: set[str] | None = None):
+    """Adds swims and nothing else: pool blocks at the end of the lifting routines (order 100 on,
+    after anything already there) and the swim-only routines. Existing sessions keep their day,
+    blocks and edits. Running it again at another phase rewrites only these swim blocks; a host
+    whose new swim is shorter has its extra old blocks removed. `revs` is the server's current
+    rev for each record by id (from GET /api/sync, removed ones too), sent as baseRev so updates
+    apply; `live` is the ids not removed, and defaults to every id in `revs`."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    muts = []
+    revs = revs or {}
+    live = set(revs) if live is None else live
+
+    def put(entity, rid, data, deleted=None):
+        m = {"mutationId": f"swims|{entity}|{rid}|{now}", "entity": entity, "id": rid, "updatedAt": now,
+             "data": {**data, "updatedAt": now, "deletedAt": deleted}}
+        if rid in revs:
+            m["baseRev"] = revs[rid]
+        muts.append(m)
+
+    def remove_extra(sid, key, count):
+        # Blocks past the new swim's length from an earlier run.
+        i = count
+        while stable_id(f"{key}|swim|{i}") in live:
+            put("plannedBlocks", stable_id(f"{key}|swim|{i}"), swim_block_data(sid, 100 + i, swim("main", 0)), deleted=now)
+            i += 1
+
+    for r in ROUTINES:
+        kind = host_swim(r["name"], phase)
+        if not kind:
+            continue
+        sid = stable_id(f"routine|{r['name'].lower()}")
+        key = f"routine|{r['name'].lower()}"
+        sets = swim_template(kind, phase)
+        for i, st in enumerate(sets):
+            put("plannedBlocks", stable_id(f"{key}|swim|{i}"), swim_block_data(sid, 100 + i, st))
+        remove_extra(sid, key, len(sets))
+
+    for i, r in enumerate(swim_routines(phase)):
+        key = f"routine|{r['name'].lower()}"
+        sid = stable_id(key)
+        put("plannedSessions", sid, {
+            "weekId": week_id, "dayOffset": None, "order": 200 + i, "name": r["name"], "detail": r["detail"],
+            "kind": "swim", "intensity": r["intensity"], "priority": 2, "estimatedMinutes": r["minutes"],
+            "stressesShoulder": False, "stressesFingers": False, "place": r["place"], "notes": r.get("notes", "")})
+        for bi, st in enumerate(r["swims"]):
+            put("plannedBlocks", stable_id(f"{key}|swim|{bi}"), swim_block_data(sid, bi, st))
+        remove_extra(sid, key, len(r["swims"]))
+    return muts
+
+
+def write_swims(server: str, token: str, phase: int, dry_run: bool):
+    """Reads every planned session and block from the server, finds the active plan's first
+    template week, and posts the swim mutations with the current revs. Run on the server
+    itself (server http://127.0.0.1:8787, token DEVICE_TOKEN)."""
+    import urllib.request
+
+    def call(path, body=None):
+        req = urllib.request.Request(server + path, data=json.dumps(body).encode() if body else None,
+                                     headers={"Authorization": f"Bearer {token}", "content-type": "application/json"})
+        with urllib.request.urlopen(req) as r:
+            return json.load(r)
+
+    records, since = [], 0
+    while True:
+        page = call(f"/api/sync?since={since}")
+        records += page["records"]
+        since = page["cursor"]
+        if not page["more"]:
+            break
+    live = {}
+    for r in records:
+        live[(r["entity"], r["id"])] = r
+    revs = {rid: r["rev"] for (e, rid), r in live.items() if e in ("plannedBlocks", "plannedSessions")}
+    live = {k: r for k, r in live.items() if not r.get("deletedAt")}
+    live_ids = {rid for (e, rid) in live if e in ("plannedBlocks", "plannedSessions")}
+    hosts = [r["name"] for r in ROUTINES if host_swim(r["name"], phase)]
+    missing = [n for n in hosts if stable_id(f"routine|{n.lower()}") not in live_ids]
+    if missing:
+        sys.exit(f"These routines are not on the server: {', '.join(missing)}.")
+    # The swim routines go in the same week as the lifting routines.
+    week_id = live[("plannedSessions", stable_id(f"routine|{hosts[0].lower()}"))]["data"]["weekId"]
+    week = live.get(("planWeeks", week_id))
+    plan = week and live.get(("plans", week["data"]["planId"]))
+    if not plan or not plan["data"].get("isActive"):
+        sys.exit("The routines' week is not in the active plan.")
+    muts = swim_mutations(week_id, phase, revs, live_ids)
+    print(f"Plan {plan['data'].get('name')}, week {week_id}: {len(muts)} changes for phase {phase}.")
+    if dry_run:
+        return
+    results = call("/api/sync", {"mutations": muts})["results"]
+    statuses = {}
+    for r in results:
+        statuses[r["status"]] = statuses.get(r["status"], 0) + 1
+    print(statuses)
+
+
+def phase_arg(default=1):
+    if "--phase" in sys.argv:
+        return int(sys.argv[sys.argv.index("--phase") + 1])
+    return default
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--write-swims":
+        import os
+        write_swims(os.environ.get("CHALK_SERVER", "http://127.0.0.1:8787"), os.environ["CHALK_TOKEN"], phase_arg(),
+                    dry_run="--dry-run" in sys.argv)
+        sys.exit(0)
+    if len(sys.argv) >= 3 and sys.argv[1] == "--swim-mutations":
+        revs = json.loads(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else {}
+        print(json.dumps({"mutations": swim_mutations(sys.argv[2], phase_arg(), revs)}))
+        sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "--mutations":
         ids = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}
         if isinstance(ids, list):
@@ -358,5 +601,5 @@ if __name__ == "__main__":
         print(json.dumps({"mutations": mutations(sys.argv[2], set(ids), {k: v for k, v in ids.items() if v})}))
     else:
         path = Path(__file__).resolve().parents[2] / "docs" / "ROUTINES.md"
-        path.write_text(markdown() + "\n")
+        path.write_text(markdown(phase_arg()) + "\n")
         print(f"wrote {path}")

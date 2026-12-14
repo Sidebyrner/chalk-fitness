@@ -221,7 +221,7 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] S2: schema version 7 (`BlockType.swim`, swim fields on `PlannedBlock`, `SwimLog`, `SessionKind.swim`), a `swim` colour token, sync, server, `upsert_session` and `log_workout` swims, `get_swim_summary`, dedup claims one activity per sport family, shared swim vectors
 - [x] S3: "After: pool" checklist with "Done as planned", the swim edit sheet, quick entry, "Start something else → Swim", the Live Activity line, swims in History on iPhone and Mac (Mac builds; not yet seen on screen)
 - [x] S4: W rules on Today with "what changed and why" and undo; swim trends (metres a week, longest continuous, CSS, 100 m) (Mac Trends builds; not yet seen on screen)
-- [ ] S5: write the swim library with `routines.py` and add swim blocks to the lifting routines
+- [x] S5: write the swim library with `routines.py` and add swim blocks to the lifting routines (phase 1 written 14 December 2026; `server/README.md` "Swims in the plan")
 - [ ] See one swim after a leg day on a device, with the Garmin and Whoop swim merged into that log and counted once
 - [ ] Run the week 10 CSS test and see it in Trends
 

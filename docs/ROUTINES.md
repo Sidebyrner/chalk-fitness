@@ -18,6 +18,7 @@ Weighted pull-ups and rows. 55 min, commercial gym.
 - **Accessory:** One-arm dumbbell row 3 × 8 to 10 @ RPE 8; Hammer curl 3 × 8 to 12 @ RPE 8; Hanging knee raise 3 × 10 to 12
 - **Shoulder:** Face pull 3 × 12 to 15; Cable external rotation 2 × 12 to 15
 - **Mobility:** Thoracic opener 2 × 8 to 10; Shoulder pass-through 2 × 10 to 12
+- **After: pool (technique):** 200 any stroke easy; 6 × 50 drill (catch-up), 20 s rest; 4 × 50 freestyle easy, 15 s rest; 100 backstroke easy. 800 m.
 
 ### Push and arms
 Shoulder-safe pressing. 50 min, commercial gym.
@@ -27,6 +28,7 @@ Shoulder-safe pressing. 50 min, commercial gym.
 - **Accessory:** Incline dumbbell press 3 × 8 to 10 @ RPE 8; Cable lateral raise 3 × 12 to 15; Triceps pushdown 3 × 10 to 12; Barbell curl 3 × 8 to 10 @ RPE 8
 - **Shoulder:** Prone Y raise 2 × 10 to 12; Side-lying external rotation 2 × 12 to 15
 - **Mobility:** Thoracic opener 2 × 8 to 10; Wall slide 2 × 10 to 12
+- **After: pool (technique):** 200 any stroke easy; 6 × 50 drill (catch-up), 20 s rest; 4 × 50 freestyle easy, 15 s rest; 100 backstroke easy. 800 m.
 
 ### Legs for the mountain
 Strength for long runs. 55 min, commercial gym.
@@ -38,6 +40,7 @@ Lower the squats over three seconds: that slow way down is what carving asks of 
 - **Accessory:** Lateral lunge 3 × 8 to 10 @ RPE 8; Bulgarian split squat 3 × 8 to 10 @ RPE 8; Wall sit 3 × 40 to 60 s; Pallof press 3 × 10 to 12
 - **Shoulder:** Band pull-apart 2 × 15 to 20
 - **Mobility:** Couch stretch 2 × 45 to 60 s; Pigeon stretch 2 × 45 to 60 s
+- **After: pool (aerobic):** 200 freestyle easy; 4 × 25 drill (kick on side), 20 s rest; 4 × 100 freestyle steady, 20 s rest; 4 × 25 kick easy with kickboard, 20 s rest; 100 backstroke easy. 900 m.
 
 ### Full body
 Hinge, pull, press, lunge. 50 min, commercial gym.
@@ -46,6 +49,7 @@ Hinge, pull, press, lunge. 50 min, commercial gym.
 - **Accessory:** Neutral-grip dumbbell press 3 × 6 to 8 @ RPE 8.5; Reverse lunge 3 × 8 to 10 @ RPE 8; Seated cable row 3 × 8 to 10 @ RPE 8; Ab wheel rollout 3 × 8 to 10
 - **Shoulder:** Face pull 3 × 12 to 15
 - **Mobility:** World's greatest stretch 2 × 5
+- **After: pool (aerobic):** 200 freestyle easy; 4 × 25 drill (kick on side), 20 s rest; 4 × 100 freestyle steady, 20 s rest; 4 × 25 kick easy with kickboard, 20 s rest; 100 backstroke easy. 900 m.
 
 ### Snowboard power and balance
 Single-leg, lateral, rotation. 45 min, commercial gym.
@@ -55,6 +59,7 @@ Single-leg, lateral, rotation. 45 min, commercial gym.
 - **Accessory:** Step-up 3 × 8 to 10 @ RPE 8; Single-leg Romanian deadlift 3 × 8 to 10 @ RPE 8; Cable woodchop 3 × 10 to 12; Side plank 2 × 30 to 45 s
 - **Shoulder:** Band external rotation 2 × 12 to 15
 - **Mobility:** Couch stretch 2 × 45 to 60 s; 90/90 hip switch 2 × 8
+- **After: pool (aerobic):** 200 freestyle easy; 4 × 25 drill (kick on side), 20 s rest; 4 × 100 freestyle steady, 20 s rest; 4 × 25 kick easy with kickboard, 20 s rest; 100 backstroke easy. 900 m.
 
 ## Short gym, 25 to 30 minutes
 
@@ -64,6 +69,7 @@ For a tight shift day. 25 min, commercial gym.
 - **Main:** Weighted pull-up 3 × 4 to 6 @ RPE 8.5; Chest-supported row 3 × 6 to 8 @ RPE 8.5
 - **Accessory:** Hanging knee raise 2 × 10 to 12
 - **Shoulder:** Face pull 2 × 12 to 15
+- **After: pool (technique):** 200 any stroke easy; 6 × 50 drill (catch-up), 20 s rest; 4 × 50 freestyle easy, 15 s rest; 100 backstroke easy. 800 m.
 
 ### Short: legs and push
 For a tight shift day. 30 min, commercial gym.
@@ -72,6 +78,7 @@ For a tight shift day. 30 min, commercial gym.
 - **Accessory:** Bulgarian split squat 2 × 8 to 10 @ RPE 8
 - **Shoulder:** Cable external rotation 2 × 12 to 15
 - **Mobility:** Couch stretch 1 × 60 s
+- **After: pool (short):** 100 freestyle easy; 4 × 25 drill (catch-up), 15 s rest; 4 × 25 freestyle steady, 15 s rest; 100 freestyle easy. 400 m.
 
 ## After climbing, 15 to 20 minutes
 
@@ -168,4 +175,41 @@ Finger strength endurance, short. 30 min, climbing gym.
 Climb what you like and log it. 90 min, climbing gym.
 
 - **Open climbing:** 90 min. Climb what you like. Log each climb as you finish it
+
+## Swimming
+
+Phase 1, settle (docs/SWIMMING.md section 7). The lifting routines above carry their pool after the lifting; these are for a day you only swim. Run the script with `--phase N` when you pass a phase's exit test.
+
+### Long swim
+200 m without stopping. 40 min, commercial gym.
+
+Swim the main set without stopping, at a pace you could talk at. Stop and rest at the wall if you need to; the watch keeps the distance.
+
+- 200 freestyle easy; 4 × 50 drill (snorkel swim), 20 s rest; 200 freestyle steady; 100 backstroke easy. 700 m.
+
+### Technique swim
+Drills and easy lengths. 25 min, commercial gym.
+
+- 200 any stroke easy; 6 × 50 drill (catch-up), 20 s rest; 4 × 50 freestyle easy, 15 s rest; 100 backstroke easy. 800 m.
+
+### Short swim
+400 m that always counts. 12 min, commercial gym.
+
+The swim version of the 12 minute workout.
+
+- 100 freestyle easy; 4 × 25 drill (catch-up), 15 s rest; 4 × 25 freestyle steady, 15 s rest; 100 freestyle easy. 400 m.
+
+### Swim test: 100 m and longest
+The week 1 baseline. 30 min, commercial gym.
+
+Swim the 100 steady but honest and enter the time. Count strokes on the second length. Rest fully, then swim easy as far as you can without stopping, up to 300 m.
+
+- 200 freestyle easy; 4 × 50 freestyle steady, 20 s rest; 100 freestyle for time; 300 freestyle easy; 100 backstroke easy. 900 m.
+
+### Swim test: CSS
+A 400 and a 200, timed. 40 min, commercial gym.
+
+Swim the 400 as fast as you can hold evenly, then rest 5 to 10 minutes, easy, before the 200. Enter both times: the app works out your CSS.
+
+- 300 freestyle easy; 4 × 50 freestyle steady, 20 s rest; 400 freestyle for time; 200 freestyle for time; 100 backstroke easy. 1200 m.
 

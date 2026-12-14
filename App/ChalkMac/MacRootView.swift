@@ -28,6 +28,9 @@ enum MacSection: String, CaseIterable, Identifiable {
         case .trends: "chart.xyaxis.line"
         }
     }
+
+    /// ⌘1 to ⌘6, in sidebar order (MacCommands).
+    var shortcut: String { "⌘\((Self.allCases.firstIndex(of: self) ?? 0) + 1)" }
 }
 
 /// Sidebar and a wide content area. Syncs on open, every five minutes while the window
@@ -43,12 +46,16 @@ struct MacRootView: View {
         NavigationSplitView {
             List(selection: Binding<MacSection?>(get: { section }, set: { if let s = $0 { section = s } })) {
                 ForEach(MacSection.allCases) { item in
-                    Label(item.title, systemImage: item.icon).tag(item)
+                    Label(item.title, systemImage: item.icon)
+                        .font(.body.weight(section == item ? .semibold : .regular))
+                        .help("\(item.title) (\(item.shortcut))")
+                        .tag(item)
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
-            .safeAreaInset(edge: .bottom) { syncStatus }
+            .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 250)
+            .safeAreaInset(edge: .top, spacing: 0) { SidebarWordmark() }
+            .safeAreaInset(edge: .bottom, spacing: 0) { SyncStatusLine(sync: sync) }
         } detail: {
             Group {
                 switch section {
@@ -68,6 +75,7 @@ struct MacRootView: View {
                     Task { await sync.sync() }
                 } label: {
                     Label("Sync Now", systemImage: "arrow.triangle.2.circlepath")
+                        .symbolEffect(.rotate, options: .repeating, isActive: sync.phase == .syncing)
                 }
                 .disabled(sync.phase == .syncing || !sync.isConfigured)
                 .help("Sync with your home server (⌘R)")
@@ -92,25 +100,6 @@ struct MacRootView: View {
             if phase == .active { Task { await sync.sync() } }
         }
     }
-
-    @ViewBuilder private var syncStatus: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if !sync.isConfigured {
-                Text("Not connected. Add your server in Settings (⌘,).")
-            } else if sync.phase == .syncing {
-                Text("Syncing…")
-            } else if let error = sync.lastError {
-                Text(error).foregroundStyle(Color.bad)
-            } else if let at = sync.lastSyncAt {
-                (Text("Synced ") + Text(at, style: .relative) + Text(" ago"))
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(Color.mute)
-        .lineLimit(3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-    }
 }
 
 
@@ -127,15 +116,13 @@ struct MacMovesView: View {
                     MovesView(showsCancel: false, onSelect: { selected = $0 }, selectedId: selected)
                 }
                 .frame(width: listWidth)
-                Divider()
+                Rectangle().fill(Color.line).frame(width: 1)
                 NavigationStack {
                     if let id = selected, let exercise = exercises.first(where: { $0.id == id }) {
                         MoveDetailView(exercise: exercise).id(id)
                     } else {
-                        ContentUnavailableView("Choose a move", systemImage: "figure.strengthtraining.traditional",
-                                               description: Text("Pick a move on the left to see how it's done."))
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .screenBackground()
+                        MacEmptyState(title: "Choose a move", symbol: "figure.strengthtraining.traditional",
+                                      message: "Pick a move on the left to see how it's done.")
                     }
                 }
                 .frame(width: max(0, geo.size.width - listWidth - 1))

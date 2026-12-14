@@ -4,6 +4,7 @@ import ChalkKit
 
 /// The weekly scorecard: planned against done, the four consistency measures,
 /// every change the engine made and why, and records set (CLAUDE.md §6.5).
+/// The week itself is the hero: its sentence, a chalk tally and the seven days, on stone.
 struct WeekView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \WorkoutLog.startedAt, order: .reverse) private var logs: [WorkoutLog]
@@ -26,19 +27,36 @@ struct WeekView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
+                        .entrance(0)
+                    hero
+                        .padding(.top, 10)
+                        .entrance(1)
                     if !isEmptySoFar {
-                        tiles.padding(.top, 18)
+                        figures
+                            .padding(.top, 26)
+                            .entrance(2)
                     }
-                    SectionTitle(text: "Planned and done")
-                    plannedAndDone
-                    otherSports
-                    changes
-                    records
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionTitle(text: "Planned and done")
+                        plannedAndDone
+                    }
+                    .entrance(3)
+                    VStack(alignment: .leading, spacing: 0) {
+                        otherSports
+                        changes
+                        records
+                    }
+                    .entrance(4)
                 }
                 .padding(.horizontal, Metrics.margin)
-                .padding(.vertical, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+                // A readable column on the Mac and iPad; no effect on a phone.
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
             }
             .screenBackground()
+            .sensoryFeedback(.selection, trigger: offset)
             #if os(macOS)
             .navigationTitle("Week")
             #endif
@@ -53,32 +71,94 @@ struct WeekView: View {
         return Stats(store: store).week(containing: anchor)
     }
 
+    /// The dates of the week, and the way to the weeks before.
     private var header: some View {
-        let s = score
         let lastDay = calendar.date(byAdding: .day, value: 6, to: start) ?? start
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("\(start.formatted(.dateTime.day().month(.wide))) to \(lastDay.formatted(.dateTime.day().month(.wide)))")
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                Spacer()
-                Button { offset -= 1 } label: { Image(systemName: "chevron.left") }
-                    .frame(width: 44, height: 44)
-                    .accessibilityLabel("Previous week")
-                Button { offset += 1 } label: { Image(systemName: "chevron.right") }
-                    .frame(width: 44, height: 44)
+        return HStack(alignment: .center, spacing: 8) {
+            Eyebrow(text: "\(start.formatted(.dateTime.day().month(.wide))) to \(lastDay.formatted(.dateTime.day().month(.wide)))")
+                .contentTransition(.opacity)
+            Spacer(minLength: 8)
+            HStack(spacing: 2) {
+                weekButton("chevron.left", label: "Previous week") { offset -= 1 }
+                weekButton("chevron.right", label: "Next week") { offset += 1 }
                     .disabled(isCurrent)
-                    .accessibilityLabel("Next week")
-            }
-            ScreenTitle(text: title(s))
-            Text(subtitle(s))
-                .font(.subheadline).foregroundStyle(Color.mute)
-                .padding(.top, 6)
-            if !isEmptySoFar, let line = comparison(s) {
-                Text(line)
-                    .font(.subheadline).foregroundStyle(Color.mute)
-                    .padding(.top, 4)
             }
         }
+    }
+
+    private func weekButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(Motion.snappy, action)
+        } label: {
+            Image(systemName: symbol)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Color.ink)
+                .frame(width: 36, height: 36)
+                .background(Color.tint, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .accessibilityLabel(label)
+        .modifier(DisabledFade())
+    }
+
+    // MARK: Hero
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The week on stone: the sentence, the tally beside what it means, and the seven days.
+    private var hero: some View {
+        let s = score
+        let tallyAndWords = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 20))
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(title(s))
+                .font(.heroTitle)
+                .tracking(-0.8)
+                .foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.opacity)
+                .accessibilityAddTraits(.isHeader)
+
+            tallyAndWords {
+                if s.target > 0 || s.done > 0 {
+                    ChalkTally(done: s.done, target: s.target, color: .ink, ghost: Color.mute.opacity(0.32),
+                               height: 58, lineWidth: 5)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(subtitle(s))
+                        .font(.subheadline)
+                        .foregroundStyle(Color.ink.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !isEmptySoFar, let line = comparison(s) {
+                        Text(line)
+                            .font(.footnote)
+                            .foregroundStyle(Color.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.top, 18)
+
+            WeekStrip(days: WeekStrip.days(store: store, scheduled: scheduledAll, now: anchor),
+                      today: calendar.startOfDay(for: .now))
+                .padding(.top, 24)
+        }
+        .stone(glow: heroGlow(s))
+    }
+
+    /// Green-lit once the week's target is met; otherwise the colour of what the week mostly holds.
+    private func heroGlow(_ s: Consistency.WeekScore) -> Color {
+        if s.metTarget { return Glow.climb.mix(with: Color.good, by: 0.5) }
+        let kinds = WeekMath.days(ofWeekStarting: start, calendar: calendar).compactMap { day in
+            scheduledAll.first { $0.date == day && $0.deletedAt == nil }
+                .flatMap { store.plannedSession($0.plannedSessionId)?.kind }
+        }
+        let common = kinds.max { a, b in kinds.filter { $0 == a }.count < kinds.filter { $0 == b }.count }
+        return common?.glow ?? Glow.rest
     }
 
     /// The week against the one before, in plain numbers: part of the review a finished
@@ -141,16 +221,16 @@ struct WeekView: View {
         return parts.isEmpty ? (isCurrent ? "Nothing more planned this week." : "Every planned session done.") : parts.joined(separator: " ")
     }
 
-    // MARK: Tiles
+    // MARK: Figures
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    private var tiles: some View {
+    /// The four measures as big numerals with small labels, no boxes.
+    private var figures: some View {
         let s = score
         let columns = typeSize.isAccessibilitySize ? 2 : 4
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns), alignment: .leading, spacing: 14) {
-            StatTile(value: "\(s.done)", suffix: " / \(s.target)", label: "Done")
-            StatTile(value: "\(Int((s.adherence * 100).rounded()))%", suffix: nil,
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns),
+                         alignment: .leading, spacing: 18) {
+            StatTile(value: "\(s.done)", suffix: " of \(s.target)", label: "Done")
+            StatTile(value: "\(Int((s.adherence * 100).rounded()))", suffix: "%",
                      label: s.target == s.planned ? "Of the plan" : "Of the eased plan")
             StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes")
             if isCurrent {
@@ -168,35 +248,58 @@ struct WeekView: View {
         let today = calendar.startOfDay(for: .now)
         return VStack(spacing: 0) {
             ForEach(Array(days.enumerated()), id: \.offset) { i, day in
-                if i > 0 { Divider().overlay(Color.line) }
-                let planned = scheduledAll.filter { $0.date == day && $0.deletedAt == nil }
-                let done = logs.filter { $0.deletedAt == nil && $0.endedAt != nil && calendar.isDate($0.startedAt, inSameDayAs: day) }
-                let other = weekImported.filter { calendar.isDate($0.startAt, inSameDayAs: day) }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(day.formatted(.dateTime.weekday(.abbreviated)))
-                        .font(.subheadline.weight(.bold))
-                        // Never broken over two lines; at large sizes the row just gets wider.
-                        .fixedSize()
-                        .frame(minWidth: 40, alignment: .leading)
-                        .overlay(alignment: .leading) {
-                            if let kind = planned.compactMap({ store.plannedSession($0.plannedSessionId)?.kind }).first {
-                                KindMark(kind: kind, height: 16).offset(x: -10)
-                            }
-                        }
-                    Text(plannedText(planned))
-                        .font(.subheadline).foregroundStyle(Color.mute)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(doneText(done, other: other, planned: planned, isFuture: day > today))
-                        .font(.subheadline.weight(done.isEmpty && other.isEmpty ? .regular : .semibold))
-                        .foregroundStyle(done.isEmpty && other.isEmpty ? Color.mute : Color.good)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
+                if i > 0 { WeekHairline(inset: typeSize.isAccessibilitySize ? 0 : 76) }
+                dayRow(day, today: today)
             }
         }
-        .card()
+        .ruled()
+    }
+
+    /// A day: its date in numerals, a bar in the kind's colour, what was planned and what
+    /// happened, and a chalk tick once something counted.
+    private func dayRow(_ day: Date, today: Date) -> some View {
+        let planned = scheduledAll.filter { $0.date == day && $0.deletedAt == nil }
+        let done = logs.filter { $0.deletedAt == nil && $0.endedAt != nil && calendar.isDate($0.startedAt, inSameDayAs: day) }
+        let other = weekImported.filter { calendar.isDate($0.startAt, inSameDayAs: day) }
+        let kind = planned.compactMap { store.plannedSession($0.plannedSessionId)?.kind }.first
+        let counted = !done.isEmpty || !other.isEmpty
+        let status = doneText(done, other: other, planned: planned, isFuture: day > today)
+        let isToday = day == today
+        return HStack(alignment: .center, spacing: 14) {
+            VStack(spacing: 0) {
+                Text(isToday ? "Today" : day.formatted(.dateTime.weekday(.abbreviated)))
+                    .font(.caption.weight(isToday ? .bold : .semibold))
+                    .foregroundStyle(isToday ? Color.ink : Color.mute)
+                Text(day.formatted(.dateTime.day()))
+                    .font(.numerals(26, relativeTo: .title2).monospacedDigit())
+                    .foregroundStyle(day > today ? Color.ink.opacity(0.55) : Color.ink)
+            }
+            // Never broken over two lines; at large sizes the column just gets wider.
+            .fixedSize()
+            .frame(minWidth: 44)
+            Group {
+                if let kind { KindMark(kind: kind, height: 34) }
+                else { Capsule().fill(Color.line).frame(width: 4, height: 34) }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(plannedText(planned))
+                    .font(.body.weight(kind == nil ? .regular : .semibold))
+                    .foregroundStyle(kind == nil ? Color.mute : Color.ink)
+                if !status.isEmpty {
+                    Text(status)
+                        .font(.footnote.weight(counted ? .semibold : .regular))
+                        .foregroundStyle(counted ? Color.good : Color.mute)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if counted {
+                DrawnTick(color: .good)
+            }
+        }
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .combine)
     }
 
     private func plannedText(_ planned: [ScheduledSession]) -> String {
@@ -239,25 +342,32 @@ struct WeekView: View {
             SectionTitle(text: "Other sports")
             VStack(spacing: 0) {
                 ForEach(Array(week.enumerated()), id: \.element.id) { i, activity in
-                    if i > 0 { Divider().overlay(Color.line) }
+                    if i > 0 { WeekHairline(inset: 58) }
                     ActivityRow(activity: activity)
                 }
                 ForEach(Array(pending.enumerated()), id: \.element.id) { i, item in
-                    if i > 0 || !week.isEmpty { Divider().overlay(Color.line) }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("\(item.name), \(Format.minutes(item.minutes))").font(.subheadline.weight(.semibold))
-                        Text("\(item.startAt.formatted(.dateTime.weekday(.wide))), from Apple Health. Merges with Strava and Whoop on the next sync.")
-                            .font(.caption).foregroundStyle(Color.mute)
+                    if i > 0 || !week.isEmpty { WeekHairline(inset: 58) }
+                    HStack(alignment: .top, spacing: 14) {
+                        SportTile(sport: item.sport)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(item.name), \(Format.minutes(item.minutes))")
+                                .font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                            Text("\(item.startAt.formatted(.dateTime.weekday(.wide))), from Apple Health. Merges with Strava and Whoop on the next sync.")
+                                .font(.footnote).foregroundStyle(Color.mute)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 12)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .ruled()
             if !week.isEmpty {
                 Text("These count toward your days, minutes and streak. Switch one off to leave it out.")
                     .font(.footnote).foregroundStyle(Color.mute)
-                    .padding(.top, 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 10)
             }
         }
     }
@@ -270,24 +380,31 @@ struct WeekView: View {
             SectionTitle(text: "What changed, and why")
             VStack(spacing: 0) {
                 ForEach(Array(weekEvents.enumerated()), id: \.element.id) { i, event in
-                    if i > 0 { Divider().overlay(Color.line) }
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
+                    if i > 0 { WeekHairline(inset: 15) }
+                    HStack(alignment: .top, spacing: 12) {
+                        Capsule()
+                            .fill(event.isActive ? Color.ink.opacity(0.7) : Color.line)
+                            .frame(width: 3)
+                            .padding(.vertical, 3)
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(event.message)
                                 .font(.subheadline)
                                 .foregroundStyle(event.isActive ? Color.ink : Color.mute)
                                 .strikethrough(!event.isActive)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text("\(event.createdAt.formatted(.dateTime.weekday(.wide))), rule \(event.ruleId)\(event.isActive ? "" : ", undone")")
                                 .font(.caption).foregroundStyle(Color.mute)
                         }
-                        Spacer(minLength: 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if event.isActive && isCurrent {
-                            Button("Undo") { Adapter(store: store).undo(event) }
-                                .font(.subheadline.weight(.semibold))
-                                .frame(minHeight: 44)
+                            Button("Undo") {
+                                withAnimation(Motion.snappy) { Adapter(store: store).undo(event) }
+                            }
+                            .buttonStyle(.textLink)
                         }
                     }
-                    .padding(.vertical, 8)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 12)
                 }
             }
             .ruled()
@@ -296,21 +413,44 @@ struct WeekView: View {
 
     // MARK: Records
 
+    private struct WeekRecord {
+        let title: String
+        let value: String
+        let detail: String?
+        /// The whole record as one sentence, for VoiceOver and ordering.
+        let spoken: String
+    }
+
     @ViewBuilder private var records: some View {
         let found = weekRecords()
         if !found.isEmpty {
             SectionTitle(text: "Records")
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(found.enumerated()), id: \.offset) { i, line in
-                    if i > 0 { Divider().overlay(Color.line) }
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                ForEach(Array(found.enumerated()), id: \.offset) { i, record in
+                    if i > 0 { WeekHairline(inset: 58) }
+                    HStack(alignment: .center, spacing: 14) {
                         Image(systemName: "arrow.up.right")
-                            .font(.caption.weight(.bold))
+                            .font(.headline.weight(.bold))
                             .foregroundStyle(Color.accentText)
-                            .accessibilityHidden(true)
-                        Text(line).font(.subheadline).foregroundStyle(Color.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Color.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(record.title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                            if let detail = record.detail {
+                                Text(detail).font(.footnote).foregroundStyle(Color.mute)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(record.value)
+                            .font(.numerals(28, relativeTo: .title2).monospacedDigit())
+                            .foregroundStyle(Color.ink)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                     }
-                    .padding(.vertical, 9)
+                    .padding(.vertical, 12)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(record.spoken)
                 }
             }
             .ruled()
@@ -319,10 +459,10 @@ struct WeekView: View {
 
     /// Lifting rep records, hardest sends and heaviest completed hangs, each
     /// against everything logged before this week.
-    private func weekRecords() -> [String] {
+    private func weekRecords() -> [WeekRecord] {
         let all = store.all(SetLog.self).filter { $0.deletedAt == nil && !$0.isWarmup }
         let liveLogs = Set(logs.filter { $0.deletedAt == nil }.map(\.id))
-        var lines: [String] = []
+        var found: [WeekRecord] = []
 
         let thisWeek = all.filter { liveLogs.contains($0.workoutLogId) && $0.loggedAt >= start && $0.loggedAt < end }
         for (exerciseId, sets) in Dictionary(grouping: thisWeek, by: \.exerciseId) {
@@ -331,7 +471,10 @@ struct WeekView: View {
             let best = sets.filter { Records.isRepRecord($0.asLogged, history: before) }
                 .max { Records.estimatedOneRepMax(weight: $0.weightLb, reps: $0.reps) < Records.estimatedOneRepMax(weight: $1.weightLb, reps: $1.reps) }
             if let best {
-                lines.append("\(exercise.name): \(best.reps) at \(Format.load(best.weightLb, bodyweight: exercise.isBodyweight).lowercased()).")
+                let load = Format.load(best.weightLb, bodyweight: exercise.isBodyweight).lowercased()
+                found.append(WeekRecord(title: exercise.name, value: load,
+                                        detail: "\(best.reps) rep\(best.reps == 1 ? "" : "s")",
+                                        spoken: "\(exercise.name): \(best.reps) at \(load)."))
             }
         }
 
@@ -341,7 +484,10 @@ struct WeekView: View {
             let weekBest = mine.filter { $0.loggedAt >= start && $0.loggedAt < end && $0.sent }.max { $0.gradeIndex < $1.gradeIndex }
             let previous = Records.hardestSend(mine.filter { $0.loggedAt < start }.map { ($0.gradeIndex, $0.sent) })
             if let weekBest, let previous, weekBest.gradeIndex > previous {
-                lines.append("Hardest \(system == .vScale ? "boulder" : "route") yet: \(weekBest.gradeLabel), \(weekBest.sendStyle.label.lowercased()).")
+                let title = "Hardest \(system == .vScale ? "boulder" : "route") yet"
+                found.append(WeekRecord(title: title, value: weekBest.gradeLabel,
+                                        detail: weekBest.sendStyle.label,
+                                        spoken: "\(title): \(weekBest.gradeLabel), \(weekBest.sendStyle.label.lowercased())."))
             }
         }
 
@@ -350,33 +496,108 @@ struct WeekView: View {
         if let weekHang {
             let previous = hangs.filter { $0.loggedAt < start && $0.edgeMm == weekHang.edgeMm && $0.gripRaw == weekHang.gripRaw }.map(\.loadLb).max()
             if previous.map({ weekHang.loadLb > $0 }) ?? false {
-                lines.append("Heaviest full hang on \(weekHang.edgeMm) mm: \(Format.load(weekHang.loadLb, bodyweight: true).lowercased()).")
+                let load = Format.load(weekHang.loadLb, bodyweight: true).lowercased()
+                let title = "Heaviest full hang on \(weekHang.edgeMm) mm"
+                found.append(WeekRecord(title: title, value: load, detail: nil, spoken: "\(title): \(load)."))
             }
         }
-        return lines.sorted()
+        return found.sorted { $0.spoken < $1.spoken }
     }
 }
 
+// MARK: - Pieces
+
+/// A hairline between ruled rows, inset to where the text starts.
+private struct WeekHairline: View {
+    var inset: CGFloat
+    var body: some View {
+        Rectangle().fill(Color.line).frame(height: 1).padding(.leading, inset)
+    }
+}
+
+/// Dims a control while it's disabled.
+private struct DisabledFade: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View {
+        content.opacity(isEnabled ? 1 : 0.35)
+    }
+}
+
+/// A chalk tick that draws itself in when its row appears.
+private struct DrawnTick: View {
+    var color: Color
+    @State private var on = false
+
+    var body: some View {
+        ChalkTick(on: on, color: color, size: 26, lineWidth: 3.5)
+            .onAppear { on = true }
+    }
+}
+
+/// One of the week's measures: a big numeral with a small label under it, no box.
 struct StatTile: View {
     let value: String
     let suffix: String?
     let label: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            (Text(value).font(.display(30, relativeTo: .title).monospacedDigit())
-             + Text(suffix ?? "").font(.display(17, relativeTo: .headline).monospacedDigit()).foregroundColor(.mute))
-                .foregroundStyle(Color.ink)
+        VStack(alignment: .leading, spacing: 2) {
+            (Text(value).font(.numerals(40, relativeTo: .largeTitle).monospacedDigit()).foregroundColor(.ink)
+             + Text(suffix ?? "").font(.displayMedium(17, relativeTo: .headline).monospacedDigit()).foregroundColor(.mute))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
-            Text(label).font(.footnote).foregroundStyle(Color.mute)
+                .contentTransition(.numericText())
+            Text(label)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Color.mute)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .padding(.leading, 10)
-        .overlay(alignment: .leading) { Capsule().fill(Color.line).frame(width: 2) }
         .accessibilityElement(children: .combine)
     }
+}
+
+/// The sport as a symbol on a tile, tinted by its family where Chalk has a colour for it.
+private struct SportTile: View {
+    let sport: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.title3)
+            .foregroundStyle(color)
+            .frame(width: 44, height: 44)
+            .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch sport {
+        case "run": "figure.run"
+        case "ride": "figure.outdoor.cycle"
+        case "walk": "figure.walk"
+        case "hike": "figure.hiking"
+        case "swim": "figure.pool.swim"
+        case "snowboard": "figure.snowboarding"
+        case "ski": "figure.skiing.downhill"
+        case "climb": "figure.climbing"
+        case "strength": "dumbbell.fill"
+        case "yoga": "figure.yoga"
+        case "cardio": "heart.fill"
+        default: "figure.mixed.cardio"
+        }
+    }
+
+    private var tone: Color? {
+        switch Sports.family(sport) {
+        case "swim": .swim
+        case "climb": .climb
+        case "gym": .lift
+        default: nil
+        }
+    }
+
+    private var color: Color { tone ?? .ink }
+    private var background: Color { tone.map { $0.opacity(0.12) } ?? .tint }
 }
 
 /// One imported activity, with a switch for whether it counts.
@@ -385,27 +606,34 @@ struct ActivityRow: View {
     @Bindable var activity: Activity
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { activity.countsTowardConsistency }, set: { counts in
-                activity.countsTowardConsistency = counts
-                activity.updatedAt = .now
-                try? context.save()
-            })) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Text(detail).font(.caption).foregroundStyle(Color.mute)
+        HStack(alignment: .top, spacing: 14) {
+            SportTile(sport: activity.sport)
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(isOn: Binding(get: { activity.countsTowardConsistency }, set: { counts in
+                    activity.countsTowardConsistency = counts
+                    activity.updatedAt = .now
+                    try? context.save()
+                })) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(title).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                        Text(detail).font(.footnote).foregroundStyle(Color.mute)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(Color.good)
+                .disabled(activity.workoutLogId != nil)
+                .sensoryFeedback(.selection, trigger: activity.countsTowardConsistency)
+                if let zones = activity.hrZoneSeconds, zones.reduce(0, +) > 0 {
+                    HeartZoneBar(seconds: zones)
+                }
+                if activity.workoutLogId != nil {
+                    Text("Also logged in Chalk, so it counts once, as the log.")
+                        .font(.footnote).foregroundStyle(Color.mute)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .disabled(activity.workoutLogId != nil)
-            if let zones = activity.hrZoneSeconds, zones.reduce(0, +) > 0 {
-                HeartZoneBar(seconds: zones)
-            }
-            if activity.workoutLogId != nil {
-                Text("Also logged in Chalk, so it counts once, as the log.")
-                    .font(.caption).foregroundStyle(Color.mute)
-            }
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 12)
         .accessibilityElement(children: .contain)
     }
 
@@ -446,24 +674,23 @@ struct HeartZoneBar: View {
     let seconds: [Int]
 
     private var total: Int { seconds.reduce(0, +) }
-    private static let shades: [Double] = [0.12, 0.25, 0.42, 0.6, 0.8, 1]
+    private static let shades: [Double] = [0.14, 0.28, 0.45, 0.62, 0.8, 1]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 5) {
             GeometryReader { geo in
-                HStack(spacing: 1.5) {
+                HStack(spacing: 2) {
                     ForEach(Array(seconds.enumerated()), id: \.offset) { zone, s in
                         if s > 0 {
-                            Rectangle()
+                            Capsule()
                                 .fill(shade(zone))
                                 .frame(width: width(s, in: geo.size.width))
                         }
                     }
                 }
             }
-            .frame(height: 6)
-            .clipShape(Capsule())
-            Text(caption).font(.caption).foregroundStyle(Color.mute)
+            .frame(height: 8)
+            Text(caption).font(.footnote.monospacedDigit()).foregroundStyle(Color.mute)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
@@ -477,9 +704,9 @@ struct HeartZoneBar: View {
 
     /// The zone's share of the bar, after the gaps between segments.
     private func width(_ s: Int, in full: CGFloat) -> CGFloat {
-        let gaps = 1.5 * CGFloat(nonEmpty - 1)
+        let gaps = 2 * CGFloat(nonEmpty - 1)
         let share = CGFloat(s) / CGFloat(max(total, 1))
-        return max(2, (full - gaps) * share)
+        return max(4, (full - gaps) * share)
     }
 
     private var caption: String {

@@ -2,6 +2,25 @@
 
 Decisions made during the build that change or add to the other docs. Newest first.
 
+## Builder, retention and swim drills (15 December 2026)
+
+Taken with Connor before Phase 11. The plan is three parallel tracks (builder, retention, swim drills) after one shared pre-step; each track keeps its own notes in `docs/tracks/<name>.md` until they are folded in here.
+
+1. **Still one user, built to product quality.** Nothing becomes multi-user; the new work is held to the standard of a product strangers would judge.
+2. **Retention is deliberate pressure.** Connor asked for Duolingo-level pull, guilt included. CLAUDE.md §8 and DESIGN.md §6 now have two voices: the calm coach for the plan and adaptation, and the mascot for the streak, which may use guilt and loss.
+3. **Two guardrails outrank the pressure.** The app never tells him to push through pain: after a pain check-in of 3/10 or more, or on a red recovery day, the mascot asks only for the 12 minute version or offers rest, and says the streak holds. Planned rest days, engine rest days (R4) and the minimum workout always keep the streak, and the mascot says nothing guilty on them.
+4. **A new mascot.** Its look is chosen from three drawn concepts before it is built. It is drawn in SwiftUI shapes in `App/Shared`, so the app, the widget and the Mac share it with no image files.
+5. **The day runs until 4 am.** A workout started before 4 am counts for the day before if that day was still unanswered, because shifts end late. This changes the streak rule on the phone and on the server, with shared vectors.
+6. **One earned freeze.** Meeting the weekly target earns one; he holds at most one; it covers one missed day. It is derived from history, not stored.
+7. **Three nudges on an unanswered training day**, keyed to the session's time and escalating to a last call before the deadline, plus a morning-after notice when the streak is lost. All local; push stays out of scope.
+8. **Accepted loopholes for now.** Clearing today's session late turns the day into rest and keeps the streak. Doing a session the app moved does not repair the missed day; only the freeze does.
+9. **Superseded:**
+   - Visual pass item 6, "No confetti, no streak language": the finish sheet gets a streak celebration and milestones.
+   - Swimming item 8, "Drills are text cards ... not figures": drills get a library, detail screens and a side-on swimmer figure (its own view; `MoveFigure.swift` is still not edited).
+   - Phase 5 item 8, "Editing is in place ... with no draft": a new session stays a draft until it has a name or a move (FIELD_NOTES, 30 November). Edits to existing records still save as you go.
+   - Phase 5 item 11, changing a block's type: allowed within its family (lifting to lifting, climbing to climbing).
+10. **Schema version 8** adds `SwimLog.drill` and `SwimLog.feel`, landed before the tracks so no track's build migrates a store another can't open. It is the only data-model change in Phase 11.
+
 ## Redesign: Chalk on stone (14 December 2026)
 
 The first look read as generic: every screen the same grey page of text rows, one display weight, colour only as a 4 pt bar, and the figures shown as thumbnails. `docs/DESIGN.md` now describes the new system; these are the choices behind it.

@@ -108,9 +108,9 @@ All in `App/ChalkCore/Design/Surfaces.swift`.
 
 ## 6. Copy in the UI
 
-Voice: calm coach, the same in both modes. Second person, present tense. Describe, do not judge. No exclamation marks, no emoji, no medical claims, no guilt.
+Two voices, the same in light and dark (CLAUDE.md §8). Neither uses exclamation marks, emoji or medical claims.
 
-Every automatic change follows one pattern: **what changed, then why, with the number.**
+**The coach** speaks for the plan, adaptation, recovery, the shoulder and logging. Second person, present tense. Describe, do not judge. Every automatic change follows one pattern: **what changed, then why, with the number.**
 
 | Situation | Copy |
 |---|---|
@@ -127,9 +127,24 @@ Every automatic change follows one pattern: **what changed, then why, with the n
 | Needs a time | Needs a time |
 | Scorecard title | Four of five |
 
+**The mascot** speaks for the streak, in the first person: nudges, the widget line, the missed-day notice, the finish celebration and milestones. It may use pressure, guilt and loss, always with the way out named, and the way out is usually twelve minutes.
+
+| Situation | Mascot copy |
+|---|---|
+| Session time passed | It's 6:40. Upper pull is still waiting, and so am I. |
+| Evening | Four days in a row, and tonight is where it ends unless you move. |
+| Last call | I'm crumbling. Twelve minutes before 4 am keeps all 23 days. |
+| Streak lost | You left me. 23 days, gone. Start again today. |
+| Freeze used | Your freeze covered yesterday. That was the only one. |
+| Done | Chalked up. 24 days. |
+| Rest day | Rest day. I'm sleeping too. |
+| Pain 3/10 or more, red day | Today the 12 minute version is enough, or rest. The streak holds either way. |
+
+The mascot never asks for more than the minimum on a pain or red day, never speaks on a rest day except to rest, and never names a number of sets, a weight or an effort: that is the coach's job.
+
 Buttons say what happens: "Start workout", "Log send", "Log, not sent", "Finish early and save". The same action keeps the same name everywhere.
 
-Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
+Words to avoid in both voices: crush, smash, beast, grind, cheat, lazy, push through. The coach also avoids fail and should have.
 
 ## 6a. Moves and figures
 

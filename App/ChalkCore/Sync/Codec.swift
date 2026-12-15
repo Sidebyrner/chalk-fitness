@@ -624,7 +624,7 @@ extension SwimLog: Syncable {
         ["workoutLogId": workoutLogId.uuidString, "plannedBlockId": Wire.any(plannedBlockId), "order": order, "stroke": strokeRaw,
          "reps": reps, "distanceM": distanceM, "seconds": Wire.any(seconds), "restSeconds": Wire.any(restSeconds),
          "rpe": Wire.any(rpe), "strokesPer25": Wire.any(strokesPer25), "continuous": continuous, "note": note,
-         "loggedAt": Wire.string(loggedAt)]
+         "drill": Wire.any(drill), "feel": Wire.any(feel), "loggedAt": Wire.string(loggedAt)]
     }
 
     func apply(_ d: Fields) {
@@ -640,6 +640,8 @@ extension SwimLog: Syncable {
         d.setOptional("strokesPer25", d.int) { strokesPer25 = $0 }
         d.set("continuous", d.bool) { continuous = $0 }
         d.set("note", d.string) { note = $0 }
+        d.setOptional("drill", d.string) { drill = $0 }
+        d.setOptional("feel", d.int) { feel = $0 }
         d.set("loggedAt", d.date) { loggedAt = $0 }
     }
 }

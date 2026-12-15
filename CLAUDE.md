@@ -105,13 +105,13 @@ Created and edited two ways: by Claude through MCP (primary), and by the in-app 
 Rules-based, transparent, undoable. Full rules and test vectors in `docs/ADAPTATION.md`.
 
 ### 6.5 Consistency
-All four measures are tracked. Surfaces: weekly scorecard (planned vs done), streaks, and trends (volume, grades, strength, adherence against recovery).
+All four measures are tracked. Surfaces: weekly scorecard (planned vs done), streaks, and trends (volume, grades, strength, adherence against recovery). The streak is the centre of the app's pull (Phase 11): a mascot whose mood follows the day, a streak on Today and the widget, one earned freeze, and a training day that runs until 4 am.
 
 ### 6.6 Notifications
-Local only. Workout reminders fire from the scheduled times Claude writes; a weekly summary fires on Sunday evening. The app keeps the next 14 days scheduled and rebuilds them on every sync (foreground, background refresh, HealthKit background delivery).
+Local only. Workout reminders fire from the scheduled times Claude writes; a weekly summary fires on Sunday evening. On a training day that is still unanswered, three nudges escalate toward the deadline and stop the moment the day counts; the morning after a missed day says the streak is lost (Phase 11). The app keeps the next 14 days scheduled and rebuilds them on every sync (foreground, background refresh, HealthKit background delivery).
 
 ### 6.7 Widgets and Live Activity
-Today's session on the home and lock screen. A Live Activity during an active session: current exercise, set, rest timer (date-based, no push).
+Today's session on the home and lock screen, with the streak and the mascot, whose mood worsens through an unanswered day without the app being opened. A Live Activity during an active session: current exercise, set, rest timer (date-based, no push).
 
 ### 6.8 Mac app
 Same code and sync. Focused on charts, history and plan editing. No HealthKit on the Mac; it reads recovery through sync.
@@ -129,7 +129,19 @@ Tabs: **Today, Plan, Week, Trends.** Live logging is a full-screen cover started
 
 ## 8. Copy and tone
 
-Calm coach. Second person, present tense. Describe, do not judge. No exclamation marks, no emoji, no medical claims, no streak guilt. Every automatic change says what changed and why in one or two short sentences, with the number that caused it. Examples and rules in `docs/DESIGN.md` §6.
+Two voices (decided 15 December 2026, see `docs/DECISIONS.md`):
+
+- **The coach** speaks for the plan, adaptation, recovery, the shoulder and logging. Calm, second person, present tense. Describe, do not judge. Every automatic change says what changed and why in one or two short sentences, with the number that caused it.
+- **The mascot** speaks for the streak: nudges, the widget, the morning after a missed day, the finish celebration. It is allowed pressure, guilt and loss: "Three days, and I'm starting to crack. Twelve minutes fixes it."
+
+Both voices: no exclamation marks, no emoji, no medical claims.
+
+Two guardrails override the mascot every time:
+
+1. **Never push through pain.** After a pain check-in of 3/10 or more, or on a red recovery day, the pressure asks only for the 12 minute version or offers a rest day, and says the streak holds either way.
+2. **Rest always counts.** Planned rest days, engine rest days and the minimum workout keep the streak. The mascot sleeps on rest days and says nothing guilty.
+
+Examples and rules in `docs/DESIGN.md` §6.
 
 ---
 
@@ -224,6 +236,14 @@ Calm coach. Second person, present tense. Describe, do not judge. No exclamation
 - [x] S5: write the swim library with `routines.py` and add swim blocks to the lifting routines (phase 1 written 14 December 2026; `server/README.md` "Swims in the plan")
 - [ ] See one swim after a leg day on a device, with the Garmin and Whoop swim merged into that log and counted once
 - [ ] Run the week 10 CSS test and see it in Trends
+
+### Phase 11: Builder, retention and swim drills
+Plan: three parallel tracks after a shared pre-step; each track keeps notes in `docs/tracks/<name>.md` until the integration pass.
+- [x] P0: tone rules rewritten (§8, DESIGN.md §6, DECISIONS.md), schema version 8 (`SwimLog.drill`, `SwimLog.feel`), `App/Chalk/Swim` in the Mac target
+- [ ] Track A, builder: one-screen session builder with inline trays, drag between blocks, duplicate and undo, draft until content, derived defaults, length estimate and coverage, pool composer and circuit presets
+- [ ] Track B, retention: mascot (three concepts first), 4 am day end and earned freeze on phone and server, decaying widget, streak on Today, three escalating nudges, finish celebration
+- [ ] Track C, swim drills: researched catalogue in `shared/swim-drills.json`, drill names everywhere, drill logging, drills library and detail with a swimmer figure, W6 drill swap, rotation dry run
+- [ ] Integration: fold `docs/tracks/` into the docs, link the composer to drill detail, "Browse drills" on the Plan menu, full check on a device
 
 ---
 

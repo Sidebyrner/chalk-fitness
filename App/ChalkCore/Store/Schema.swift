@@ -573,7 +573,7 @@ enum ChalkSchemaV1: VersionedSchema {
 }
 
 enum ChalkMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self, ChalkSchemaV5.self, ChalkSchemaV6.self, ChalkSchemaV7.self] }
+    static var schemas: [any VersionedSchema.Type] { [ChalkSchemaV1.self, ChalkSchemaV2.self, ChalkSchemaV3.self, ChalkSchemaV4.self, ChalkSchemaV5.self, ChalkSchemaV6.self, ChalkSchemaV7.self, ChalkSchemaV8.self] }
     /// Version 2 only adds the imported-activity models: a lightweight migration.
     /// Version 3 adds optional heart-rate fields to the activity models: also lightweight.
     static var stages: [MigrationStage] {
@@ -582,7 +582,8 @@ enum ChalkMigrationPlan: SchemaMigrationPlan {
          .lightweight(fromVersion: ChalkSchemaV3.self, toVersion: ChalkSchemaV4.self),
          .lightweight(fromVersion: ChalkSchemaV4.self, toVersion: ChalkSchemaV5.self),
          .lightweight(fromVersion: ChalkSchemaV5.self, toVersion: ChalkSchemaV6.self),
-         .lightweight(fromVersion: ChalkSchemaV6.self, toVersion: ChalkSchemaV7.self)]
+         .lightweight(fromVersion: ChalkSchemaV6.self, toVersion: ChalkSchemaV7.self),
+         .lightweight(fromVersion: ChalkSchemaV7.self, toVersion: ChalkSchemaV8.self)]
     }
 }
 
@@ -604,7 +605,7 @@ typealias AdaptationEvent = ChalkSchemaV1.AdaptationEvent
 typealias WorkoutLog = ChalkSchemaV1.WorkoutLog
 typealias SetLog = ChalkSchemaV1.SetLog
 typealias ClimbLog = ChalkSchemaV6.ClimbLog
-typealias SwimLog = ChalkSchemaV7.SwimLog
+typealias SwimLog = ChalkSchemaV8.SwimLog
 typealias HangLog = ChalkSchemaV1.HangLog
 typealias ShoulderCheckIn = ChalkSchemaV1.ShoulderCheckIn
 typealias RecoverySnapshot = ChalkSchemaV1.RecoverySnapshot

@@ -120,6 +120,9 @@ targets:
       - App/Chalk/Today/TodayParts.swift
       - App/Chalk/Today/TodayComponents.swift
       - App/Chalk/Moves
+      # Phase 11, track C: the drills library and detail. Optional until the folder exists.
+      - path: App/Chalk/Swim
+        optional: true
     dependencies:
       - package: ChalkKit
     settings:

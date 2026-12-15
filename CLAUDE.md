@@ -246,7 +246,7 @@ Three tracks after a shared pre-step, built one after another on one branch and 
 - [x] Integration: the notes folded into the docs, the builder's drill row opens the drill's page, "Browse swim drills" on the Plan menu
 - [x] Run the Mac app on screen: Today with the streak card, the builder and Swim drills checked on 15 December against the real store (migrated to schema 8, backed up beside it first), and the Release in /Applications rebuilt
 - [x] Restore the 53 pool blocks a sync push emptied on 14 December, and stop an updated build pushing empty new fields (FIELD_NOTES.md, 15 December)
-- [ ] Install this build on the phone (it re-pulls once after the update)
+- [x] Install this build on the phone (15 December, 12:31: it re-pulled once and sent nothing)
 - [ ] On the phone: build a six-move session from a rest day, see the nudges arrive and clear after a finish, the Lock Screen and circular widgets, the Live Activity summary and the celebration, and log a drill and see it in History, its page and the export
 - [ ] Decide with Connor: Today and the widget following the 4 am day, the morning-after notice surviving an early open, single arm on W5 days, and writing the drill rotation to the real plan
 

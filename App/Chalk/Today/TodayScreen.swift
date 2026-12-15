@@ -28,14 +28,22 @@ struct TodayView: View {
     @State private var starts = 0
     #if DEBUG
     @State private var qaMoves = false
+    @State private var qaMascot = false
+    @State private var qaPending = false
+    @State private var qaCelebrate = false
+    @State private var qaDrills = false
 
-    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves` opens that sheet on launch.
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending|celebrate|drills` opens that sheet on launch.
     private func openQASheet() {
         switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
         case "history": showHistory = true
         case "settings": showSettings = true
         case "start": startingOther = true
         case "moves": qaMoves = true
+        case "mascot": qaMascot = true
+        case "pending": qaPending = true
+        case "celebrate": qaCelebrate = true
+        case "drills": qaDrills = true
         default: break
         }
     }
@@ -78,6 +86,10 @@ struct TodayView: View {
                         .padding(.top, 8)
                         .entrance(2)
                     }
+
+                    StreakCard(status: streak)
+                        .padding(.top, 22)
+                        .entrance(2)
 
                     shoulderNote
 
@@ -140,6 +152,19 @@ struct TodayView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)
             #if DEBUG
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
+            .sheet(isPresented: $qaDrills) {
+                NavigationStack {
+                    // `-ChalkQADrill <id>` opens one drill's page instead of the library.
+                    if let drill = UserDefaults.standard.string(forKey: "ChalkQADrill").flatMap(SwimDrill.named) {
+                        SwimDrillDetailView(drill: drill, showsDone: true)
+                    } else {
+                        SwimDrillsView(showsDone: true)
+                    }
+                }
+            }
+            .sheet(isPresented: $qaMascot) { ChipGallery() }
+            .sheet(isPresented: $qaPending) { NavigationStack { PendingNotificationsView() } }
+            .sheet(isPresented: $qaCelebrate) { FinishCelebration(content: qaCelebration) { qaCelebrate = false } }
             .task { openQASheet() }
             #endif
         }
@@ -153,6 +178,9 @@ struct TodayView: View {
         adapter.run(now: now)
         WidgetPublisher.publish(store: store, now: now)
         Task {
+            // Nudges for a day that already counts go before anything slower runs.
+            await Reminders.dayChanged(store: store, now: now, rebuildIfOpen: false)
+            await Reminders.askOnce()
             // Pull first, so times and plan changes from Claude are in before the engine runs.
             await SyncEngine.shared.sync()
             await RecoveryRefresh.refreshEstimate(store: store, now: now)
@@ -207,13 +235,31 @@ struct TodayView: View {
 
     private var weekNote: String {
         _ = logs.count
-        let stats = Stats(store: store)
-        let score = stats.week(containing: now)
-        let streak = stats.streak(now: now)
+        let score = Stats(store: store).week(containing: now)
         var text = "planned sessions done"
         if score.target < score.planned { text += ". Target is down one after two low mornings" }
-        if streak > 1 { text += ". \(streak) day streak" }
         return text + (text.contains(".") ? "." : "")
+    }
+
+    #if DEBUG
+    /// The celebration as if today had just been answered: yesterday's count, Chip crumbling.
+    /// `-ChalkQAMilestone N` sets the count after.
+    private var qaCelebration: FinishCelebration.Content {
+        var after = streak
+        let n = UserDefaults.standard.integer(forKey: "ChalkQAMilestone"); if n > 0 { after.count = n }
+        var before = after
+        before.count = max(0, after.count - 1)
+        before.answered = false
+        before.mood = .crumbling
+        return .init(before: before, after: after, weekDone: 3, weekTarget: 5,
+                     records: ["Romanian deadlift: 8 × 155 lb", "Hardest boulder yet: V5"])
+    }
+    #endif
+
+    private var streak: StreakStatus {
+        _ = logs.count
+        _ = scheduledAll.count
+        return StreakStatus.make(store: store, now: now)
     }
 
     private func stepCount(_ steps: [SessionStep]) -> String {

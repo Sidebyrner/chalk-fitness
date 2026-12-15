@@ -1,8 +1,10 @@
 import type { DateTime } from 'luxon';
 import {
-  css, formatPace, gradeIndex, importedSessions, longestContinuous, oneRepMax, per100, streak, strengthByPattern, swimMetres, weekScore,
+  credit, css, DAY_END_HOUR, formatPace, gradeIndex, importedSessions, longestContinuous, oneRepMax, per100, run, strengthByPattern, swimMetres,
+  targetReached, weekScore,
   type DayState, type SwimEntry,
 } from './metrics.js';
+import drillCatalogue from '../../shared/swim-drills.json' with { type: 'json' };
 import { SPORT_LABEL } from './sports.js';
 import type { Data, Entity, Rec, Store } from './store.js';
 import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
@@ -26,11 +28,11 @@ export const SWIM_ROLES = ['warmup', 'drill', 'main', 'kick', 'cooldown', 'test'
 export const SWIM_STROKES = ['free', 'back', 'breast', 'kick', 'pull', 'drill', 'choice'] as const;
 export const SWIM_EFFORTS = ['easy', 'steady', 'css', 'fast', 'test'] as const;
 export const SWIM_GEAR = ['kickboard', 'pullBuoy', 'snorkel', 'paddles'] as const;
-/** Drill card ids, as in ChalkKit's SwimDrill. */
-export const SWIM_DRILLS = [
-  'kick-on-side', 'six-kick-switch', 'catch-up', 'fingertip-drag', 'snorkel-swim', 'single-arm', 'fist-swim',
-  'backstroke-kick', 'breaststroke-arms', 'board-kick',
-] as const;
+/** Drill card ids, from shared/swim-drills.json (the catalogue ChalkKit's SwimDrill is generated from). */
+export const SWIM_DRILLS = drillCatalogue.drills.map((d) => d.id) as [string, ...string[]];
+const DRILL_NAMES = new Map(drillCatalogue.drills.map((d) => [d.id, d.name.charAt(0).toLowerCase() + d.name.slice(1)]));
+/** How a drill felt, 1 to 5, as ChalkKit's SwimDrill.feelScale. */
+export const SWIM_FEEL = ['fell apart', 'shaky', 'getting there', 'smooth', 'clicked'] as const;
 /** How a climbing circuit runs (ADAPTATION.md section 13). Mirrors ChalkKit `CircuitStyle`. */
 export const CIRCUIT_STYLES = ['rounds', 'everyInterval', 'timed'] as const;
 export const PROGRESSIONS = ['doubleProgression', 'overload', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
@@ -525,7 +527,9 @@ export class Ops {
   /** "6 × 50 free, 5:40, RPE 6" for a logged swim set. */
   private swimLine(d: Data) {
     const amount = d.reps > 1 ? `${d.reps} × ${d.distanceM}` : `${d.distanceM}`;
-    const parts = [`${amount} ${d.stroke}`];
+    const what = d.stroke === 'drill' && d.drill ? DRILL_NAMES.get(d.drill) ?? d.drill : d.stroke;
+    const parts = [`${amount} ${what}`];
+    if (d.feel) parts.push(`felt ${SWIM_FEEL[d.feel - 1] ?? d.feel}`);
     if (d.seconds) parts.push(formatPace(d.seconds));
     if (d.rpe != null) parts.push(`RPE ${d.rpe}`);
     if (d.continuous && d.reps <= 1) parts.push('without stopping');
@@ -618,10 +622,24 @@ export class Ops {
     });
   }
 
+  /** The training day now belongs to: today, or yesterday until 4 am. */
+  trainingDay(): DateTime {
+    return this.clock.now().minus({ hours: DAY_END_HOUR }).startOf('day');
+  }
+
+  /** Something that counts was done between two instants: a finished log or a counted activity. */
+  private didSomething(from: DateTime, to: DateTime): boolean {
+    return this.logsBetween(from, to).some((l) => l.data.endedAt) || this.countedActivities(from, to).length > 0;
+  }
+
+  /**
+   * A day's state. Workouts started before 4 am are left to `credit` (they may belong to the
+   * day before), so only 4 am to midnight counts here.
+   */
   dayState(day: DateTime): DayState {
-    const today = this.clock.day();
+    const today = this.trainingDay();
     const entries = this.scheduledOn(day).filter((s) => this.store.get('plannedSessions', s.data.plannedSessionId)?.data.kind !== 'minimum');
-    const logged = this.logsBetween(day, day.plus({ days: 1 })).some((l) => l.data.endedAt) || this.countedActivities(day, day.plus({ days: 1 })).length > 0;
+    const logged = this.didSomething(day.plus({ hours: DAY_END_HOUR }), day.plus({ days: 1 }));
     if (logged || entries.some((s) => COUNTS.has(s.data.status))) return 'met';
     if (day.toMillis() === today.toMillis()) {
       const open = entries.filter((s) => s.data.status === 'planned' || s.data.status === 'inProgress');
@@ -676,18 +694,44 @@ export class Ops {
   }
 
   currentStreak(): number {
+    return this.streakRun().current;
+  }
+
+  /** The streak with the 4 am day end and the earned freeze (metrics.ts `credit` and `run`). */
+  streakRun() {
     const starts = [...this.store.all('plans').map((p) => Date.parse(p.data.startDate)), ...this.store.all('workoutLogs').map((l) => Date.parse(l.data.startedAt))];
-    if (!starts.length) return 0;
+    if (!starts.length) return run([]);
     const first = this.clock.day(new Date(Math.min(...starts)).toISOString());
-    const states: DayState[] = [];
-    for (let d = this.clock.day(); d >= first && states.length < 400; d = d.minus({ days: 1 })) states.push(this.dayState(d));
-    return streak(states);
+    const days: DateTime[] = [];
+    for (let d = this.trainingDay(); d >= first && days.length < 400; d = d.minus({ days: 1 })) days.push(d);
+    const late = days.map((d) => this.didSomething(d.plus({ days: 1 }), d.plus({ days: 1, hours: DAY_END_HOUR })));
+    const states = credit(days.map((d) => this.dayState(d)), late);
+    // A freeze is earned on the day a week reaches its session target.
+    const earns = new Set<string>();
+    for (const weekStart of new Set(days.map((d) => this.clock.dayKey(this.clock.weekStart(d))))) {
+      const start = this.clock.day(weekStart);
+      const target = this.weekScoreFor(start).target;
+      const perDay = Array.from({ length: 7 }, (_, i) => {
+        const d = start.plus({ days: i });
+        const done = this.scheduledOn(d).filter(
+          (s) => COUNTS.has(s.data.status) && this.store.get('plannedSessions', s.data.plannedSessionId)?.data.kind !== 'minimum',
+        ).length;
+        const other = importedSessions(this.countedActivities(d, d.plus({ days: 1 })).map((a) => ({ day: weekStart, family: a.data.sportFamily })));
+        return done + other;
+      });
+      const reached = targetReached(target, perDay);
+      if (reached != null) earns.add(this.clock.dayKey(start.plus({ days: reached })));
+    }
+    return run(days.map((d, i) => ({ state: states[i], earnsFreeze: earns.has(this.clock.dayKey(d)) })).reverse());
   }
 
   consistency(weeks = 8) {
     const thisWeek = this.clock.weekStart();
+    const s = this.streakRun();
     return {
-      streak: this.currentStreak(),
+      streak: s.current,
+      longestStreak: s.longest,
+      freezeHeld: s.freezeHeld,
       weeks: Array.from({ length: weeks }, (_, i) => thisWeek.minus({ weeks: weeks - 1 - i })).map((start) => ({
         weekStart: this.clock.dayKey(start),
         ...this.weekScoreFor(start),
@@ -1184,7 +1228,10 @@ export class Ops {
     sessionRPE?: number; notes?: string;
     sets?: { exercise: string; reps: number; weightLb: number; rpe?: number }[];
     climbs?: { discipline: (typeof DISCIPLINES)[number]; grade: string; attempts: number; sent: boolean }[];
-    swims?: { stroke?: (typeof SWIM_STROKES)[number]; reps?: number; distanceM: number; seconds?: number; rpe?: number; continuous?: boolean; note?: string }[];
+    swims?: {
+      stroke?: (typeof SWIM_STROKES)[number]; reps?: number; distanceM: number; seconds?: number; rpe?: number;
+      continuous?: boolean; note?: string; drill?: (typeof SWIM_DRILLS)[number]; feel?: number;
+    }[];
   }) {
     return this.store.transaction(() => {
       const start = this.clock.instant(input.startedAt);
@@ -1218,10 +1265,14 @@ export class Ops {
       });
       (input.swims ?? []).forEach((w, i) => {
         const reps = w.reps ?? 1;
+        const stroke = w.drill ? 'drill' : w.stroke ?? 'free';
+        if (w.drill && !SWIM_DRILLS.includes(w.drill)) throw new UserError(`Unknown drill ${w.drill}. Drills: ${SWIM_DRILLS.join(', ')}.`);
+        if (w.feel != null && !w.drill) throw new UserError('feel is for drill sets: give drill too.');
         this.put('swimLogs', newId(), {
-          workoutLogId: id, plannedBlockId: null, order: i, stroke: w.stroke ?? 'free', reps, distanceM: w.distanceM,
+          workoutLogId: id, plannedBlockId: null, order: i, stroke, reps, distanceM: w.distanceM,
+          drill: w.drill ?? null, feel: w.feel ?? null,
           seconds: w.seconds ?? null, restSeconds: null, rpe: w.rpe ?? null, strokesPer25: null,
-          continuous: w.continuous ?? reps <= 1, note: w.note ?? '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
+          continuous: !w.drill && (w.continuous ?? reps <= 1), note: w.note ?? '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
         });
       });
       if (entry && entry.data.status === 'planned') this.store.patch('scheduledSessions', entry.id, { status: kind === 'minimum' ? 'minimum' : 'done' }, 'mcp');

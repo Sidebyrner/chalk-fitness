@@ -105,11 +105,16 @@ public struct SwimSet: Codable, Sendable, Equatable {
 
     public var metres: Int { reps * distanceM }
 
-    /// "6 × 50 drill, 20 s rest" or "400 freestyle steady".
+    /// "6 × 50 drill (catch-up), 20 s rest" or "400 freestyle steady". The same wording as
+    /// `swim_line` in `server/scripts/routines.py`, which writes it into plan notes.
     public var summary: String {
         let amount = reps > 1 ? "\(reps) × \(distanceM)" : "\(distanceM)"
         var text = "\(amount) \(stroke.label)"
-        if stroke != .drill { text += " \(effort.label)" }
+        if stroke != .drill {
+            text += " \(effort.label)"
+        } else if let drill {
+            text += " (\(SwimDrill.named(drill)?.inlineName ?? drill))"
+        }
         if !gear.isEmpty { text += " with " + gear.map(\.label).joined(separator: " and ") }
         if reps > 1, restSeconds > 0 { text += ", \(restSeconds) s rest" }
         return text

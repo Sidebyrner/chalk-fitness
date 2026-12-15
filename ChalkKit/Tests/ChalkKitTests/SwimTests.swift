@@ -50,16 +50,42 @@ struct SwimTests {
 
     // MARK: Drills and templates
 
+    /// The ten ids written to plans and logs before the catalogue grew. Never rename one.
+    static let firstDrills = ["kick-on-side", "six-kick-switch", "catch-up", "fingertip-drag", "snorkel-swim",
+                              "single-arm", "fist-swim", "backstroke-kick", "breaststroke-arms", "board-kick"]
+
     @Test func drillCards() {
-        #expect(SwimDrill.all.count == 10)
-        #expect(Set(SwimDrill.all.map(\.id)).count == SwimDrill.all.count)
+        let ids = SwimDrill.all.map(\.id)
+        #expect(Set(ids).count == ids.count)
+        for id in Self.firstDrills { #expect(ids.contains(id), "\(id) was renamed or removed") }
         for drill in SwimDrill.all {
             #expect(drill.cues.count == 3, "\(drill.name)")
-            #expect(!drill.stopIf.isEmpty)
+            #expect(!drill.stopIf.isEmpty && !drill.purpose.isEmpty && !drill.feel.isEmpty, "\(drill.name)")
+            #expect(!drill.faults.isEmpty, "\(drill.name)")
+            #expect(["S", "M", "C", "O"].contains(drill.evidence), "\(drill.name)")
+            #expect(!drill.phases.isEmpty && drill.phases.allSatisfy { SwimPhase(rawValue: $0) != nil }, "\(drill.name)")
+            for neighbour in [drill.easier, drill.harder].compactMap({ $0 }) {
+                #expect(SwimDrill.named(neighbour) != nil, "\(drill.name) points at \(neighbour)")
+            }
         }
         for set in SwimTemplates.shortSwim where set.drill != nil {
             #expect(SwimDrill.named(set.drill!) != nil)
         }
+    }
+
+    @Test func feelScale() {
+        #expect(SwimDrill.feelLabel(1) == "Fell apart")
+        #expect(SwimDrill.feelLabel(5) == "Clicked")
+        #expect(SwimDrill.feelLabel(0) == nil && SwimDrill.feelLabel(6) == nil)
+    }
+
+    /// shared/swim-drills.json is the catalogue the server and routines.py read; ChalkKit's copy is
+    /// generated from it by tools/make-swim-drills.py.
+    @Test func drillsMatchSharedCatalogue() throws {
+        struct File: Decodable { var drills: [SwimDrill] }
+        let url = SharedVectorTests.root.appendingPathComponent("shared/swim-drills.json")
+        let shared = try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).drills
+        #expect(shared == SwimDrill.all, "Run python3 tools/make-swim-drills.py")
     }
 
     @Test func shortSwimIs400Metres() {
@@ -70,6 +96,10 @@ struct SwimTests {
         let set = SwimSet(role: .main, stroke: .pull, reps: 6, distanceM: 100, restSeconds: 20, effort: .steady, gear: [.pullBuoy])
         #expect(set.summary == "6 × 100 pull steady with pull buoy, 20 s rest")
         #expect(SwimSet(role: .main, distanceM: 400, effort: .steady).summary == "400 freestyle steady")
+        let drill = SwimSet(role: .drill, stroke: .drill, reps: 6, distanceM: 50, restSeconds: 20, drill: "catch-up")
+        #expect(drill.summary == "6 × 50 drill (catch-up), 20 s rest")
+        #expect(SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, drill: "six-kick-switch").summary == "4 × 25 drill (6-kick switch)")
+        #expect(SwimSet(role: .drill, stroke: .drill, distanceM: 50).summary == "50 drill")
     }
 
     @Test func phaseGuide() {
@@ -160,6 +190,39 @@ struct SwimTests {
         #expect(r.rules == ["W6"])
         #expect(main(r) == SwimSet(role: .main, stroke: .free, reps: 3, distanceM: 100, restSeconds: 20, effort: .easy))
         #expect(r.messages.first?.contains("Stop the swim if the shoulder hurts.") == true)
+    }
+
+    @Test func w6SwapsDrillsThatLoadTheShoulder() {
+        let sets = [warmup, SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "single-arm"),
+                    SwimSet(role: .main, reps: 6, distanceM: 100, restSeconds: 15, effort: .steady),
+                    SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, gear: [.kickboard], drill: "board-kick"),
+                    cooldown]
+        let r = SwimRules.apply(.init(sets: sets, band: .green, shoulderFlag: true, phase: .aerobicBase))
+        #expect(r.rules == ["W6"])
+        #expect(r.sets[1] == SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "doggy-paddle"))
+        #expect(r.sets[3] == SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "snorkel-kick"))
+        #expect(r.messages == ["Shoulder flagged: easy swimming, half the main set, no paddles or pull buoy, and doggy paddle instead of single arm and kick with the snorkel instead of kick with the board. Stop the swim if the shoulder hurts."])
+    }
+
+    @Test func w6TakesTheBoardFromAPlainKick() {
+        let sets = [warmup, SwimSet(role: .kick, stroke: .kick, reps: 4, distanceM: 25, restSeconds: 20, gear: [.kickboard]), cooldown]
+        let r = SwimRules.apply(.init(sets: sets, band: .green, shoulderFlag: true, phase: .aerobicBase))
+        #expect(r.rules == ["W6"])
+        #expect(r.sets[1] == SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "snorkel-kick"))
+        #expect(r.sets[1].summary == "4 × 25 drill (kick with the snorkel), 20 s rest")
+    }
+
+    @Test func w6KeepsDrillsThatSpareTheShoulder() {
+        for drill in SwimDrill.all where drill.shoulderLoad != .high && !drill.gear.contains(.kickboard) {
+            #expect(SwimRules.shoulderSwap(SwimSet(role: .drill, stroke: .drill, distanceM: 25, drill: drill.id)) == nil, "\(drill.id)")
+        }
+        for drill in SwimDrill.all where drill.shoulderLoad == .high || drill.gear.contains(.kickboard) {
+            let swap = SwimRules.shoulderSwap(SwimSet(role: .drill, stroke: .drill, distanceM: 25, drill: drill.id))
+            #expect(swap?.shoulderLoad == .low && swap?.gear.contains(.kickboard) == false, "\(drill.id)")
+        }
+        // Without the flag nothing changes.
+        let sets = [SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, drill: "single-arm")]
+        #expect(SwimRules.apply(.init(sets: sets, band: .green, phase: .aerobicBase)).sets == sets)
     }
 
     var speedWithPaddles: [SwimSet] {

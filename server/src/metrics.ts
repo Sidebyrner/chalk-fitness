@@ -16,6 +16,68 @@ export function streak(states: DayState[]): number {
   return count;
 }
 
+/** A training day runs until 4 am the next morning. */
+export const DAY_END_HOUR = 4;
+
+/**
+ * Workouts started after midnight and before 4 am count for the day before when it has
+ * nothing yet that counts, otherwise for their own day. States and `late` are today first.
+ */
+export function credit(states: DayState[], late: boolean[]): DayState[] {
+  const out = [...states];
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (!late[i]) continue;
+    if (out[i] === 'missed' || out[i] === 'open') out[i] = 'met';
+    else if (i > 0) out[i - 1] = 'met';
+  }
+  return out;
+}
+
+export interface StreakDay { state: DayState; earnsFreeze?: boolean }
+export interface Streak { current: number; longest: number; freezeHeld: boolean; frozen: number[]; lost: number }
+
+/**
+ * The streak walked oldest first, today last. Met and rest add one; a missed day uses the one
+ * held freeze or ends the streak. Reaching the week's target earns a freeze from the next day.
+ */
+export function run(days: StreakDay[]): Streak {
+  let current = 0;
+  let longest = 0;
+  let held = false;
+  let lost = 0;
+  const frozen: number[] = [];
+  days.forEach((day, i) => {
+    if (day.state === 'met' || day.state === 'rest') current++;
+    else if (!(day.state === 'open' && i === days.length - 1)) {
+      if (held) {
+        held = false;
+        frozen.push(i);
+      } else {
+        if (i === days.length - 2) lost = current;
+        current = 0;
+      }
+    }
+    longest = Math.max(longest, current);
+    if (day.earnsFreeze) held = true;
+  });
+  return { current, longest, freezeHeld: held, frozen, lost };
+}
+
+/** The first day of a week whose running total of sessions meets the target, or null. */
+export function targetReached(target: number, sessionsByDay: number[]): number | null {
+  if (target <= 0) return null;
+  let total = 0;
+  for (const [i, n] of sessionsByDay.entries()) {
+    total += n;
+    if (total >= target) return i;
+  }
+  return null;
+}
+
+export const MILESTONES = [7, 14, 30, 50, 100];
+export const isMilestone = (n: number) => MILESTONES.includes(n) || (n > 100 && n % 100 === 0);
+export const nextMilestone = (n: number) => MILESTONES.find((m) => m > n) ?? (Math.floor(n / 100) + 1) * 100;
+
 export interface WeekInput {
   planned: number;
   /** Imported activities that count: one per day per sport family, not already a log. */

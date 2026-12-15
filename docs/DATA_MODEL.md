@@ -86,7 +86,7 @@ The effective session for a day is the planned session with all its events that 
 
 `ClimbLog`: `workoutLogId`, `order`, `discipline` (boulder / topRope / lead / sprayWall), `gradeSystem` (v / yds), `gradeLabel` ("V4", "5.11a"), `gradeIndex` (number for charts), `attempts`, `sent`, `sendStyle` (flash / onsight / redpoint / none), `angle`, `name`, `plannedBlockId` (schema 6, optional: the circuit or climbing block it was logged in)
 
-`SwimLog` (schema 7): `workoutLogId`, `plannedBlockId` (optional: the swim block it was logged against), `order`, `stroke`, `reps`, `distanceM` (per repeat), `seconds` (for the whole set, optional), `restSeconds`, `rpe`, `strokesPer25`, `continuous` (swum without stopping; a single repeat by default), `note`. A swim in a lift workout belongs to that log and never adds a session.
+`SwimLog` (schema 7): `workoutLogId`, `plannedBlockId` (optional: the swim block it was logged against), `order`, `stroke`, `reps`, `distanceM` (per repeat), `seconds` (for the whole set, optional), `restSeconds`, `rpe`, `strokesPer25`, `continuous` (swum without stopping; a single repeat by default), `note`, `drill` (schema 8, optional: the drill card id when the set was a drill), `feel` (schema 8, optional: 1 to 5, how the drill felt). A swim in a lift workout belongs to that log and never adds a session.
 
 `HangLog`: `workoutLogId`, `order`, `edgeMm`, `grip` (halfCrimp / openHand / threeFingerDrag / fullCrimp / sloper / jug), `loadLb` (negative for assisted), `hangSeconds`, `restSeconds`, `repsPlanned`, `repsDone`
 

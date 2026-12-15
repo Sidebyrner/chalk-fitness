@@ -27,8 +27,10 @@ extension Store {
     func logSwimAsPlanned(_ block: PlannedBlock, in log: WorkoutLog, now: Date = .now) -> SwimLog? {
         guard let set = block.swimSet else { return nil }
         let swim = SwimLog(workoutLogId: log.id, plannedBlockId: block.id, order: nextSwimOrder(in: log),
-                           stroke: set.stroke, reps: set.reps, distanceM: set.distanceM, loggedAt: now)
+                           stroke: set.stroke, reps: set.reps, distanceM: set.distanceM,
+                           continuous: set.stroke == .drill ? false : nil, loggedAt: now)
         swim.restSeconds = set.restSeconds > 0 ? set.restSeconds : nil
+        swim.drill = set.stroke == .drill ? set.drill : nil
         context.insert(swim)
         save()
         return swim
@@ -49,6 +51,47 @@ extension Store {
     func update(_ swim: SwimLog, with draft: SwimDraft) {
         draft.apply(to: swim)
         save()
+    }
+
+    /// How a drill felt, from the pool step's one-tap row (1 to 5); nil clears it.
+    func setFeel(_ feel: Int?, on swim: SwimLog) {
+        guard swim.drill != nil, feel.map({ SwimDrill.feelLabel($0) != nil }) ?? true else { return }
+        swim.feel = feel
+        swim.updatedAt = .now
+        save()
+    }
+
+    /// Every logged set of a drill, from workouts not deleted, for its detail screen.
+    func drillHistory(_ drill: SwimDrill) -> DrillHistory {
+        let id: String? = drill.id
+        let d = FetchDescriptor<SwimLog>(predicate: #Predicate { $0.drill == id && $0.deletedAt == nil })
+        let swims = (try? context.fetch(d)) ?? []
+        let logs = Dictionary(uniqueKeysWithValues: workoutLogs().map { ($0.id, $0) })
+        let entries = swims.compactMap { swim -> DrillHistory.Entry? in
+            guard let log = logs[swim.workoutLogId] else { return nil }
+            return DrillHistory.Entry(workoutId: log.id, date: log.startedAt, reps: swim.reps,
+                                      distanceM: swim.distanceM, feel: swim.feel)
+        }
+        return DrillHistory(drill: drill, entries: entries)
+    }
+
+    /// How many workouts each drill was swum in, for the library's rows.
+    func drillCounts() -> [String: Int] {
+        let d = FetchDescriptor<SwimLog>(predicate: #Predicate { $0.drill != nil && $0.deletedAt == nil })
+        let live = Set(workoutLogs().map(\.id))
+        var seen: [String: Set<UUID>] = [:]
+        for swim in (try? context.fetch(d)) ?? [] where live.contains(swim.workoutLogId) {
+            if let drill = swim.drill { seen[drill, default: []].insert(swim.workoutLogId) }
+        }
+        return seen.mapValues(\.count)
+    }
+
+    /// A drill set added to a plan session's pool: four 25s with 15 seconds' rest, the
+    /// shape the plan uses for a first go at a drill.
+    @discardableResult
+    func addDrill(_ drill: SwimDrill, to session: PlannedSession, now: Date = .now) -> PlannedBlock {
+        addSwimSet(SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 15,
+                           gear: drill.gear, drill: drill.id), to: session, now: now)
     }
 
     private func nextSwimOrder(in log: WorkoutLog) -> Int {
@@ -77,6 +120,10 @@ struct SwimDraft: Equatable {
     var strokesPer25: Int?
     var continuous = true
     var note = ""
+    /// A `SwimDrill` id, kept only while the stroke is drill.
+    var drill: String?
+    /// How the drill felt, 1 to 5.
+    var feel: Int?
 
     init() {}
 
@@ -85,6 +132,7 @@ struct SwimDraft: Equatable {
         reps = set.reps
         distanceM = set.distanceM
         continuous = set.reps <= 1
+        drill = set.drill
     }
 
     init(_ swim: SwimLog) {
@@ -96,6 +144,8 @@ struct SwimDraft: Equatable {
         strokesPer25 = swim.strokesPer25
         continuous = swim.continuous
         note = swim.note
+        drill = swim.drill
+        feel = swim.feel
     }
 
     func apply(to swim: SwimLog) {
@@ -105,20 +155,31 @@ struct SwimDraft: Equatable {
         swim.seconds = seconds
         swim.rpe = rpe
         swim.strokesPer25 = strokesPer25
-        swim.continuous = reps <= 1 && continuous
+        // A drill is never the continuous swim the 1500 m goal counts.
+        swim.continuous = reps <= 1 && continuous && stroke != .drill
         swim.note = note
+        swim.drill = stroke == .drill ? drill : nil
+        swim.feel = swim.drill == nil ? nil : feel
         swim.updatedAt = .now
     }
 }
 
 extension SwimLog {
-    /// "6 × 50 freestyle, 4:10, RPE 6" or "800 freestyle, without stopping".
+    /// "6 × 50 freestyle, 4:10, RPE 6", "800 freestyle, without stopping" or
+    /// "4 × 25 catch-up, felt smooth".
     var line: String {
-        var parts = ["\(reps > 1 ? "\(reps) × \(distanceM)" : "\(distanceM)") \(stroke.label)"]
+        var parts = ["\(reps > 1 ? "\(reps) × \(distanceM)" : "\(distanceM)") \(what)"]
+        if let feel = feel.flatMap(SwimDrill.feelLabel) { parts.append("felt \(feel.lowercased())") }
         if let seconds { parts.append(SwimPace.format(Double(seconds))) }
         if let rpe { parts.append("RPE \(Format.rpe(rpe))") }
         if reps <= 1, continuous { parts.append("without stopping") }
         return parts.joined(separator: ", ")
+    }
+
+    /// The stroke, or the drill's name for a drill set: "freestyle", "catch-up".
+    var what: String {
+        guard stroke == .drill, let drill else { return stroke.label }
+        return SwimDrill.named(drill)?.inlineName ?? drill
     }
 
     /// Pace per 100 m for a timed single swim of 100 m or more.

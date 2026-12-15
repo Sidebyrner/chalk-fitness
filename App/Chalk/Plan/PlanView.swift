@@ -61,28 +61,27 @@ struct PlanView: View {
             // `path`. Mixing an isPresented destination with value links popped the editor.
             .navigationDestination(for: EditPlan.self) { _ in PlanEditorView(path: $path) }
             .navigationDestination(for: MovesRoute.self) { _ in MovesView() }
+            .navigationDestination(for: DrillsRoute.self) { _ in SwimDrillsView() }
             .navigationDestination(for: EditSession.self) { target in
-                if let session = store.plannedSession(target.id) { SessionEditorView(session: session) }
+                if let session = store.plannedSession(target.id) { SessionBuilderView(session: session) }
             }
-            .navigationDestination(for: EditBlock.self) { target in
-                if let block = block(target.id) { BlockEditorView(block: block) }
-            }
-            .navigationDestination(for: EditExercise.self) { target in
-                if let item = plannedExercise(target.id) { PlannedExerciseEditor(planned: item) }
-            }
+            .navigationDestination(for: NewSession.self) { target in DraftSessionBuilder(target: target) }
             .sheet(isPresented: $choosingTemplate) { TemplateFlowView() }
             .sheet(item: $choosingDay) { choice in
                 SessionPickerSheet(day: choice.day, week: choice.week, current: choice.current,
                                    onEdit: { path.append(EditSession(id: $0.id)) },
-                                   onNew: {
-                                       let session = store.addSession(toWeek: choice.week.id, day: choice.day)
-                                       rebuildReminders()
-                                       path.append(EditSession(id: session.id))
-                                   })
+                                   onNew: { path.append(NewSession(weekId: choice.week.id, day: choice.day)) })
             }
             // Back on the split with nothing pushed: a session added and left empty goes.
             .onChange(of: path.count) { _, depth in
                 if depth == 0, store.pruneUntouchedSessions() > 0 { rebuildReminders() }
+            }
+            // Screenshot runs: `-ChalkQAEditSession "Upper pull"` opens that session in the builder.
+            .task {
+                guard let name = UserDefaults.standard.string(forKey: "ChalkQAEditSession"), path.isEmpty,
+                      let week = store.editableWeek(),
+                      let session = store.sessions(inWeek: week.id).first(where: { $0.name == name }) else { return }
+                path.append(EditSession(id: session.id))
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -92,6 +91,7 @@ struct PlanView: View {
                         Button("Start from a template", systemImage: "square.stack") { choosingTemplate = true }
                         Divider()
                         Button("Browse moves", systemImage: "figure.strengthtraining.traditional") { path.append(MovesRoute()) }
+                        Button("Browse swim drills", systemImage: "figure.pool.swim") { path.append(DrillsRoute()) }
                     } label: {
                         Label("Change the plan", systemImage: "slider.horizontal.3")
                             .frame(minWidth: 44, minHeight: 44)
@@ -99,18 +99,6 @@ struct PlanView: View {
                 }
             }
         }
-    }
-
-    private func block(_ id: UUID) -> PlannedBlock? {
-        var d = FetchDescriptor<PlannedBlock>(predicate: #Predicate { $0.id == id })
-        d.fetchLimit = 1
-        return try? context.fetch(d).first
-    }
-
-    private func plannedExercise(_ id: UUID) -> PlannedExercise? {
-        var d = FetchDescriptor<PlannedExercise>(predicate: #Predicate { $0.id == id })
-        d.fetchLimit = 1
-        return try? context.fetch(d).first
     }
 
     @ViewBuilder private func content(_ plan: Plan) -> some View {
@@ -224,9 +212,7 @@ struct PlanView: View {
             Button("Edit \(current.name)", systemImage: "square.and.pencil") { path.append(EditSession(id: current.id)) }
         }
         Button("New session on \(name)", systemImage: "plus") {
-            let session = store.addSession(toWeek: week.id, day: offset)
-            rebuildReminders()
-            path.append(EditSession(id: session.id))
+            path.append(NewSession(weekId: week.id, day: offset))
         }
         if current != nil {
             Button("Make \(name) a rest day", systemImage: "moon", role: .destructive) {
@@ -530,6 +516,13 @@ struct PlannedSessionDetail: View {
         }
         .screenBackground()
         .inlineTitle()
+        .toolbar {
+            // Opens the one-screen builder; pushed by value through the Plan tab's path.
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: EditSession(id: session.id)) { Text("Edit") }
+                    .accessibilityHint("Change the moves, blocks and details of \(session.name)")
+            }
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: starts)
         .fullScreenCover(item: $live) { model in
             LiveSessionView(model: model) { live = nil }
@@ -681,3 +674,5 @@ struct PlannedSessionDetail: View {
 struct EditPlan: Hashable {}
 
 struct MovesRoute: Hashable {}
+
+struct DrillsRoute: Hashable {}

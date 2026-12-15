@@ -1,15 +1,18 @@
 import SwiftUI
 import WidgetKit
 
-// DESIGN.md section 7. Home Screen: small stone heroes (kind, recovery, session, time) and
-// medium (plus the change note's first line and three exercises). Lock Screen: session
-// and time; circular: the recovery dial.
+// DESIGN.md section 7. Home Screen: small stone heroes (Chip and the streak, session, time)
+// and medium (plus recovery, Chip's line and the first exercises). Lock Screen: Chip, session,
+// time and streak; circular: the recovery dial, and Chip with the count.
+// Snapshots written before the streak reached the widget show the older layout.
 
 struct DayEntry: TimelineEntry {
     let date: Date
     let day: WidgetSnapshot.Day?
     let next: WidgetSnapshot.Day?
     let recovery: WidgetSnapshot.Recovery?
+    /// Chip's state at this entry's time, when the snapshot has moments.
+    var moment: WidgetSnapshot.Moment? = nil
     /// True when there is no snapshot yet (Chalk has not been opened since install).
     let empty: Bool
 }
@@ -29,17 +32,20 @@ struct DayProvider: TimelineProvider {
         completion(Timeline(entries: list, policy: .after(refresh)))
     }
 
-    /// One entry per day the snapshot covers, starting now.
+    /// An entry now, at each midnight the snapshot covers and at each change in Chip's mood,
+    /// so Chip worsens through an unanswered day without the app being opened.
     private func entries(now: Date) -> [DayEntry] {
         guard let snapshot = WidgetSnapshot.load() else {
             return [DayEntry(date: now, day: nil, next: nil, recovery: nil, empty: true)]
         }
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        return snapshot.days.filter { $0.date >= today }.map { day in
+        var times = Set(snapshot.days.map(\.date).filter { $0 > now })
+        times.formUnion((snapshot.moments ?? []).map(\.at).filter { $0 > now })
+        return ([now] + times.sorted()).compactMap { time in
+            guard let day = snapshot.day(containing: time, calendar: calendar) else { return nil }
             let recovery = snapshot.recovery.flatMap { calendar.isDate($0.date, inSameDayAs: day.date) ? $0 : nil }
-            return DayEntry(date: max(now, day.date), day: day, next: snapshot.next(after: day.date),
-                            recovery: recovery, empty: false)
+            return DayEntry(date: time, day: day, next: snapshot.next(after: day.date, calendar: calendar),
+                            recovery: recovery, moment: snapshot.moment(at: time), empty: false)
         }
     }
 }
@@ -52,6 +58,7 @@ extension DayEntry {
                    exercises: ["Weighted pull-up", "Overhead press", "Chest-supported row"]),
         next: nil,
         recovery: .init(date: .now, score: 62, band: "yellow", source: "whoop"),
+        moment: .init(at: .now, mood: "ready", count: 23, line: "Upper pull today. I'll be here."),
         empty: false)
 }
 
@@ -90,6 +97,7 @@ struct TodayWidgetView: View {
     let entry: DayEntry
 
     private var kind: WidgetKind { WidgetKind(entry.empty ? nil : entry.day) }
+    private var mono: Bool { mode != .fullColor }
 
     var body: some View {
         switch family {
@@ -106,8 +114,48 @@ struct TodayWidgetView: View {
 
     // MARK: Home Screen
 
+    @ViewBuilder private var small: some View {
+        if let moment = entry.moment, let day = entry.day, !entry.empty {
+            streakSmall(moment, day)
+        } else {
+            plainSmall
+        }
+    }
+
+    /// Chip and the streak on top, the day's name and time at the foot.
+    private func streakSmall(_ moment: WidgetSnapshot.Moment, _ day: WidgetSnapshot.Day) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 4) {
+                ChipView(mood: moment.chipMood, size: 54, animated: false, mono: mono)
+                    .widgetAccentable()
+                Spacer(minLength: 0)
+                VStack(alignment: .trailing, spacing: -2) {
+                    Text("\(moment.count)")
+                        .font(.numerals(32, relativeTo: .title).monospacedDigit())
+                        .foregroundStyle(Color.ink)
+                        .widgetAccentable()
+                    Text(moment.count == 1 ? "day" : "days")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Color.mute)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(moment.count) day streak")
+            }
+            Spacer(minLength: 6)
+            Text(day.name)
+                .font(.displayHeavy(20, relativeTo: .title3))
+                .tracking(-0.4)
+                .foregroundStyle(Color.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .padding(.bottom, 3)
+            footLine(day)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
     /// The kind and recovery on top, the day's name and time at the foot.
-    private var small: some View {
+    private var plainSmall: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 6) {
                 pill
@@ -164,10 +212,56 @@ struct TodayWidgetView: View {
         }
     }
 
+    @ViewBuilder private var medium: some View {
+        if let moment = entry.moment, let day = entry.day, !entry.empty {
+            HStack(alignment: .top, spacing: 16) {
+                streakSmall(moment, day)
+                streakSide(moment, day)
+            }
+        } else {
+            plainMedium
+        }
+    }
+
+    /// Recovery, Chip's line, then the first exercises while they fit.
+    private func streakSide(_ moment: WidgetSnapshot.Moment, _ day: WidgetSnapshot.Day) -> some View {
+        let rows = day.kind == .session ? Array(day.exercises.prefix(2)) : []
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Spacer(minLength: 0)
+                recoveryBadge
+            }
+            Text(moment.line)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .lineLimit(4)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .vertical) {
+                exerciseRows(rows)
+                exerciseRows(Array(rows.prefix(1)))
+                Color.clear.frame(height: 0)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func exerciseRows(_ names: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(names.enumerated()), id: \.offset) { index, name in
+                if index > 0 {
+                    Rectangle().fill(Color.ink.opacity(0.1)).frame(height: 1).padding(.leading, 22)
+                }
+                exerciseRow(index: index + 1, name: name)
+            }
+        }
+    }
+
     /// The small widget, plus the change note's first line and three exercises as quiet rows.
-    private var medium: some View {
+    private var plainMedium: some View {
         HStack(alignment: .top, spacing: 16) {
-            small
+            plainSmall
             if let day = entry.day, !entry.empty {
                 if day.kind != .rest {
                     VStack(alignment: .leading, spacing: 0) {
@@ -255,7 +349,32 @@ struct TodayWidgetView: View {
 
     // MARK: Lock Screen
 
-    private var rectangular: some View {
+    @ViewBuilder private var rectangular: some View {
+        if let moment = entry.moment, let day = entry.day, !entry.empty {
+            HStack(alignment: .center, spacing: 8) {
+                ChipView(mood: moment.chipMood, size: 34, animated: false, mono: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(day.kind == .rest ? "Rest day" : day.name)
+                        .font(.displayBold(16, relativeTo: .headline))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .widgetAccentable()
+                    Text(day.kind == .done ? "Done today" : day.kind == .rest ? "Streak holds" : day.when)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                    Text("\(moment.count) day streak")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            plainRectangular
+        }
+    }
+
+    private var plainRectangular: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let day = entry.day, !entry.empty {
                 switch day.kind {
@@ -321,7 +440,7 @@ struct TodayWidget: Widget {
             TodayWidgetView(entry: entry)
         }
         .configurationDisplayName("Today")
-        .description("Today's session, already adjusted for recovery.")
+        .description("Today's session, already adjusted for recovery, with Chip and your streak.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -348,6 +467,43 @@ struct RecoveryWidget: Widget {
         }
         .configurationDisplayName("Recovery")
         .description("This morning's recovery score.")
+        .supportedFamilies([.accessoryCircular])
+    }
+}
+
+// MARK: - Streak
+
+struct StreakWidgetView: View {
+    let entry: DayEntry
+
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            if let moment = entry.moment {
+                VStack(spacing: 0) {
+                    ChipView(mood: moment.chipMood, size: 34, animated: false, mono: true)
+                    Text("\(moment.count)")
+                        .font(.numerals(15, relativeTo: .caption).monospacedDigit())
+                        .widgetAccentable()
+                }
+                .padding(.top, 2)
+            } else {
+                Text("Chalk").font(.caption2.weight(.semibold))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.moment.map { "\($0.count) day streak. \($0.chipMood.spoken)" } ?? "Open Chalk to see your streak")
+    }
+}
+
+struct StreakWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: WidgetSnapshot.streakKind, provider: DayProvider()) { entry in
+            StreakWidgetView(entry: entry)
+                .containerBackground(.clear, for: .widget)
+        }
+        .configurationDisplayName("Streak")
+        .description("Chip and your streak.")
         .supportedFamilies([.accessoryCircular])
     }
 }
@@ -417,6 +573,13 @@ extension DayEntry {
     TodayWidget()
 } timeline: {
     DayEntry.sample
+}
+
+#Preview("Streak", as: .accessoryCircular) {
+    StreakWidget()
+} timeline: {
+    DayEntry.sample
+    DayEntry.emptySample
 }
 
 #Preview("Recovery", as: .accessoryCircular) {

@@ -37,7 +37,60 @@ enum WidgetPublisher {
                              band: store.thresholds().band(reading.score).rawValue,
                              source: reading.source.rawValue)
         }
-        return WidgetSnapshot(generatedAt: now, recovery: recovery, days: days)
+        return WidgetSnapshot(generatedAt: now, recovery: recovery, days: days,
+                              moments: moments(store: store, now: now, days: days))
+    }
+
+    /// Chip's moments for the week ahead, as if the app is never opened again: today's mood
+    /// marks from `Pressure`, then each later day unanswered. At 4 am an unanswered training
+    /// day uses the freeze or ends the streak; a rest day adds one. Starts with the moment in
+    /// force now, so the widget is right before its first change.
+    static func moments(store: Store, now: Date, days: [WidgetSnapshot.Day]) -> [WidgetSnapshot.Moment] {
+        let calendar = store.calendar
+        let b = StreakStatus.basis(store: store, now: now)
+        var count = b.run.current, held = b.run.freezeHeld, lost = b.run.lost, froze = b.frozeYesterday
+        var start = b.trainingDay
+        var day = b.day
+        var session = b.session, startAt = b.startAt
+        var out: [WidgetSnapshot.Moment] = []
+
+        for i in 0..<horizonDays {
+            if i > 0 {
+                let planned = days.first { $0.date == start }
+                let rest = planned.map { $0.kind == .rest } ?? true
+                session = rest ? nil : planned?.name
+                startAt = rest ? nil : planned?.startAt
+                day = Pressure.Day(rest: rest, start: StreakStatus.minute(of: startAt, in: start), lostYesterday: lost > 0)
+                if rest { count += 1 }
+            }
+            // The training day begins at 4 am; the hours before it belong to the day before.
+            for mark in Pressure.moments(for: day) where mark.minute < Pressure.deadline {
+                let at = start.addingTimeInterval(Double(max(mark.minute, Consistency.dayEndHour * 60)) * 60)
+                let mood = ChipMood(rawValue: mark.mood.rawValue) ?? .ready
+                out.append(.init(at: at, mood: mood.rawValue, count: count,
+                                 line: StreakStatus.line(mood: mood, count: count, lost: lost, gentle: day.gentle,
+                                                         frozeYesterday: froze, session: session, start: startAt, now: at)))
+            }
+            if day.answered || day.rest {
+                lost = 0; froze = false
+            } else if held {
+                held = false; froze = true; lost = 0
+            } else {
+                lost = count; count = 0; froze = false
+            }
+            guard let next = calendar.date(byAdding: .day, value: 1, to: start) else { break }
+            start = next
+        }
+        let firstLater = out.firstIndex { $0.at > now } ?? out.count
+        #if DEBUG
+        // Screenshot runs: `-ChalkQAMood crumbling` holds the widget in that mood.
+        if let raw = UserDefaults.standard.string(forKey: "ChalkQAMood"), let forced = ChipMood(rawValue: raw) {
+            return [.init(at: b.trainingDay, mood: forced.rawValue, count: b.run.current,
+                          line: StreakStatus.line(mood: forced, count: b.run.current, lost: b.run.current, gentle: false,
+                                                  frozeYesterday: false, session: b.session, start: b.startAt, now: now))]
+        }
+        #endif
+        return Array(out[max(0, firstLater - 1)...])
     }
 
     private static func entry(for day: Date, isToday: Bool, store: Store, events: [AdaptationEvent], now: Date) -> WidgetSnapshot.Day {

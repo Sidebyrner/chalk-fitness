@@ -98,6 +98,8 @@ All in `App/ChalkCore/Design/Surfaces.swift`.
 - **Change note:** a 3 pt bar in the band colour, a bold first sentence, the rest in footnote, "Do it as planned" as a text link, on a faint `ink` 6% tile.
 - **Today hero:** stone with the kind's glow; kind, time and length pills; the name in hero type with the detail and place; the first main move's figure animating at 132 × 150 on the trailing side (an SF Symbol for climbs, swims and rest); change notes; Start; the 12 minute version.
 - **Week tally:** `WeekTally(done:target:note:)` beside the count in numerals.
+- **Week scorecard:** the hero carries sessions done (title, tally, "N to go"); the row under it is % of the plan, minutes and streak, so the count is not said twice. A day's done line leads with what answered the plan, drops "0 min", and stops after two entries with "and N more".
+- **Live footer:** "Next: <move>" and "Finish and save" are secondary while the step has work left, and turn primary once every set is ticked (for climbs, hangs and swims, once anything is logged). The set's amber ring is the one thing to press until then, as on the Live Activity.
 - **Week strip:** seven tiles: dashed kind outline while planned, filled kind colour with a white chalk tick when done, a short dash on rest days, an ink ring on today.
 - **Block line:** the phase sentence with a row of week capsules, the current one amber.
 - **Caution:** "Shoulder" chip on `warnTint`, substitute on the line under the name.
@@ -106,9 +108,9 @@ All in `App/ChalkCore/Design/Surfaces.swift`.
 
 ## 6. Copy in the UI
 
-Voice: calm coach, the same in both modes. Second person, present tense. Describe, do not judge. No exclamation marks, no emoji, no medical claims, no guilt.
+Two voices, the same in light and dark (CLAUDE.md §8). Neither uses exclamation marks, emoji or medical claims.
 
-Every automatic change follows one pattern: **what changed, then why, with the number.**
+**The coach** speaks for the plan, adaptation, recovery, the shoulder and logging. Second person, present tense. Describe, do not judge. Every automatic change follows one pattern: **what changed, then why, with the number.**
 
 | Situation | Copy |
 |---|---|
@@ -125,9 +127,30 @@ Every automatic change follows one pattern: **what changed, then why, with the n
 | Needs a time | Needs a time |
 | Scorecard title | Four of five |
 
+**The mascot** speaks for the streak, in the first person: nudges, the widget line, the missed-day notice, the finish celebration and milestones. It may use pressure, guilt and loss, always with the way out named, and the way out is usually twelve minutes.
+
+| Situation | Mascot copy |
+|---|---|
+| Session time passed | It's 6:40. Upper pull is still waiting, and so am I. |
+| Evening | Four days in a row, and tonight is where it ends unless you move. |
+| Last call | I'm crumbling. Twelve minutes before 4 am keeps all 23 days. |
+| Streak lost | You left me. 23 days, gone. Start again today. |
+| Freeze used | Your freeze covered yesterday. That was the only one. |
+| Done | Chalked up. 24 days. |
+| Rest day | Rest day. I'm sleeping too. |
+| Pain 3/10 or more, red day | Today the 12 minute version is enough, or rest. The streak holds either way. |
+| Nudge title | Chip is waiting. Chip is worried. Chip is crumbling. |
+| Gentle nudge (pain or red day, the only one) | An easy day counts |
+| Morning after, plain (after a gentle day) | The streak starts again today. |
+| Done, after a lost streak | Day one again. I'm back together. |
+| Milestone (7, 14, 30, 50, 100, then every 100) | 30 days. I've never been this solid. |
+| Second workout in a day | Already counted today. Still 24 days. |
+
+The mascot never asks for more than the minimum on a pain or red day, never speaks on a rest day except to rest, and never names a number of sets, a weight or an effort: that is the coach's job.
+
 Buttons say what happens: "Start workout", "Log send", "Log, not sent", "Finish early and save". The same action keeps the same name everywhere.
 
-Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
+Words to avoid in both voices: crush, smash, beast, grind, cheat, lazy, push through. The coach also avoids fail and should have.
 
 ## 6a. Moves and figures
 
@@ -152,11 +175,35 @@ Words to avoid: crush, smash, beast, grind, fail, cheat, lazy, should have.
 - **Circuit, live:** the line above the title says how it runs ("Back to back, 4 min between rounds, around V3"); the title is the circuit ("4 rounds of 4", "On the minute"). One card: the round and problem, one capsule a problem grouped by round, the grade stepper, then Sent (primary) and Fell (secondary). After a round, "Rest 4 min before round 2. The timer is running." and the rest bar. Clocked circuits show a dial with the phase word, the seconds left in 72 pt and one capsule an interval; "Start the clock" and "Stop the circuit".
 - **Copy:** "Open climbing", "Climb what you like and log each climb."
 
+## 6d. The builder
+
+- **One screen.** A session's blocks and their rows in one list; nothing pushes a screen. Tapping a row grows it into a tray in place, one open at a time. Steppers coarse-step on the round buttons and take a typed number when you tap the value.
+- **Swipe** to duplicate or remove, with an Undo banner for 8 seconds. Hold and drag to reorder, even into another block.
+- **Bottom strip:** "About 1 h 00", moves and sets, and body-area chips, with a gap shown dashed ("No legs"). Under it the add bar: Moves (primary), Climbing, Pool, Block.
+- **Pool composer:** every swim set in one list, with swim shapes as one tap. A drill set's tray shows the swimmer thumbnail, the drill's purpose and "How it's done", which opens the drill's page as a sheet.
+- **Move picker:** "Usually with <session>" and "Recent" above the list, hidden while searching. Section titles are footnote semibold in mute, as rows rather than pinned headers.
+- At accessibility text sizes, trays, actions and the details row stack vertically, and the stepper buttons scale with the text.
+
+## 6e. Chip and the streak
+
+- **Chip** is a block of chalk drawn in shapes, in seven moods: proud, ready, waiting, worried, crumbling, wrecked, asleep. The app gives it small idle motions; widgets and Reduce Motion get the still pose; tinted and Lock Screen modes draw it in outlines.
+- **Streak card** on Today, Week (this week) and Mac Today: Chip, the count in numerals, Chip's line, then a coach line: the freeze held or how to earn one, days to the next milestone, and the best streak when it is longer.
+- **Finish celebration:** after Save the finish sheet becomes the celebration. Chip starts in the day's mood and springs back to proud with a success haptic, the count ticks from the old streak to the new one, then the week's tally strokes draw in and "Best yet" lines follow. Done closes it. With Reduce Motion the final state shows at once.
+
+## 6f. Swim drills
+
+- **Library:** filter pills (All, This phase, Easy on the shoulder, No gear) over a searchable list. Each row: a swimmer thumbnail cropped to the head and arms, the name with a "Shoulder" chip on a high-load drill, the purpose, then phases, gear and how many times you've swum it in mute.
+- **Detail:** a hero on stone with the swim glow, the moving swimmer (tap to pause), the load chip and the purpose; then "How it's done" (numbered cues, then "It should feel" on a swim-coloured bar), "If it goes wrong" (each fault with its fix), the shoulder box (amber when the load is high, with "Stop the drill if ..."), your history with a feel chart, easier and harder drills, "Add to a session", and the evidence label.
+- **Swimmer:** side-on, under a tinted water line. Goggles turn toward you on the breath, bubbles on the breath out, the snorkel, board, wall and pool floor when the drill uses them. It loops at the drill's pace; with Reduce Motion, or in a list, it holds the drill's key moment.
+- **Feel chips:** "How did it feel?" with five chips: Fell apart, Shaky, Getting there, Smooth, Clicked. Tap again to clear.
+
 ## 7. Widgets and Live Activity
 
-- **Small widget:** session name, time, band colour dot. Rest day: "Rest day" and tomorrow's session.
-- **Medium widget:** the same plus the change note's first line and the first three exercises.
-- **Lock screen:** session name and time; circular: recovery dial.
+- **Small widget:** Chip and the streak count on top, the session name and time below. Rest day: "Rest day" and tomorrow's session.
+- **Medium widget:** the same plus recovery, Chip's line and the first exercises while they fit.
+- **Lock Screen:** rectangular: one-colour Chip, session, time and streak. Circular "Streak": Chip and the count.
+- **Through the day:** the widget steps through Chip's moods with no app open (ready, waiting from the session time, worried from 8 pm, crumbling from midnight, wrecked at 4 am), and turns proud once the app saves a workout.
+- **Live Activity summary:** at the finish it ends on the streak ("57 days in a row"), "Done in 45 min, 12 sets" and a full step bar, with no buttons, and stays 15 minutes.
 - **Live Activity:** exercise name, "Set 2 of 3", the set to load in accent ("6 × 95 lb") with the plates under it in mute ("25 a side"), and the rest timer counting down. When the move is done, the next move and its first set ("Next: Romanian deadlift, 8 × 95 lb"). Dynamic Island compact: timer; expanded: exercise, set, and the set and plates on one line.
 - **Live Activity buttons:** at most two, under the details on the Lock Screen and in the expanded Dynamic Island. "Done" (accent fill) while a set is waiting logs it as shown and starts the rest. "Skip rest" (outlined) while resting. "Next move" (accent fill) once the move's sets are all ticked. With buttons showing, the progress bar is left out and lines stay single, to fit the Lock Screen's height.
 
@@ -164,7 +211,7 @@ Widgets use the same tokens and follow the system appearance.
 
 ## 8. Mac
 
-Sidebar (Today, Plan, Moves, History, Week, Trends) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right), and so does Moves (library on the left, the move on the right). Today puts recovery, the block line, the session and the week strip on the left and the step list on the right. History keeps to a readable column. Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
+Sidebar (Today, Plan, Moves, History, Week, Trends, Swim drills, ⌘1 to ⌘7) and a wide content area. Charts get more room and hover values; plan editing uses a two-column layout (week on the left, session editor on the right), and so do Moves and Swim drills (the library on the left, the move or drill on the right). The streak card sits on Today. Today puts recovery, the block line, the session and the week strip on the left and the step list on the right. History keeps to a readable column. Follow macOS conventions for toolbars, menus and keyboard shortcuts instead of stretching the phone layout.
 
 ## 9. Accessibility
 

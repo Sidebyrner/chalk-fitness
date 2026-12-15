@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { estimatedMax, importedSessions, streak, strengthByPattern, weekScore } from '../src/metrics.js';
+import { credit, estimatedMax, importedSessions, isMilestone, nextMilestone, run, streak, strengthByPattern, targetReached, weekScore } from '../src/metrics.js';
 import { Ops } from '../src/ops.js';
 import { Store } from '../src/store.js';
 import { pull, push } from '../src/sync.js';
@@ -20,9 +20,57 @@ function setup() {
   return { store, seed, ops: new Ops(store, clock) };
 }
 
+describe('the day ends at 4 am', () => {
+  function at(iso: string) {
+    const store = new Store(':memory:');
+    const seed = phoneSeed();
+    push(store, seed.mutations);
+    // Monday's Upper pull, never logged.
+    push(store, [mutation('scheduledSessions', scheduledId(seed.sessions.upper, '2026-11-23'), {
+      plannedSessionId: seed.sessions.upper, date: '2026-11-23T05:00:00Z', status: 'planned', origin: 'plan', startAt: null, endAt: null, plannerEventId: null,
+    }, '2026-11-23T12:00:00Z')]);
+    return { store, ops: new Ops(store, new Clock('America/New_York', () => new Date(iso))) };
+  }
+  const log = (id: string, start: string, end: string) =>
+    mutation('workoutLogs', id, { kind: 'lift', startedAt: start, endedAt: end, isMinimum: false, notes: '' }, end);
+
+  test('a 1 am workout fills the unanswered day before', () => {
+    // Wednesday 25 November, 10:00 in New York. Wednesday has nothing planned, so it rests.
+    const { store, ops } = at('2026-11-25T15:00:00Z');
+    push(store, [log('TUE', '2026-11-24T23:00:00Z', '2026-11-25T00:30:00Z')]); // Tuesday 18:00
+    expect(ops.dayState(ops.trainingDay().minus({ days: 2 }))).toBe('missed');
+    expect(ops.currentStreak()).toBe(2);
+    push(store, [log('LATE', '2026-11-24T06:00:00Z', '2026-11-24T06:50:00Z')]); // Tuesday 01:00 counts for Monday
+    expect(ops.currentStreak()).toBe(3);
+  });
+
+  test('before 4 am, yesterday is still today', () => {
+    // Tuesday 24 November, 02:00 in New York: the training day is still Monday.
+    const { ops } = at('2026-11-24T07:00:00Z');
+    expect(ops.trainingDay().toISODate()).toBe('2026-11-23');
+    expect(ops.streakRun().lost).toBe(0);
+  });
+});
+
 describe('shared vectors', () => {
   test('streak', () => {
     for (const v of vectors('consistency').streak) expect(streak(v.states)).toBe(v.expect);
+  });
+
+  test('small-hours workouts', () => {
+    for (const v of vectors('consistency').credit) expect(credit(v.states, v.late)).toEqual(v.expect);
+  });
+
+  test('streak run with a freeze', () => {
+    for (const v of vectors('consistency').run) expect(run(v.days)).toEqual(v.expect);
+  });
+
+  test('target reached and milestones', () => {
+    for (const v of vectors('consistency').targetReached) expect(targetReached(v.target, v.sessionsByDay)).toBe(v.expect);
+    for (const v of vectors('consistency').milestones) {
+      expect(isMilestone(v.streak)).toBe(v.is);
+      expect(nextMilestone(v.streak)).toBe(v.next);
+    }
   });
 
   test('week score', () => {

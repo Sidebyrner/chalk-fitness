@@ -7,8 +7,9 @@ import ChalkKit
 @MainActor
 extension Store {
     /// Block order within a session; a new block is slotted in by this.
-    static let blockOrder: [BlockType] = [.warmup, .mainLift, .hangboard, .limitBoulder, .board, .campus, .routes, .volume,
-                                          .accessory, .shoulderAccessory, .cooldown]
+    /// Swimming comes last: the pool is after the gym (SWIMMING.md).
+    static let blockOrder: [BlockType] = [.warmup, .mainLift, .hangboard, .limitBoulder, .board, .campus, .routes, .circuit,
+                                          .volume, .openClimb, .accessory, .shoulderAccessory, .cooldown, .swim]
 
     /// What a move gets when added: your most recent prescription for it, or its defaults.
     func prescription(for exercise: Exercise) -> DefaultPrescription {
@@ -42,7 +43,7 @@ extension Store {
                plannedExercises(of: main).count >= 2 {
                 type = .accessory
             }
-            let block = blocks(of: session).first { $0.type == type } ?? insertBlock(type, in: session, now: now)
+            let block = blocks(of: session).first { $0.type == type } ?? addBlockInOrder(type, in: session, now: now)
             added.append(add(exercise, to: block, now: now))
         }
         session.updatedAt = now
@@ -51,7 +52,8 @@ extension Store {
     }
 
     /// A new block of `type`, placed among the session's blocks by `blockOrder`.
-    private func insertBlock(_ type: BlockType, in session: PlannedSession, now: Date) -> PlannedBlock {
+    @discardableResult
+    func addBlockInOrder(_ type: BlockType, in session: PlannedSession, now: Date = .now) -> PlannedBlock {
         let block = addBlock(to: session, type: type, now: now)
         let rank = { (t: BlockType) in Self.blockOrder.firstIndex(of: t) ?? Self.blockOrder.count }
         let sorted = blocks(of: session).sorted { (rank($0.type), $0.order) < (rank($1.type), $1.order) }

@@ -1,5 +1,5 @@
 {
-  "about": "Consistency rules both ChalkKit (Swift) and the server (TypeScript) must agree on. DATA_MODEL.md section 9. Imported activities add sessions, minutes and training days but never fill a planned session, so adherence is unchanged by them.",
+  "about": "Consistency rules both ChalkKit (Swift) and the server (TypeScript) must agree on. DATA_MODEL.md section 9. Imported activities add sessions, minutes and training days but never fill a planned session, so adherence is unchanged by them. A training day runs until 4 am: credit counts small-hours workouts for the day before when it is unanswered. run walks the streak oldest first with one earned freeze (reaching the week's target earns it; one held at a time; it covers one missed day without adding to the streak).",
   "streak": [
     {
       "states": [
@@ -156,6 +156,388 @@
     {
       "items": [],
       "expect": 0
+    }
+  ],
+  "credit": [
+    {
+      "note": "1 am workout fills an unanswered yesterday",
+      "states": [
+        "open",
+        "missed"
+      ],
+      "late": [
+        false,
+        true
+      ],
+      "expect": [
+        "open",
+        "met"
+      ]
+    },
+    {
+      "note": "yesterday already met, so it counts for today",
+      "states": [
+        "open",
+        "met"
+      ],
+      "late": [
+        false,
+        true
+      ],
+      "expect": [
+        "met",
+        "met"
+      ]
+    },
+    {
+      "note": "rest is answered",
+      "states": [
+        "open",
+        "rest"
+      ],
+      "late": [
+        false,
+        true
+      ],
+      "expect": [
+        "met",
+        "rest"
+      ]
+    },
+    {
+      "note": "two nights in a row each fill their own day",
+      "states": [
+        "open",
+        "missed",
+        "missed"
+      ],
+      "late": [
+        false,
+        true,
+        true
+      ],
+      "expect": [
+        "open",
+        "met",
+        "met"
+      ]
+    },
+    {
+      "note": "a filled day passes the next night's workout on",
+      "states": [
+        "open",
+        "met",
+        "missed"
+      ],
+      "late": [
+        false,
+        true,
+        true
+      ],
+      "expect": [
+        "met",
+        "met",
+        "met"
+      ]
+    },
+    {
+      "note": "2 am now: the training day is still open",
+      "states": [
+        "open"
+      ],
+      "late": [
+        true
+      ],
+      "expect": [
+        "met"
+      ]
+    },
+    {
+      "note": "no late workouts",
+      "states": [
+        "met",
+        "missed"
+      ],
+      "late": [],
+      "expect": [
+        "met",
+        "missed"
+      ]
+    }
+  ],
+  "run": [
+    {
+      "note": "same as the first streak case, oldest first",
+      "days": [
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "rest",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "open",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 3,
+        "longest": 3,
+        "freezeHeld": false,
+        "frozen": [],
+        "lost": 0
+      }
+    },
+    {
+      "note": "a freeze covers one missed day without adding",
+      "days": [
+        {
+          "state": "met",
+          "earnsFreeze": true
+        },
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "open",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 2,
+        "longest": 2,
+        "freezeHeld": false,
+        "frozen": [
+          1
+        ],
+        "lost": 0
+      }
+    },
+    {
+      "note": "yesterday ended three days",
+      "days": [
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "open",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 0,
+        "longest": 3,
+        "freezeHeld": false,
+        "frozen": [],
+        "lost": 3
+      }
+    },
+    {
+      "note": "only one freeze is held",
+      "days": [
+        {
+          "state": "met",
+          "earnsFreeze": true
+        },
+        {
+          "state": "met",
+          "earnsFreeze": true
+        },
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "open",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 0,
+        "longest": 2,
+        "freezeHeld": false,
+        "frozen": [
+          2
+        ],
+        "lost": 2
+      }
+    },
+    {
+      "note": "the freeze waits",
+      "days": [
+        {
+          "state": "met",
+          "earnsFreeze": true
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        },
+        {
+          "state": "open",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 3,
+        "longest": 3,
+        "freezeHeld": true,
+        "frozen": [],
+        "lost": 0
+      }
+    },
+    {
+      "note": "today met",
+      "days": [
+        {
+          "state": "missed",
+          "earnsFreeze": false
+        },
+        {
+          "state": "met",
+          "earnsFreeze": false
+        }
+      ],
+      "expect": {
+        "current": 1,
+        "longest": 1,
+        "freezeHeld": false,
+        "frozen": [],
+        "lost": 0
+      }
+    },
+    {
+      "note": "nothing yet",
+      "days": [],
+      "expect": {
+        "current": 0,
+        "longest": 0,
+        "freezeHeld": false,
+        "frozen": [],
+        "lost": 0
+      }
+    }
+  ],
+  "targetReached": [
+    {
+      "target": 4,
+      "sessionsByDay": [
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        1
+      ],
+      "expect": 5
+    },
+    {
+      "target": 0,
+      "sessionsByDay": [
+        1,
+        1
+      ],
+      "expect": null
+    },
+    {
+      "target": 5,
+      "sessionsByDay": [
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "expect": null
+    },
+    {
+      "target": 2,
+      "sessionsByDay": [
+        2,
+        0,
+        0
+      ],
+      "expect": 0
+    }
+  ],
+  "milestones": [
+    {
+      "streak": 0,
+      "is": false,
+      "next": 7
+    },
+    {
+      "streak": 6,
+      "is": false,
+      "next": 7
+    },
+    {
+      "streak": 7,
+      "is": true,
+      "next": 14
+    },
+    {
+      "streak": 50,
+      "is": true,
+      "next": 100
+    },
+    {
+      "streak": 100,
+      "is": true,
+      "next": 200
+    },
+    {
+      "streak": 150,
+      "is": false,
+      "next": 200
+    },
+    {
+      "streak": 300,
+      "is": true,
+      "next": 400
     }
   ]
 }

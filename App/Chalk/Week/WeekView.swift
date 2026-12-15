@@ -22,6 +22,12 @@ struct WeekView: View {
     private var end: Date { calendar.date(byAdding: .day, value: 7, to: start) ?? start }
     private var isCurrent: Bool { offset == 0 }
 
+    private var streak: StreakStatus {
+        _ = logs.count
+        _ = scheduledAll.count
+        return StreakStatus.make(store: store, now: .now)
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -33,6 +39,11 @@ struct WeekView: View {
                         .entrance(1)
                     if !isEmptySoFar {
                         figures
+                            .padding(.top, 26)
+                            .entrance(2)
+                    }
+                    if isCurrent {
+                        StreakCard(status: streak)
                             .padding(.top, 26)
                             .entrance(2)
                     }
@@ -233,11 +244,8 @@ struct WeekView: View {
             StatTile(value: "\(Int((s.adherence * 100).rounded()))", suffix: "%",
                      label: s.target == s.planned ? "Of the plan" : "Of the eased plan")
             StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes")
-            if isCurrent {
-                StatTile(value: "\(Stats(store: store).streak())", suffix: nil, label: "Day streak")
-            } else {
-                StatTile(value: "\(s.trainingDays)", suffix: nil, label: "Days trained")
-            }
+            // The streak has its own card below, with Chip.
+            StatTile(value: "\(s.trainingDays)", suffix: nil, label: "Days trained")
         }
     }
 

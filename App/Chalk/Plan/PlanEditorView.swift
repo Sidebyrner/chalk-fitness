@@ -12,6 +12,8 @@ struct PlanEditorView: View {
     @Binding var path: NavigationPath
     /// On the Mac, sessions open in the column beside the plan instead of being pushed.
     var open: ((UUID) -> Void)? = nil
+    /// On the Mac, a new session's draft opens beside the plan; the argument is its week.
+    var openNew: ((UUID) -> Void)? = nil
     /// The session open beside the plan, highlighted in the list (Mac).
     var selected: UUID? = nil
     @State private var pendingDelete: PlannedSession?
@@ -167,8 +169,7 @@ struct PlanEditorView: View {
                 }
             }
             Button {
-                let session = store.addSession(toWeek: week.id, day: nil)
-                if let open { open(session.id) } else { path.append(EditSession(id: session.id)) }
+                if let openNew { openNew(week.id) } else { path.append(NewSession(weekId: week.id)) }
             } label: {
                 PlanAddLabel(text: "Add a session")
             }

@@ -55,12 +55,17 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct AdvanceButtonStyle: ButtonStyle {
     let lit: Bool
 
-    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
-        if lit {
-            PrimaryButtonStyle().makeBody(configuration: configuration)
-        } else {
-            SecondaryButtonStyle().makeBody(configuration: configuration)
+    func makeBody(configuration: Configuration) -> some View {
+        Group {
+            if lit {
+                PrimaryButtonStyle().makeBody(configuration: configuration)
+            } else {
+                // Primary's height, so the row doesn't shift when it lights.
+                SecondaryButtonStyle().makeBody(configuration: configuration)
+                    .frame(minHeight: 56)
+            }
         }
+        .animation(Motion.snappy, value: lit)
     }
 }
 

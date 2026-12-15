@@ -97,8 +97,36 @@ struct SwimSection: View {
                 SwimLongestChart(swim: swim).trendScrollFade()
                 TrendRule()
                 SwimTimesChart(swim: swim).trendScrollFade()
+                DrillsLink().padding(.top, 18)
             }
         }
+    }
+}
+
+/// From the swim trends to the drills library, where each drill shows how it has felt.
+struct DrillsLink: View {
+    var body: some View {
+        NavigationLink {
+            SwimDrillsView()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "figure.pool.swim")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Color.swim)
+                    .frame(width: 36, height: 36)
+                    .background(Color.swim.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Swim drills").font(.body.weight(.semibold)).foregroundStyle(Color.ink)
+                    Text("How each one is done, and how it has felt").font(.footnote).foregroundStyle(Color.mute)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.mute)
+            }
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .ruled()
     }
 }
 

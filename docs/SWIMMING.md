@@ -205,20 +205,80 @@ Each phase sets the numbers. Distances are in metres; "rest" is rest after each 
 
 ## 8. Drills
 
-These are text cards in the app: what each is for, three cues, and when to stop. There are no figures.
+The full cards are in `shared/swim-drills.json`, the one catalogue the app, the server and `routines.py` read. Each card has a purpose, three cues, common faults with their fixes, what it should feel like, gear, a shoulder load with its reason, the phases it suits, easier and harder neighbours, when to stop, and its sources. Ids never change once written; add drills, never rename them. After editing the JSON, run `python3 tools/make-swim-drills.py` to regenerate ChalkKit's copy.
 
-| Drill | For | Cues | Stop if |
-|---|---|---|---|
-| Kick on side | Balance, breathing position | Bottom arm long, ear on the arm; one goggle in the water; kick small from the hip | You lift your head to breathe |
-| 6-kick switch | Rotation, timing | Six kicks on one side, one stroke to the other; rotate from the hips; breathe out underwater | The switch turns into a scramble |
-| Catch-up | A long stroke, entry | One hand waits in front until the other arrives; enter fingertips first, in line with the shoulder | The front shoulder pinches |
-| Fingertip drag | A relaxed, high-elbow recovery | Drag fingertips along the surface; elbow leads; hand enters in front of the shoulder | You feel it at the top of the shoulder |
-| Snorkel swim | Head position, a steady breath out | Eyes down, no breathing turn; watch your hands stay outside the centre line | Water in the snorkel makes you lift your head |
-| Single arm | The catch and pull | Other arm long in front; breathe to the side of the working arm's recovery; high elbow at the catch | The working shoulder complains |
-| Fist swim | Using the forearm in the pull | Close the fists; feel the forearm hold water; open the hands for the last length | The stroke turns into a windmill |
-| Backstroke kick | Hip position, easy recovery | Ears in the water, chin slightly up; hips at the surface; small fast kick | Your neck strains |
-| Breaststroke arms with flutter kick | A gentle change of stroke | Small pull in front of the shoulders; no wide sweep; easy flutter kick | The pull goes wide behind the shoulders |
-| Kick with the board | Leg fitness, a break for the arms | Hold the board's far end lightly; kick from the hips; breathe forward or use the snorkel | The arms-forward position aches |
+### Do drills carry over to the full stroke?
+
+Some do, partly, and the version of a drill matters more than its name.
+- **No trial** tests whether weeks of drills improve an adult's full stroke. How much drill a session holds rests on coaching consensus and reasoning [C/O].
+- **Catch-up timing** is how the arms already move at easy pace. Swimmers move out of it at around 200 m race pace, so catch-up drill rehearses something the fast 100 m has to leave behind [M]. It belongs in phases 1 and 2.
+- **Where the resting arm goes** changes single-arm drill a lot. With the resting arm out in front, body rotation fell to about a fifth of normal freestyle; with it by the side, rotation stayed normal [M, small].
+- **A snorkel** evens out hip roll and leaves stroke rate and length alone [M]. In one trial with children it took away some breath-out practice, so bobs stay in the plan alongside snorkel work.
+- **Transfer differs from swimmer to swimmer.** In one study of six elite swimmers, long dog paddle came closest to freestyle [M, small, read in part].
+- **Coaches agree:** one purpose per drill, done slowly, then full stroke straight after to test the change [C].
+
+**In a session [O]:**
+- Pair every drill length with a full-stroke length that keeps one cue from it.
+- Drills are about 15 to 25% of the metres in phases 1 and 2, and 5 to 15% in phases 3 to 5, mostly in the warm-up. The templates in §7 already sit there.
+- Use 25 m repeats with rest, and stop a drill when it falls apart: a tired drill rehearses the fault.
+- Drills support the 100 m goal but don't replace fast full-stroke sets.
+
+### The catalogue
+
+Shoulder load is the drill's demand compared with easy freestyle [O]: **low** is less (arms by the sides, an underwater recovery, or the hands working in front without load); **moderate** is about the same; **high** is more (one arm doing all the pulling, a long loaded hold overhead, or paddles). No study measures AC-joint load in any drill. The ratings follow what loads an AC joint, reaching across the body and loaded overhead work, and the clinical advice against straight-arm kickboard work.
+
+| Drill | For | Shoulder | Phases | Notes |
+|---|---|---|---|---|
+| Kick on side | Balance, breathing position | Low | 1–2 | Hard without fins: half lengths or the snorkel |
+| 6-kick switch | Rotation, timing | Low | 1–3 | Swim Smooth's alternative to catch-up |
+| Catch-up | A long stroke, a clean entry | Moderate | 1–2 | The three-quarter version: the front arm pulls as the other hand passes the head. Full catch-up would be high |
+| Fingertip drag | A relaxed recovery | Moderate | 1–3 | Don't force the high elbow |
+| Snorkel swim | Head position, breathing out | Moderate | 1–5 | Pair with bobs |
+| Single arm | Catch and pull, one side | **High** | 2–4 | Resting arm by the side; 25 m at a time; none on shoulder days |
+| Fist swim | The forearm in the pull | Moderate | 2–4 | Slow arms |
+| Backstroke kick | Hip position, a rest for the arms | Low | 1–5 | Cool-downs and shoulder days |
+| Breaststroke arms with flutter kick | A gentle change of stroke | Low | 2–5 | Hands stay in front of the shoulders |
+| Kick with the board | Leg fitness | Moderate | 2–5 | Forearms on the board, elbows bent |
+| Front scull (new) | Feel for the water, the catch | Low | 1–3 | Snorkel on |
+| Doggy paddle (new) | A high-elbow catch | Low | 1–4 | Long version, face down with the snorkel |
+| Bobs (new) | A full breath out | Low | 1–5 | Standing depth, at the wall |
+| Push and glide (new) | Every push-off: 60 walls in 1500 m | Low | 1–5 | Hands wider if a tight streamline pinches |
+| Kick with the snorkel (new) | Body position, a kick with nothing on the shoulder | Low | 1–5 | The kick for shoulder days |
+| Zero to six kick (new) | The kick rhythm for distance and speed | Moderate | 2–4 | One length each of 0, 2, 4 and 6 beats |
+| 3-3-3 (new) | Single-arm focus carried into the full stroke | Moderate | 2–4 | The thinnest evidence of the new drills |
+
+All seventeen are [C]: national bodies and Swim Smooth describe them. The [M] studies above shape the cues and phases, not whether a drill exists.
+
+**Cues changed in December 2026, each from a source:**
+- catch-up became the three-quarter version (Swim Smooth, Swim Wales);
+- single arm rests the other arm by the side (López 2002);
+- the board is held on the forearms (Wanivenhaus 2012, Tovin 2006);
+- fingertip drag no longer forces the elbow (Swim Smooth);
+- 6-kick switch points the lead hand down the lane (Swim Smooth);
+- fist swim gets the fingers down early (USMS).
+
+**Considered and left out:**
+- the unco (the same as single arm);
+- sink-downs (need deep water);
+- torpedo kick and broken arrow (a long loaded hold overhead, and usually done with fins);
+- one-paddle and fin drills (no fins; paddles wait for the W7 gate);
+- head-up freestyle (loads the neck and shoulder);
+- slow-motion and power on/off (only one source);
+- flip turns (no deep end).
+
+### Logging a drill and how it felt
+
+- A swim log keeps the drill's id (only when the stroke is drill) and how it felt, in five words stored as 1 to 5: fell apart, shaky, getting there, smooth, clicked. Feel is only kept with a drill.
+- "Done as planned" in the pool step copies the planned drill and asks "How did it feel?". The History edit sheet and quick entry pick the drill from a menu and offer the same five chips. MCP `log_workout` takes `drill` and `feel` too.
+- **A drill is never continuous.** It doesn't count toward the 1500 m goal or the longest continuous swim.
+- **The drill's page** (Plan menu, Trends, the pool step, the builder's drill row, and the Mac sidebar) shows the swimmer, the cues, faults and fixes, the shoulder box, your history and how it has felt, the easier and harder drills, and "Add to a session". With four or more rated times it says whether the drill has come together, felt rougher or held steady. Two smooth times in a row suggest the harder drill; two shaky ones suggest the easier one.
+
+### Rotating the drills (a dry run)
+
+`server/scripts/routines.py --week N` (or `--week now`) turns each swim's drill week by week within the phase. `--drill-rotation` prints the 26 week table. Nothing is written to the real plan until Connor agrees; without `--week` the script writes exactly the 14 December 2026 swims.
+- Each swim's drill slot has its own ordered list, cut to the drills the catalogue gives the phase, reaching back a phase while fewer than three are left. A drill another swim already has that week is skipped when there's another choice.
+- The CSS and speed swims' build (4 × 50 freestyle steady) becomes a drill set from phases 3 and 4.
+- Left out: single arm (its shoulder load; 3-3-3 covers it), the kicks (the aerobic swim has its own kick set), bobs and push and glide (wall skills), and the long swim, which keeps the snorkel swim.
 
 ## 9. How the app adapts a swim
 
@@ -237,6 +297,7 @@ The swim rules run after the host session's recovery rules. The full rules and t
 - **W6 Shoulder** (a check-in of 3 or more, for 7 days):
   - No paddles, pull buoy, CSS, fast or test sets.
   - The main set is halved.
+  - Single arm becomes doggy paddle, and any kick on the board becomes kick with the snorkel.
   - "Stop the swim if the shoulder hurts."
 - **W7 Paddle gate:** paddles appear only from phase 4, and only with no check-in of 3 or more in the last 56 days.
 - **W8 Deload:** the main and kick repeats are multiplied by 0.6 (rounded up), and there are no tests.
@@ -291,6 +352,32 @@ The swim rules run after the host session's recovery rules. The full rules and t
 - Kirby et al. 2021: https://pmc.ncbi.nlm.nih.gov/articles/PMC7862510/
 - Post-exercise heat and recovery review (2025): https://pmc.ncbi.nlm.nih.gov/articles/PMC12488549/
 - Sauna deaths in Finland: https://pubmed.ncbi.nlm.nih.gov/18471223/
+
+**Drills**
+- Swim drill research notes, 15 December 2026, with every card's reasoning and what was read only in part: `docs/SWIM_DRILLS.md`
+- Chollet, Chalies and Chatard 2000, arm coordination (SDSU summary): https://coachsci.sdsu.edu/swim/biomechs/chollet3.htm
+- Seifert, Chollet and Rouard 2007: https://pubmed.ncbi.nlm.nih.gov/17126942/
+- Arellano et al. 2010, drills and hip velocity (SDSU summary): https://coachsci.sdsu.edu/swim/biomechs/arellano.htm
+- López, Gutiérrez and Arellano 2002, arm position in single-arm drill: https://ojs.ub.uni-konstanz.de/cpa/article/view/622/547
+- Brackley 2020, drills to skills thesis: https://vuir.vu.edu.au/42163/
+- Rushall, specificity and drills: https://coachsci.sdsu.edu/swim/bullets/60eTraining_Theory_5.pdf
+- Barden and Barber 2022, breathing and hip roll: https://pmc.ncbi.nlm.nih.gov/articles/PMC8950838/
+- Barbosa et al. 2010, snorkel kinematics: https://pubmed.ncbi.nlm.nih.gov/20379828/
+- Misimi, Kajtna and Kapus 2022, snorkel in learn-to-swim: https://pubmed.ncbi.nlm.nih.gov/35835728/
+- USMS, why drills: https://www.usms.org/fitness-and-training/articles-and-videos/articles/why-swimmers-should-be-doing-drills
+- USMS, freestyle drill progression: https://www.usms.org/fitness-and-training/articles-and-videos/videos/learn-to-swim-freestyle-with-this-drill-progression
+- USMS, sculling: https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-sculling-will-make-you-a-better-swimmer
+- USMS, fist drill: https://www.usms.org/fitness-and-training/articles-and-videos/articles/swimming-with-fists-a-drill-to-be-more-efficient-on-all-four-strokes
+- USMS, Master Your Freestyle (zero to six): https://www.usms.org/-/media/usms/pdfs/ebooks/master_your_freestyle_guide_usmastersswimming.pdf
+- USMS, streamline: https://www.usms.org/fitness-and-training/articles-and-videos/articles/improving-your-underwater-game
+- USMS, adult learn-to-swim guide (bobs): https://www.usms.org/-/media/usms/pdfs/alts/alts_aprilvolunteerguide.pdf
+- Swim Smooth, on catch-up and 6-1-6: https://swimsmoothtips.blogspot.com/2017/10/still-doing-catch-up-you-need-to-read.html
+- Swim Smooth, scull and doggy paddle: https://blog.swimsmooth.com/p/effective-propulsion-stop-slipping
+- Swim Smooth, not forcing the recovery: https://blog.swimsmooth.com/p/stop-forcing-the-perfect-arm-recovery
+- Swim Wales, front crawl drill progressions: https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf
+- STA, teaching front crawl: https://sta.co.uk/wp-content/uploads/2012/10/Teaching-Front-Crawl.pdf
+- GoSwim, 3L/3R: https://blog.goswim.tv/post/freestyle-3l-3r-single-arm
+- Wanivenhaus et al. 2012, kickboard position: https://pmc.ncbi.nlm.nih.gov/articles/PMC3435931/
 
 **Measuring**
 - Swim Smooth, SWOLF: https://www.swimsmooth.com/free-resources/2017/09/is-swolf-or-swim-golf-really-true.html

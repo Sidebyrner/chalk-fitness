@@ -219,6 +219,7 @@ On the phone (S4) the result is one `swim` adaptation event on today's session, 
 - The pull buoy and paddles come off.
 - Main and kick sets, and any hard set, are swum easy.
 - The main set is halved (rounded down, minimum 1).
+- A drill that loads the shoulder is swapped. That means a high-load drill, or one done on the kickboard, which holds the arms overhead. It becomes the first drill along its "easier" line (`shared/swim-drills.json`) that is low-load and off the board. Single arm becomes doggy paddle, and kick with the board becomes kick with the snorkel. A plain kick set on the kickboard also becomes kick with the snorkel. The message names each swap: "and doggy paddle instead of single arm".
 - The message ends "Stop the swim if the shoulder hurts."
 
 **W7 Paddle gate.** Paddles come off before phase 4, and for 56 days after a check-in of 3 or more.
@@ -237,6 +238,8 @@ On the phone (S4) the result is one `swim` adaptation event on today's session, 
 | W-6 | Green, 4 h sleep, a 400 and 200 test | W4: two steady swims, 400 and 200 |
 | W-7 | Host stresses the shoulder; 8 × 100 pull at CSS with the pull buoy | W5: 8 × 100 freestyle steady, no pull buoy |
 | W-8 | Shoulder flag; 6 × 100 pull steady with the pull buoy | W6: 3 × 100 freestyle easy, no pull buoy |
+| W-8b | Shoulder flag; 4 × 25 single arm, 4 × 25 kick with the board | W6: 4 × 25 doggy paddle, 4 × 25 kick with the snorkel, both named in the message |
+| W-8c | Shoulder flag; 4 × 25 kick with the kickboard | W6: 4 × 25 kick with the snorkel |
 | W-9 | Phase 4, paddles, a check-in of 3 forty days ago | W7: same set, no paddles |
 | W-10 | Phase 4, paddles, the check-in seventy days ago, or never | Paddles stay |
 | W-11 | Deload week: 10 × 100, 4 × 25 kick, a 100 test | W8: 6 × 100, 3 × 25 kick, no test |

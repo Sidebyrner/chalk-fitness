@@ -145,13 +145,14 @@ struct SessionPickerSheet: View {
 
 /// How routines and sessions are grouped when choosing one for a day.
 enum SessionGroup: Int, CaseIterable {
-    case climbing, afterClimbing, lifting, short, home, mobility
+    case climbing, afterClimbing, lifting, swimming, short, home, mobility
 
     var title: String {
         switch self {
         case .climbing: "Climbing"
         case .afterClimbing: "After climbing"
         case .lifting: "Lifting"
+        case .swimming: "Swimming"
         case .short: "Short, for a tight day"
         case .home: "At home"
         case .mobility: "Mobility and recovery"
@@ -160,6 +161,7 @@ enum SessionGroup: Int, CaseIterable {
 
     static func of(_ s: PlannedSession) -> SessionGroup {
         if s.kind == .climb { return .climbing }
+        if s.kind == .swim || s.place == "Pool" { return .swimming }
         if s.kind == .prehab || s.kind == .minimum { return .mobility }
         if s.place == "Home" { return .home }
         if s.place == "Climbing gym" { return .afterClimbing }
@@ -178,6 +180,7 @@ enum SessionGroup: Int, CaseIterable {
         case .climbing: "mountain.2"
         case .afterClimbing: "figure.climbing"
         case .lifting, .short: "dumbbell"
+        case .swimming: "figure.pool.swim"
         case .home: "house"
         case .mobility: "figure.cooldown"
         }

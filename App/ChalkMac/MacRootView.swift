@@ -1,8 +1,10 @@
+import ChalkKit
 import SwiftUI
 import SwiftData
 
 enum MacSection: String, CaseIterable, Identifiable {
-    case today, plan, moves, history, week, trends
+    // Drills come last so ⌘1 to ⌘6 keep their sections.
+    case today, plan, moves, history, week, trends, drills
 
     static let storageKey = "ChalkMacSection"
     var id: String { rawValue }
@@ -15,6 +17,7 @@ enum MacSection: String, CaseIterable, Identifiable {
         case .history: "History"
         case .week: "Week"
         case .trends: "Trends"
+        case .drills: "Swim drills"
         }
     }
 
@@ -26,10 +29,11 @@ enum MacSection: String, CaseIterable, Identifiable {
         case .history: "clock.arrow.circlepath"
         case .week: "checkmark.seal"
         case .trends: "chart.xyaxis.line"
+        case .drills: "figure.pool.swim"
         }
     }
 
-    /// ⌘1 to ⌘6, in sidebar order (MacCommands).
+    /// ⌘1 to ⌘7, in sidebar order (MacCommands).
     var shortcut: String { "⌘\((Self.allCases.firstIndex(of: self) ?? 0) + 1)" }
 }
 
@@ -66,6 +70,7 @@ struct MacRootView: View {
                 case .history: HistoryView()
                 case .week: WeekView()
                 case .trends: TrendsView()
+                case .drills: MacDrillsView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -131,6 +136,33 @@ struct MacMovesView: View {
         }
         .onAppear {
             if selected == nil { selected = exercises.first(where: { $0.deletedAt == nil })?.id }
+        }
+    }
+}
+
+/// Swim drills on the Mac: the library on the left, the chosen drill beside it.
+struct MacDrillsView: View {
+    @AppStorage("ChalkMacDrill") private var selected = SwimDrill.all.first?.id ?? ""
+
+    var body: some View {
+        GeometryReader { geo in
+            let listWidth = min(380, max(300, geo.size.width * 0.38))
+            HStack(spacing: 0) {
+                NavigationStack {
+                    SwimDrillsView(onSelect: { selected = $0 }, selectedId: selected)
+                }
+                .frame(width: listWidth)
+                Rectangle().fill(Color.line).frame(width: 1)
+                NavigationStack {
+                    if let drill = SwimDrill.named(selected) {
+                        SwimDrillDetailView(drill: drill).id(drill.id)
+                    } else {
+                        MacEmptyState(title: "Choose a drill", symbol: "figure.pool.swim",
+                                      message: "Pick a drill on the left to see how it's done.")
+                    }
+                }
+                .frame(width: max(0, geo.size.width - listWidth - 1))
+            }
         }
     }
 }

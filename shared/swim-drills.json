@@ -1,0 +1,362 @@
+{
+  "about": "Chalk's swim drill catalogue (docs/SWIMMING.md section 8). Ids are stored on planned swim blocks and swim logs: never rename one. After editing, run python3 tools/make-swim-drills.py. shoulderLoad: low is less than easy freestyle, moderate about the same, high more. phases: SwimPhase 1 to 5. evidence: S, M, C or O, as in SWIMMING.md.",
+  "drills": [
+    {
+      "id": "kick-on-side",
+      "name": "Kick on side",
+      "purpose": "Balance on your side and a calm breathing position.",
+      "cues": ["Bottom arm long, ear on the arm.", "One goggle stays in the water.", "Small kick from the hip."],
+      "faults": [
+        {"fault": "Your legs sink.", "fix": "Without fins this is hard: do it in half lengths, or wear the snorkel and look down."},
+        {"fault": "The lead arm drifts across the middle.", "fix": "Point the lead hand straight down the lane, in line with the shoulder."},
+        {"fault": "You roll onto your front to breathe.", "fix": "Turn the chin toward the top shoulder instead of lifting the head."}
+      ],
+      "feel": "Still and long on your side, breathing without the head lifting.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "The lead arm rests forward with no load and there is no recovery. Keep the hand in line with the shoulder: reaching across the body is what an AC joint dislikes.",
+      "phases": [1, 2],
+      "easier": "snorkel-kick",
+      "harder": "six-kick-switch",
+      "stopIf": "You lift your head to breathe.",
+      "evidence": "C",
+      "sources": ["https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf", "https://swimsmoothtips.blogspot.com/2017/10/still-doing-catch-up-you-need-to-read.html"]
+    },
+    {
+      "id": "six-kick-switch",
+      "name": "6-kick switch",
+      "purpose": "Rotation and timing between sides.",
+      "cues": ["Six kicks on one side, then one stroke to the other.", "Lead hand points down the lane, elbow higher than the wrist.", "Breathe out underwater."],
+      "faults": [
+        {"fault": "You sink during the six kicks.", "fix": "Cut it to three or four kicks, or wear the snorkel."},
+        {"fault": "The kick stops during the switch.", "fix": "Keep the legs going through the stroke."},
+        {"fault": "The hand crosses over on entry.", "fix": "Aim the hand down the line of its own shoulder."}
+      ],
+      "feel": "A smooth roll from one side to the other, driven from the hips, with no scramble.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "Mostly an unloaded hold in front, with one stroke per switch.",
+      "phases": [1, 2, 3],
+      "easier": "kick-on-side",
+      "harder": "catch-up",
+      "stopIf": "The switch turns into a scramble.",
+      "evidence": "C",
+      "sources": ["https://swimsmoothtips.blogspot.com/2017/10/still-doing-catch-up-you-need-to-read.html", "https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf"]
+    },
+    {
+      "id": "catch-up",
+      "name": "Catch-up",
+      "purpose": "A long stroke and a clean entry, without a dead stop out front.",
+      "cues": ["Start the front arm's pull as the other hand passes your head.", "Enter fingertips first, in line with the shoulder.", "Roll to each side; don't swim flat."],
+      "faults": [
+        {"fault": "The front arm waits, parked overhead.", "fix": "Start the catch earlier, as the recovering hand passes your head."},
+        {"fault": "You swim flat.", "fix": "Rotate the hips with each stroke."},
+        {"fault": "The hand crosses the middle.", "fix": "Enter in line with the shoulder."}
+      ],
+      "feel": "Long and continuous, the hands close together out front but never stopped.",
+      "gear": [],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "This is the three-quarter version. Full catch-up, where one hand waits until the other touches it, keeps you flat and pulls the hand across the middle, which is hard on an AC joint.",
+      "phases": [1, 2],
+      "easier": "six-kick-switch",
+      "harder": "three-three-three",
+      "stopIf": "The front shoulder pinches.",
+      "evidence": "C",
+      "sources": ["https://swimsmoothtips.blogspot.com/2017/10/still-doing-catch-up-you-need-to-read.html", "https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf", "https://coachsci.sdsu.edu/swim/biomechs/chollet3.htm", "https://pubmed.ncbi.nlm.nih.gov/17126942/"]
+    },
+    {
+      "id": "fingertip-drag",
+      "name": "Fingertip drag",
+      "purpose": "A relaxed recovery that sets up a clean entry.",
+      "cues": ["Drag your fingertips along the surface.", "Bend the elbow only as far as feels easy.", "The hand enters in front of the shoulder."],
+      "faults": [
+        {"fault": "You force the elbow high.", "fix": "Let the arm swing a little wider and straighter."},
+        {"fault": "The hand can't clear the water.", "fix": "Roll further toward the recovering arm."},
+        {"fault": "The wrist bends sharply on entry.", "fix": "Keep the wrist fairly straight as the hand goes in."}
+      ],
+      "feel": "The recovering arm loose and light, with the effort only in the pull.",
+      "gear": [],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "Full-stroke freestyle with a guided recovery. Forcing a high elbow adds strain, so the cue keeps it easy.",
+      "phases": [1, 2, 3],
+      "easier": "kick-on-side",
+      "harder": null,
+      "stopIf": "You feel it at the top of the shoulder.",
+      "evidence": "C",
+      "sources": ["https://blog.swimsmooth.com/p/stop-forcing-the-perfect-arm-recovery", "https://pmc.ncbi.nlm.nih.gov/articles/PMC10572881"]
+    },
+    {
+      "id": "snorkel-swim",
+      "name": "Snorkel swim",
+      "purpose": "Head position and a steady breath out.",
+      "cues": ["Eyes down, no breathing turn.", "Breathe out steadily through the snorkel.", "Hands stay outside the centre line."],
+      "faults": [
+        {"fault": "You stop rotating, with no breath to turn for.", "fix": "Roll the hips as if you were breathing."},
+        {"fault": "You hold your breath.", "fix": "Hum out steadily through the mouth or nose."},
+        {"fault": "Water comes down the tube.", "fix": "Look at the pool floor, not forward."}
+      ],
+      "feel": "A quiet, level head with the whole body in line behind it.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "Full-stroke freestyle. With no breathing turn your rotation is at its most even, which makes the hand path easier to watch.",
+      "phases": [1, 2, 3, 4, 5],
+      "easier": "bobs",
+      "harder": null,
+      "stopIf": "Water in the snorkel makes you lift your head.",
+      "evidence": "C",
+      "sources": ["https://pmc.ncbi.nlm.nih.gov/articles/PMC8950838/", "https://pubmed.ncbi.nlm.nih.gov/20379828/", "https://pubmed.ncbi.nlm.nih.gov/35835728/"]
+    },
+    {
+      "id": "single-arm",
+      "name": "Single arm",
+      "purpose": "The catch and the pull, one side at a time.",
+      "cues": ["Resting arm by your side.", "Wear the snorkel, or breathe to the resting side.", "Elbow above the hand at the catch."],
+      "faults": [
+        {"fault": "You stay flat.", "fix": "Roll fully toward the working arm, as in the full stroke."},
+        {"fault": "The hand pulls under your body.", "fix": "Pull in line with the shoulder."},
+        {"fault": "You lift your head to breathe.", "fix": "Use the snorkel until the timing is easy."}
+      ],
+      "feel": "Rotation and pull working together, each stroke starting from the hip.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "high",
+      "shoulderNote": "One arm does all the pulling, and with no fins the kick gives it little help. Keep it to 25 m and change arms each length.",
+      "phases": [2, 3, 4],
+      "easier": "doggy-paddle",
+      "harder": "three-three-three",
+      "stopIf": "The working shoulder complains.",
+      "evidence": "C",
+      "sources": ["https://ojs.ub.uni-konstanz.de/cpa/article/view/622/547", "https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf", "https://coachsci.sdsu.edu/swim/biomechs/arellano.htm"]
+    },
+    {
+      "id": "fist-swim",
+      "name": "Fist swim",
+      "purpose": "Using the forearm in the pull.",
+      "cues": ["Close both fists.", "Fingers to the floor early, forearm upright.", "Open the hands for the last length."],
+      "faults": [
+        {"fault": "The arms windmill fast.", "fix": "Slow them down until the forearm holds the water."},
+        {"fault": "The elbow drops.", "fix": "Bend the elbow first, then press back."},
+        {"fault": "The wrist bends.", "fix": "Keep the fist in line with the forearm."}
+      ],
+      "feel": "The forearm pressing water back, then the open hand feeling huge on the last length.",
+      "gear": [],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "The same movement as freestyle with less hand. Rushing the strokes or dropping the elbow raises the load.",
+      "phases": [2, 3, 4],
+      "easier": "doggy-paddle",
+      "harder": "single-arm",
+      "stopIf": "The stroke turns into a windmill.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/fitness-and-training/articles-and-videos/articles/swimming-with-fists-a-drill-to-be-more-efficient-on-all-four-strokes"]
+    },
+    {
+      "id": "backstroke-kick",
+      "name": "Backstroke kick",
+      "purpose": "Hip position, and a rest for the arms.",
+      "cues": ["Ears in the water, chin slightly up.", "Hips at the surface.", "Small, quick kick."],
+      "faults": [
+        {"fault": "You sit in the water.", "fix": "Push the hips up and let the head go back."},
+        {"fault": "The knees break the surface.", "fix": "Kick from the hip, toes just breaking the water."},
+        {"fault": "You drift into the lane rope.", "fix": "Keep a line on the ceiling or glance at the ropes."}
+      ],
+      "feel": "Lying on the water while the legs do quiet, steady work.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "Arms by your sides. Clinicians suggest it as the kick for sore shoulders.",
+      "phases": [1, 2, 3, 4, 5],
+      "easier": null,
+      "harder": null,
+      "stopIf": "Your neck strains.",
+      "evidence": "C",
+      "sources": ["https://pmc.ncbi.nlm.nih.gov/articles/PMC2953356"]
+    },
+    {
+      "id": "breaststroke-arms",
+      "name": "Breaststroke arms with flutter kick",
+      "purpose": "A gentle change of stroke.",
+      "cues": ["A small pull in front of the shoulders.", "No wide sweep.", "Easy flutter kick."],
+      "faults": [
+        {"fault": "The hands pull back past the shoulders.", "fix": "Stop the hands under your chest."},
+        {"fault": "You lift your head high to breathe.", "fix": "Breathe low, chin near the water."},
+        {"fault": "The arms rush.", "fix": "Glide briefly with the arms forward."}
+      ],
+      "feel": "A small, easy scoop in front of your face, with the legs keeping you level.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "No overhead recovery, and the hands stay in front. AC joint rehab brings breaststroke back weeks before freestyle.",
+      "phases": [2, 3, 4, 5],
+      "easier": null,
+      "harder": null,
+      "stopIf": "The pull goes wide behind the shoulders.",
+      "evidence": "C",
+      "sources": ["https://www.rjah.nhs.uk/media/3ihg3egs/acj-stabilisation-guideline-2024.pdf", "https://www.ouh.nhs.uk/media/br4bznoe/acj-lockdown.pdf", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953356"]
+    },
+    {
+      "id": "board-kick",
+      "name": "Kick with the board",
+      "purpose": "Leg fitness and a break for the arms.",
+      "cues": ["Forearms on the board, elbows bent.", "Kick from the hips.", "Breathe forward, or use the snorkel."],
+      "faults": [
+        {"fault": "Your arms are locked straight overhead.", "fix": "Bend the elbows and rest the forearms on the board."},
+        {"fault": "The lower back arches to lift the head.", "fix": "Use the snorkel and keep the face down."},
+        {"fault": "A big kick from bent knees.", "fix": "Smaller and faster, from the hip."}
+      ],
+      "feel": "Legs working, shoulders and neck relaxed.",
+      "gear": ["kickboard"],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "Holding the far end with straight arms keeps the arm fully raised and turned in, a known stressor for sore shoulders. Forearms on the board ease it; on a shoulder day kick with the snorkel or on your back instead.",
+      "phases": [2, 3, 4, 5],
+      "easier": "snorkel-kick",
+      "harder": null,
+      "stopIf": "The arms-forward position aches.",
+      "evidence": "C",
+      "sources": ["https://pmc.ncbi.nlm.nih.gov/articles/PMC2953356", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3435931/"]
+    },
+    {
+      "id": "front-scull",
+      "name": "Front scull",
+      "purpose": "Feel the water with your hands and forearms, for a better catch.",
+      "cues": ["Arms forward, hands just below the surface.", "Small figure-eights from the wrists; elbows still.", "Press the water toward your feet."],
+      "faults": [
+        {"fault": "You bob up and down.", "fix": "Angle the palms back, not down."},
+        {"fault": "It turns into a small breaststroke pull.", "fix": "Keep it a sideways sweep, out and in."},
+        {"fault": "You don't move.", "fix": "Press on both the out-sweep and the in-sweep."}
+      ],
+      "feel": "Pressure on the palms both ways, and a slow, steady creep forward.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "low",
+      "shoulderNote": "The shoulders stay still and relaxed; the work is in the hands and forearms, in front of the shoulders. Kick lightly rather than using the pull buoy on a shoulder day.",
+      "phases": [1, 2, 3],
+      "easier": null,
+      "harder": "doggy-paddle",
+      "stopIf": "You feel it in the front or top of the shoulder rather than the forearms.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/fitness-and-training/articles-and-videos/articles/how-sculling-will-make-you-a-better-swimmer", "https://www.usms.org/fitness-and-training/articles-and-videos/videos/learn-to-swim-freestyle-with-this-drill-progression", "https://blog.swimsmooth.com/p/effective-propulsion-stop-slipping"]
+    },
+    {
+      "id": "doggy-paddle",
+      "name": "Doggy paddle",
+      "purpose": "A high-elbow catch, with the arms recovering under water.",
+      "cues": ["Reach forward, fingers down to start each pull.", "Elbows high, hands just outside the shoulders.", "Recover under water; let the hips and shoulders roll."],
+      "faults": [
+        {"fault": "Straight arms pushing down.", "fix": "Bend the elbow first, then press back."},
+        {"fault": "Short, choppy strokes.", "fix": "Reach to full length before each catch."},
+        {"fault": "Head up, hips sinking.", "fix": "Face down, with the snorkel."}
+      ],
+      "feel": "Holding the water with the whole forearm, as if pulling over a barrel.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "low",
+      "shoulderNote": "No recovery over the water and no reach across the body.",
+      "phases": [1, 2, 3, 4],
+      "easier": "front-scull",
+      "harder": "fist-swim",
+      "stopIf": "The shoulder hurts at full reach.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/fitness-and-training/articles-and-videos/videos/learn-to-swim-freestyle-with-this-drill-progression", "https://blog.swimsmooth.com/p/effective-propulsion-stop-slipping", "https://vuir.vu.edu.au/42163/"]
+    },
+    {
+      "id": "bobs",
+      "name": "Bobs",
+      "purpose": "A full, relaxed breath out under water.",
+      "cues": ["Stand chest deep, holding the wall.", "Bend the knees until your head is under; blow all the air out.", "Rise, breathe in only, and go again."],
+      "faults": [
+        {"fault": "You're still breathing out as you surface.", "fix": "Empty the lungs before your mouth clears the water."},
+        {"fault": "Only a trickle of bubbles.", "fix": "Hum or sigh it all out."},
+        {"fault": "One big blast, then a gasp.", "fix": "A steady, controlled breath out."}
+      ],
+      "feel": "Calm and unhurried, with an easy breath in that doesn't need snatching.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "No arm work.",
+      "phases": [1, 2, 3, 4, 5],
+      "easier": null,
+      "harder": "snorkel-swim",
+      "stopIf": "You feel dizzy or panicky. Stand and breathe normally.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/-/media/usms/pdfs/alts/alts_aprilvolunteerguide.pdf", "https://www.usms.org/fitness-and-training/guides/freestyle/breathing", "https://pubmed.ncbi.nlm.nih.gov/35835728/"]
+    },
+    {
+      "id": "streamline-glide",
+      "name": "Push and glide",
+      "purpose": "A low-drag push-off from every wall: 1500 m in a 25 m pool has 60 of them.",
+      "cues": ["Push off under the surface, arms long beside your ears.", "Head between the arms, legs together.", "Glide until you slow, then kick and swim."],
+      "faults": [
+        {"fault": "You lift your head to look ahead.", "fix": "Eyes down; ease the chin forward on the first stroke."},
+        {"fault": "Arms apart and loose.", "fix": "Hands together, stacked only if that's comfortable."},
+        {"fault": "You push off on the surface.", "fix": "Sink a little first so your whole body is under."}
+      ],
+      "feel": "Sliding like an arrow, a little further each time.",
+      "gear": [],
+      "shoulderLoad": "low",
+      "shoulderNote": "A few seconds of unloaded reach overhead per wall. Widen the hands if a tight streamline pinches.",
+      "phases": [1, 2, 3, 4, 5],
+      "easier": null,
+      "harder": null,
+      "stopIf": "Reaching overhead pinches the shoulder. Push off with the hands wider.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/fitness-and-training/articles-and-videos/articles/improving-your-underwater-game", "https://sta.co.uk/wp-content/uploads/2012/10/Teaching-Front-Crawl.pdf"]
+    },
+    {
+      "id": "snorkel-kick",
+      "name": "Kick with the snorkel",
+      "purpose": "Body position, and a kick with nothing on the shoulder.",
+      "cues": ["Face down, arms by your sides.", "Tummy in; heels bubble at the surface.", "Small kick from the hip."],
+      "faults": [
+        {"fault": "Your legs sink.", "fix": "Press the chest down a little and kick from the hip."},
+        {"fault": "The knees bend a lot.", "fix": "Long, loose legs."},
+        {"fault": "You lift your head.", "fix": "Trust the snorkel and look down."}
+      ],
+      "feel": "Level and quiet, hips near the surface.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "low",
+      "shoulderNote": "Arms by your sides: the kick to choose when the shoulder needs care.",
+      "phases": [1, 2, 3, 4, 5],
+      "easier": null,
+      "harder": "kick-on-side",
+      "stopIf": "The snorkel floods and you lift your head.",
+      "evidence": "C",
+      "sources": ["https://www.swimwales.org/wp-content/uploads/2025/04/Swim-Wales-Drill-Progressions-Explanations-Frontcrawl.pdf", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2953356"]
+    },
+    {
+      "id": "zero-to-six",
+      "name": "Zero to six kick",
+      "purpose": "Find the kick rhythm for distance and for speed.",
+      "cues": ["One length each: no kick, two beats, four, then six.", "Time each downbeat with the other hand's entry.", "Notice which rhythm keeps you balanced."],
+      "faults": [
+        {"fault": "Your legs wiggle on the no-kick length.", "fix": "Keep them together and let them trail."},
+        {"fault": "A big, wide kick.", "fix": "Close and loose; tap the toes near the surface."},
+        {"fault": "The kick drifts out of time.", "fix": "Count the downbeats against each hand entry."}
+      ],
+      "feel": "One rhythm clearly costs the least: likely two beats for long swims and six for fast ones.",
+      "gear": [],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "Full-stroke freestyle. The no-kick length puts more on the arms, so keep it to one length.",
+      "phases": [2, 3, 4],
+      "easier": "snorkel-kick",
+      "harder": null,
+      "stopIf": "The no-kick length makes the shoulder work hard. Skip that length.",
+      "evidence": "C",
+      "sources": ["https://www.usms.org/-/media/usms/pdfs/ebooks/master_your_freestyle_guide_usmastersswimming.pdf", "https://coachsci.sdsu.edu/swim/biomechs/chollet3.htm"]
+    },
+    {
+      "id": "three-three-three",
+      "name": "3-3-3",
+      "purpose": "Carry the single-arm catch straight into the full stroke.",
+      "cues": ["Three strokes right, three left, three full; repeat.", "Resting arm by your side, snorkel on.", "Keep the same catch on the full strokes."],
+      "faults": [
+        {"fault": "Rotation goes on the switch.", "fix": "Roll toward each working arm."},
+        {"fault": "The full strokes rush.", "fix": "Same length and timing as the single-arm strokes."},
+        {"fault": "You lift your head.", "fix": "Keep the snorkel on until the pattern flows."}
+      ],
+      "feel": "The full strokes feel easy and connected after the single-arm ones.",
+      "gear": ["snorkel"],
+      "shoulderLoad": "moderate",
+      "shoulderNote": "Single-arm strokes, but only three in a row before both arms share the work.",
+      "phases": [2, 3, 4],
+      "easier": "single-arm",
+      "harder": null,
+      "stopIf": "The single-arm strokes make the shoulder complain.",
+      "evidence": "C",
+      "sources": ["https://blog.goswim.tv/post/freestyle-3l-3r-single-arm", "https://media.specialolympics.org/resources/sports-essentials/swimming/m-e-r-c/Coaches-Cards-Freestyle-EN.pdf"]
+    }
+  ]
+}

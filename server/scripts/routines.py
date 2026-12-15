@@ -6,7 +6,9 @@ sync mutations (missing moves, sessions, blocks, prescriptions) as JSON for POST
 With --swim-mutations <weekId> [revs] --phase N it prints only the swims: pool blocks added to
 the end of the lifting routines and the swim-only routines, leaving everything else as it is.
 With --write-swims --phase N [--dry-run] it reads the server (CHALK_SERVER, CHALK_TOKEN) and
-posts those swims itself; run it on the server after each passed exit test.
+posts those swims itself; run it on the server after each passed exit test. Add --week N (or
+--week now) to fill the drill slots from that week's rotation; --phase then defaults to the
+week's calendar phase. With --drill-rotation it prints the 26 week rotation as a table.
 Ids are stable (derived from names the same way StableId.named does), so running it again
 updates the same records instead of adding copies.
 """
@@ -14,9 +16,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -223,37 +226,123 @@ SWIM_PHASES = {
 
 
 def swim(role, distance, reps=1, stroke="free", rest=0, effort="easy", gear=(), drill=None):
+    assert drill is None or drill in DRILLS, f"unknown drill {drill}"
     return (role, stroke, reps, distance, rest, effort, list(gear), drill)
 
 
-def swim_template(name, phase):
+# Week by week, each swim's drill slot moves through drills that suit its job and the phase
+# (the catalogue's `phases`), so a drill comes back every few weeks instead of the same two
+# all block. Without a week the slots keep the fixed drills written on 14 December 2026.
+# Left out of the rotation: single arm (high shoulder load; 3-3-3 covers it, and Claude can
+# still write it by hand for a 25), the kicks (the aerobic swim has its own kick set) and
+# bobs and push and glide, which are wall skills for warm-ups rather than lengths.
+DRILL_SLOTS = {
+    # After pull and push days, so nothing heavy on the shoulder: balance and timing first.
+    "technique": ["six-kick-switch", "catch-up", "kick-on-side", "doggy-paddle", "three-three-three", "front-scull",
+                  "fingertip-drag", "breaststroke-arms"],
+    "aerobic": ["kick-on-side", "fingertip-drag", "front-scull", "fist-swim", "doggy-paddle", "breaststroke-arms"],
+    # Before CSS repeats and fast 25s: drills that sharpen the catch and the kick's timing.
+    "css": ["fingertip-drag", "fist-swim", "snorkel-swim", "zero-to-six", "catch-up"],
+    "speed": ["zero-to-six", "fist-swim", "catch-up", "snorkel-swim"],
+    "short": ["catch-up", "six-kick-switch", "doggy-paddle", "kick-on-side", "fingertip-drag"],
+    # The long swim's drill stays the snorkel swim: an even stroke before the distance.
+    "long": ["snorkel-swim"],
+}
+FIXED_DRILLS = {"technique": None, "aerobic": None, "css": None, "speed": None, "short": "catch-up", "long": "snorkel-swim"}
+SWIM_START = date(2026, 12, 14)  # Monday of week 1 (SwimPlan.start in the app)
+
+
+def swim_week(on: date) -> int:
+    return max(1, (on - SWIM_START).days // 7 + 1)
+
+
+def guide_phase(week: int) -> int:
+    """SwimPhase.guide(week:): the calendar default when no exit test has moved it."""
+    return 1 if week <= 4 else 2 if week <= 10 else 3 if week <= 16 else 4 if week <= 22 else 5
+
+
+def used_slots(phase: int) -> list[str]:
+    """The drill slots this phase's swims have (CSS swims from phase 3, speed from phase 4),
+    the shortest lists first so they get their pick."""
+    p = SWIM_PHASES[phase]
+    return (["css"] if p["quality"] == "css" else []) + (["speed"] if p.get("speed") else []) + \
+        ["short", "technique", "aerobic", "long"]
+
+
+def week_drills(week: int, phase: int) -> dict[str, str]:
+    """One drill per slot for the week: each slot's list, cut to the drills the catalogue gives
+    this phase (reaching back a phase at a time while that leaves fewer than three), turned on
+    by one each week. A drill another swim already has that week is skipped when the slot has
+    another; the long swim's fixed snorkel swim doesn't count."""
+    chosen: dict[str, str] = {}
+    for slot in used_slots(phase):
+        ids = DRILL_SLOTS[slot]
+        ok, back = [], 0
+        while len(ok) < 3 and back < phase:
+            ok = [i for i in ids if any(phase - k in DRILLS[i]["phases"] for k in range(back + 1))]
+            back += 1
+        ok = ok or ids[:1]
+        turned = ok[(week - 1) % len(ok):] + ok[:(week - 1) % len(ok)]
+        taken = {d for k, d in chosen.items() if k != "long"}
+        chosen[slot] = next((i for i in turned if i not in taken), turned[0])
+    return chosen
+
+
+def slot_drill(slot, phase, week):
+    if week is None:
+        fixed = {"technique": "catch-up" if phase % 2 else "six-kick-switch",
+                 "aerobic": "kick-on-side" if phase == 1 else "fingertip-drag"}
+        return fixed.get(slot, FIXED_DRILLS[slot])
+    return week_drills(week, phase)[slot]
+
+
+def drill_set(slot, distance, rest, phase, week):
+    """The drill set; the CSS and speed swims had a freestyle build here until the rotation."""
+    drill = slot_drill(slot, phase, week)
+    if drill is None:
+        return swim("drill", distance, 4, rest=rest, effort="steady")
+    return swim("drill", distance, 6 if slot == "technique" else 4, "drill", rest, drill=drill)
+
+
+def swim_template(name, phase, week=None):
     p = SWIM_PHASES[phase]
     if name == "technique":
         return [swim("warmup", 200, stroke="choice"),
-                swim("drill", 50, 6, "drill", 20, drill="catch-up" if phase % 2 else "six-kick-switch"),
+                drill_set("technique", 50, 20, phase, week),
                 swim("main", 50, 4, rest=15),
                 swim("cooldown", 100, stroke="back")]
     if name == "aerobic":
-        sets = [swim("warmup", 200), swim("drill", 25, 4, "drill", 20, drill="kick-on-side" if phase == 1 else "fingertip-drag"),
+        sets = [swim("warmup", 200), drill_set("aerobic", 25, 20, phase, week),
                 swim("main", 100, p["main"], rest=p["main_rest"], effort="steady")]
         if p["pull"]:
             sets.append(swim("main", 100, p["pull"], "pull", p["main_rest"], "steady", ["pullBuoy"]))
         return sets + [swim("kick", 25, 4, "kick", 20, gear=["kickboard"]),
                        swim("cooldown", 100, stroke="breast" if phase >= 3 else "back")]
     if name == "css":
-        return [swim("warmup", 200), swim("drill", 50, 4, rest=20, effort="steady"),
+        return [swim("warmup", 200), drill_set("css", 50, 20, phase, week),
                 swim("main", 100, p["main"], rest=15, effort="css"), swim("cooldown", 100, stroke="breast")]
     if name == "speed":
-        return [swim("warmup", 200), swim("drill", 50, 4, rest=20, effort="steady"),
+        return [swim("warmup", 200), drill_set("speed", 50, 20, phase, week),
                 swim("main", 25, 10, rest=40, effort="fast"), swim("main", 100, 2, rest=120, effort="steady"),
                 swim("cooldown", 100, stroke="breast")]
     if name == "short":
-        return [swim("warmup", 100), swim("drill", 25, 4, "drill", 15, drill="catch-up"),
+        return [swim("warmup", 100), drill_set("short", 25, 15, phase, week),
                 swim("main", 25, 4, rest=15, effort="steady"), swim("cooldown", 100)]
     if name == "long":
-        return [swim("warmup", 200), swim("drill", 50, 4, "drill", 20, drill="snorkel-swim"),
+        return [swim("warmup", 200), drill_set("long", 50, 20, phase, week),
                 swim("main", p["continuous"], effort="steady"), swim("cooldown", 100, stroke="back")]
     raise KeyError(name)
+
+
+def rotation_table(weeks=26):
+    """The dry run: each week's phase and the drill in every slot, as a Markdown table."""
+    out = ["| Week | From | Phase | Technique | Aerobic | CSS | Speed | Short | Long |", "|---|---|---|---|---|---|---|---|---|"]
+    for w in range(1, weeks + 1):
+        ph = guide_phase(w)
+        d = week_drills(w, ph)
+        cells = [DRILL_NAMES[d[k]] if k in d else "–" for k in ("technique", "aerobic", "css", "speed", "short", "long")]
+        out.append(f"| {w} | {(SWIM_START + timedelta(days=7 * (w - 1))).strftime('%-d %b')} | {ph} | " + " | ".join(cells) + " |")
+    return "\n".join(out)
 
 
 # Which swim follows which lifting routine (SWIMMING.md, "Where the swims go").
@@ -267,16 +356,16 @@ def host_swim(routine, phase):
     return quality.get(routine)
 
 
-def swim_routines(phase):
+def swim_routines(phase, week=None):
     p = SWIM_PHASES[phase]
     return [
         dict(name="Long swim", detail=f"{p['continuous']} m without stopping", kind="swim", intensity="moderate", minutes=40,
-             place="Commercial gym", group="Swimming", swims=swim_template("long", phase),
+             place="Commercial gym", group="Swimming", swims=swim_template("long", phase, week),
              notes="Swim the main set without stopping, at a pace you could talk at. Stop and rest at the wall if you need to; the watch keeps the distance."),
         dict(name="Technique swim", detail="drills and easy lengths", kind="swim", intensity="easy", minutes=25,
-             place="Commercial gym", group="Swimming", swims=swim_template("technique", phase)),
+             place="Commercial gym", group="Swimming", swims=swim_template("technique", phase, week)),
         dict(name="Short swim", detail="400 m that always counts", kind="swim", intensity="easy", minutes=12,
-             place="Commercial gym", group="Swimming", swims=swim_template("short", phase),
+             place="Commercial gym", group="Swimming", swims=swim_template("short", phase, week),
              notes="The swim version of the 12 minute workout."),
         dict(name="Swim test: 100 m and longest", detail="the week 1 baseline", kind="swim", intensity="hard", minutes=30,
              place="Commercial gym", group="Swimming", swims=[
@@ -295,10 +384,17 @@ SWIM_LABELS = {"warmup": "Warm-up", "drill": "Drills", "main": "Main", "kick": "
 STROKE_LABELS = {"free": "freestyle", "back": "backstroke", "breast": "breaststroke", "kick": "kick", "pull": "pull",
                  "drill": "drill", "choice": "any stroke"}
 EFFORT_LABELS = {"easy": "easy", "steady": "steady", "css": "at CSS", "fast": "fast", "test": "for time"}
-DRILL_NAMES = {"kick-on-side": "kick on side", "six-kick-switch": "6-kick switch", "catch-up": "catch-up",
-               "fingertip-drag": "fingertip drag", "snorkel-swim": "snorkel swim", "single-arm": "single arm",
-               "fist-swim": "fist swim", "backstroke-kick": "backstroke kick", "board-kick": "kick with the board",
-               "breaststroke-arms": "breaststroke arms with flutter kick"}
+# The drill catalogue. SWIM_DRILLS names it when the script is fed over stdin (server/README.md).
+DRILLS = {d["id"]: d for d in json.loads(
+    Path(os.environ.get("SWIM_DRILLS") or Path(__file__).resolve().parents[2] / "shared" / "swim-drills.json").read_text())["drills"]}
+
+
+def inline_name(name):
+    """The name inside a sentence, as ChalkKit's SwimDrill.inlineName: "catch-up", "6-kick switch"."""
+    return name if len(name) > 1 and name[1].isupper() else name[:1].lower() + name[1:]
+
+
+DRILL_NAMES = {i: inline_name(d["name"]) for i, d in DRILLS.items()}
 GEAR_LABELS = {"kickboard": "kickboard", "pullBuoy": "pull buoy", "snorkel": "snorkel", "paddles": "paddles"}
 
 
@@ -482,7 +578,8 @@ def swim_block_data(session_id, order, swim_set):
             "swimEffort": effort, "swimGear": gear, "swimDrill": drill}
 
 
-def swim_mutations(week_id: str, phase: int, revs: dict[str, int] | None = None, live: set[str] | None = None):
+def swim_mutations(week_id: str, phase: int, revs: dict[str, int] | None = None, live: set[str] | None = None,
+                   week: int | None = None):
     """Adds swims and nothing else: pool blocks at the end of the lifting routines (order 100 on,
     after anything already there) and the swim-only routines. Existing sessions keep their day,
     blocks and edits. Running it again at another phase rewrites only these swim blocks; a host
@@ -514,12 +611,12 @@ def swim_mutations(week_id: str, phase: int, revs: dict[str, int] | None = None,
             continue
         sid = stable_id(f"routine|{r['name'].lower()}")
         key = f"routine|{r['name'].lower()}"
-        sets = swim_template(kind, phase)
+        sets = swim_template(kind, phase, week)
         for i, st in enumerate(sets):
             put("plannedBlocks", stable_id(f"{key}|swim|{i}"), swim_block_data(sid, 100 + i, st))
         remove_extra(sid, key, len(sets))
 
-    for i, r in enumerate(swim_routines(phase)):
+    for i, r in enumerate(swim_routines(phase, week)):
         key = f"routine|{r['name'].lower()}"
         sid = stable_id(key)
         put("plannedSessions", sid, {
@@ -532,7 +629,7 @@ def swim_mutations(week_id: str, phase: int, revs: dict[str, int] | None = None,
     return muts
 
 
-def write_swims(server: str, token: str, phase: int, dry_run: bool):
+def write_swims(server: str, token: str, phase: int, dry_run: bool, week: int | None = None):
     """Reads every planned session and block from the server, finds the active plan's first
     template week, and posts the swim mutations with the current revs. Run on the server
     itself (server http://127.0.0.1:8787, token DEVICE_TOKEN)."""
@@ -563,12 +660,13 @@ def write_swims(server: str, token: str, phase: int, dry_run: bool):
         sys.exit(f"These routines are not on the server: {', '.join(missing)}.")
     # The swim routines go in the same week as the lifting routines.
     week_id = live[("plannedSessions", stable_id(f"routine|{hosts[0].lower()}"))]["data"]["weekId"]
-    week = live.get(("planWeeks", week_id))
-    plan = week and live.get(("plans", week["data"]["planId"]))
+    plan_week = live.get(("planWeeks", week_id))
+    plan = plan_week and live.get(("plans", plan_week["data"]["planId"]))
     if not plan or not plan["data"].get("isActive"):
         sys.exit("The routines' week is not in the active plan.")
-    muts = swim_mutations(week_id, phase, revs, live_ids)
-    print(f"Plan {plan['data'].get('name')}, week {week_id}: {len(muts)} changes for phase {phase}.")
+    muts = swim_mutations(week_id, phase, revs, live_ids, week)
+    drills = f", drills for week {week}" if week else ""
+    print(f"Plan {plan['data'].get('name')}, week {week_id}: {len(muts)} changes for phase {phase}{drills}.")
     if dry_run:
         return
     results = call("/api/sync", {"mutations": muts})["results"]
@@ -578,21 +676,34 @@ def write_swims(server: str, token: str, phase: int, dry_run: bool):
     print(statuses)
 
 
+def week_arg():
+    """--week N picks the drill rotation's week (1 is from 14 December 2026); --week now
+    works it out from today. Without it the drill slots stay fixed."""
+    if "--week" not in sys.argv:
+        return None
+    value = sys.argv[sys.argv.index("--week") + 1]
+    return swim_week(date.today()) if value == "now" else int(value)
+
+
 def phase_arg(default=1):
     if "--phase" in sys.argv:
         return int(sys.argv[sys.argv.index("--phase") + 1])
-    return default
+    week = week_arg()
+    return guide_phase(week) if week else default
 
 
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "--write-swims":
         import os
         write_swims(os.environ.get("CHALK_SERVER", "http://127.0.0.1:8787"), os.environ["CHALK_TOKEN"], phase_arg(),
-                    dry_run="--dry-run" in sys.argv)
+                    dry_run="--dry-run" in sys.argv, week=week_arg())
+        sys.exit(0)
+    if len(sys.argv) >= 2 and sys.argv[1] == "--drill-rotation":
+        print(rotation_table())
         sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "--swim-mutations":
         revs = json.loads(sys.argv[3]) if len(sys.argv) > 3 and not sys.argv[3].startswith("--") else {}
-        print(json.dumps({"mutations": swim_mutations(sys.argv[2], phase_arg(), revs)}))
+        print(json.dumps({"mutations": swim_mutations(sys.argv[2], phase_arg(), revs, week=week_arg())}))
         sys.exit(0)
     if len(sys.argv) >= 3 and sys.argv[1] == "--mutations":
         ids = json.loads(sys.argv[3]) if len(sys.argv) > 3 else {}

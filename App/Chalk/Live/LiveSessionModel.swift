@@ -503,6 +503,12 @@ final class LiveSessionModel: Identifiable {
         revision += 1
     }
 
+    /// How a logged drill felt; nil clears it.
+    func setFeel(_ feel: Int?, on swim: SwimLog) {
+        store.setFeel(feel, on: swim)
+        revision += 1
+    }
+
     func delete(_ swim: SwimLog) {
         store.softDelete(swim)
         revision += 1
@@ -523,7 +529,56 @@ final class LiveSessionModel: Identifiable {
         updateShoulder(pain: shoulderPain, now: now)
         // G1, G2: did any move earn a harder version, or stall?
         store.evaluateLadders(after: log, now: now)
-        SessionLiveActivity.end(logId: log.id, finished: true)
+        SessionLiveActivity.end(logId: log.id, finished: true, summary: summaryState(now: now))
+        // The day counts now: today's nudges and the morning-after notice go.
+        Task { [store] in await Reminders.dayChanged(store: store, now: now) }
+    }
+
+    /// What the Live Activity shows once the workout is saved: the streak, the time and
+    /// what was logged, with no timer or buttons left running.
+    private func summaryState(now: Date) -> SessionActivityAttributes.ContentState {
+        let minutes = max(1, Int(now.timeIntervalSince(log.startedAt) / 60))
+        let streak = StreakStatus.make(store: store, now: now).count
+        let sets = store.sets(in: log).filter { !$0.isWarmup }.count
+        let climbs = store.climbs(in: log).count
+        let metres = store.swims(in: log).reduce(0) { $0 + $1.metres }
+        var parts = ["Done in \(Format.minutes(minutes))"]
+        if sets > 0 { parts.append(sets == 1 ? "1 set" : "\(sets) sets") }
+        if climbs > 0 { parts.append(climbs == 1 ? "1 climb" : "\(climbs) climbs") }
+        if metres > 0 { parts.append("\(metres) m") }
+        return .init(title: streak > 0 ? "\(StreakStatus.daysText(streak)) in a row" : planned.name,
+                     progress: parts.joined(separator: ", "),
+                     step: steps.count, stepCount: steps.count, finishedMinutes: minutes)
+    }
+
+    /// This workout's records, one line each: the best rep record per move against every
+    /// earlier workout, and a send harder than any before it.
+    func records() -> [String] {
+        var lines: [String] = []
+        let sets = store.sets(in: log).filter { !$0.isWarmup }
+        var seen = Set<UUID>()
+        for set in sets where !seen.contains(set.exerciseId) {
+            seen.insert(set.exerciseId)
+            guard let exercise = store.exercise(set.exerciseId),
+                  exercise.defaultIncrement > 0 || exercise.isBodyweight else { continue }
+            let history = store.allSets(of: exercise.id, excluding: log.id)
+            let best = sets.filter { $0.exerciseId == exercise.id }
+                .filter { Records.isRepRecord($0.asLogged, history: history) }
+                .max { Records.estimatedOneRepMax(weight: $0.weightLb, reps: $0.reps)
+                    < Records.estimatedOneRepMax(weight: $1.weightLb, reps: $1.reps) }
+            if let best {
+                lines.append("\(exercise.name): \(recordText(SetDraft(weight: best.weightLb, reps: best.reps, rpe: nil), exercise))")
+            }
+        }
+        let climbs = store.climbs(in: log)
+        let earlier = store.all(ClimbLog.self).filter { $0.deletedAt == nil && $0.workoutLogId != log.id }
+        for system in GradeSystem.allCases {
+            guard let top = climbs.filter({ $0.sent && $0.gradeSystemRaw == system.rawValue }).max(by: { $0.gradeIndex < $1.gradeIndex }),
+                  let previous = Records.hardestSend(earlier.filter { $0.gradeSystemRaw == system.rawValue }.map { ($0.gradeIndex, $0.sent) }),
+                  top.gradeIndex > previous else { continue }
+            lines.append("Hardest \(system == .vScale ? "boulder" : "route") yet: \(top.gradeLabel)")
+        }
+        return lines
     }
 
     /// S2 and S4: the check-in, then prehab progression from this session's shoulder work.
@@ -569,6 +624,7 @@ final class LiveSessionModel: Identifiable {
         restTask?.cancel()
         store.delete(log, now: .now)
         SessionLiveActivity.end(logId: log.id, finished: false)
+        Task { [store] in await Reminders.dayChanged(store: store) }
     }
 
     // MARK: Live Activity

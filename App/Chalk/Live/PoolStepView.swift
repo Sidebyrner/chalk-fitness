@@ -12,6 +12,7 @@ struct PoolStepView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing: Editing?
     @State private var openDrill: UUID?
+    @State private var drillDetail: SwimDrill?
     @State private var ticked = 0
 
     struct Editing: Identifiable {
@@ -105,6 +106,9 @@ struct PoolStepView: View {
             }
         }
         .sensoryFeedback(.success, trigger: ticked)
+        .sheet(item: $drillDetail) { drill in
+            NavigationStack { SwimDrillDetailView(drill: drill, showsDone: true, showsActions: false) }
+        }
         .sheet(item: $editing) { e in
             SwimEditorSheet(title: e.title, value: e.draft, asksForTime: e.asksForTime,
                             onSave: { draft in
@@ -137,7 +141,6 @@ struct PoolStepView: View {
                             .font(.display(21, relativeTo: .title3))
                             .foregroundStyle(Color.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let drill { Text(drill.name).font(.subheadline).foregroundStyle(Color.ink.opacity(0.8)) }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(logged != nil ? "Done" : "")
@@ -148,15 +151,27 @@ struct PoolStepView: View {
                         }
                         .buttonStyle(.textLink)
                         if openDrill == block.id {
-                            SwimDrillCard(drill: drill)
-                                .padding(14)
-                                .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-                                .transition(.opacity)
+                            VStack(alignment: .leading, spacing: 12) {
+                                SwimmerFigure(drill: drill)
+                                    .frame(maxWidth: .infinity, maxHeight: 120)
+                                SwimDrillCard(drill: drill)
+                                Button("Faults, fixes and your history") { drillDetail = drill }
+                                    .buttonStyle(.textLink)
+                            }
+                            .padding(14)
+                            .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                            .transition(.opacity)
                         }
                     }
 
                     if let logged {
                         Text("Done: \(logged.line).").font(.subheadline).foregroundStyle(Color.mute)
+                        if logged.drill != nil {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("How did it feel?").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                                FeelPicker(feel: Binding(get: { logged.feel }, set: { model.setFeel($0, on: logged) }))
+                            }
+                        }
                         Button("Change") { edit(logged, block: block) }
                             .buttonStyle(.secondary)
                     } else if set.role == .test {

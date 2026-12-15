@@ -163,16 +163,22 @@ enum DemoHistory {
                 store.context.insert(log)
                 let week = 9 - back
                 var order = 0
-                func add(_ reps: Int, _ distance: Int, seconds: Int? = nil, block: PlannedBlock? = nil, continuous: Bool? = nil) {
-                    let swim = SwimLog(workoutLogId: log.id, plannedBlockId: block?.id, order: order, stroke: .free,
+                func add(_ reps: Int, _ distance: Int, seconds: Int? = nil, block: PlannedBlock? = nil, continuous: Bool? = nil,
+                         drill: String? = nil, feel: Int? = nil) {
+                    let swim = SwimLog(workoutLogId: log.id, plannedBlockId: block?.id, order: order, stroke: drill == nil ? .free : .drill,
                                        reps: reps, distanceM: distance, loggedAt: start.addingTimeInterval(TimeInterval(order * 300)))
                     swim.seconds = seconds
                     swim.continuous = continuous ?? (reps <= 1)
+                    swim.drill = drill
+                    swim.feel = feel
                     store.context.insert(swim)
                     order += 1
                 }
                 add(1, 200)
-                add(6, 50, continuous: false)
+                // The drill rotates; its feel climbs as the weeks go by, with the odd bad day.
+                let drills = ["kick-on-side", "catch-up", "six-kick-switch", "front-scull"]
+                add(6, 50, continuous: false, drill: drills[(back + i) % drills.count],
+                    feel: min(5, max(1, 2 + week / 3 + (back == 3 ? -1 : 0))))
                 if i == 1 && (back == 1 || back == 4) {
                     let gain = back == 1 ? 8 : 0
                     add(1, 400, seconds: 560 - gain, block: testBlocks[0])

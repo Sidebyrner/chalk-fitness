@@ -17,6 +17,27 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 
 ---
 
+### 2026-12-15: Every pool block says "0 freestyle easy"
+- **What happened:** today's pool on the Mac (and the phone's swim adjustment) reads "main set 0 freestyle easy". All 53 swim blocks on the server have lost their role, distance, stroke and drill. `routines.py` wrote them correctly at 21:53 UTC on 14 December; a sync push at 22:51 UTC replaced them with empty swim fields. A client stores the hash of its own encoding of a pulled record (`SyncEngine.swift`), so a build that didn't know the swim fields hashed them away, and after upgrading to a build that did, the new empty fields looked like a local edit and were pushed over the server's copy. Any future field added to a synced record will do the same.
+- **Where:** Mac Today and the builder; the phone's swim adjustment; the server.
+- **How much it mattered:** blocked the swims: every pool shows 0 m.
+- **Idea:** re-run `routines.py --write-swims` to put the 14 December swims back, and have the sync engine re-pull instead of push when its codec gains fields.
+- **Status:** fixed on 15 December. The sync engine leaves empty fields out of its hashes and, after an update, re-pulls instead of pushing (ARCHITECTURE.md §6); reproduced and checked against a local server with the old and new builds. The 14 December swims were written back at 17:26 UTC (58 changes), and the phone and the Mac pulled them.
+
+### 2026-12-15: The Mac Plan section is cut off in a narrow window
+- **What happened:** below about 900 points wide, the Plan section with the builder is wider than the window: the sidebar is clipped on the left and the builder on the right. At 1300 wide it all fits.
+- **Where:** Mac, Plan, light.
+- **How much it mattered:** minor.
+- **Idea:** give the window a minimum width that fits the sidebar, the session list and the builder.
+- **Status:** open.
+
+### 2026-12-15: Building a workout by hand is slow
+- **What happened:** changing one move's reps meant three pushed screens (session, block, exercise), nothing told you how long the session would run, and there was no way to start from what you usually do.
+- **Where:** Plan tab session editor, iPhone and Mac.
+- **How much it mattered:** slowed me; it's why sessions get written by Claude instead of by hand.
+- **Idea:** one screen where every move, climbing block, circuit and swim set opens in place; the most satisfying builder there is.
+- **Status:** fixed on the `claude/inspicado-pass-a3ab60` branch (Phase 11, Track A). One screen with trays that open in place, drag between blocks, swipe to duplicate or remove with Undo, a live length estimate and body-area coverage, circuit and pool presets, "Usually with this session" and "Recent" at the top of the move picker, Duplicate and Save as a routine, and Edit on a session's detail. Checked in the simulator in light, dark and the largest text size; not yet on a phone, and the Mac builds but has not been seen on screen.
+
 ### 2026-12-07: The Live Activity Done and Skip rest buttons work on the phone
 - **What happened:** tapped Done on the Live Activity during a workout, and it logged the set without opening the app. Skip rest works too.
 - **Where:** Live Activity, iPhone 16 Pro, Debug build of 478517d.
@@ -49,4 +70,4 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 - **Where:** Plan tab day menu and the plan editor, iPhone; seen in Claude's `get_week` on 30 November.
 - **How much it mattered:** slowed me; it also shows Claude a session that isn't real.
 - **Idea:** create the session only once it has a name or a move (a draft until then), or remove an untouched one when the editor closes.
-- **Status:** fixed. A session still called "New session", with no detail, no blocks and no workouts, is removed when you return to the Plan tab or the plan editor, and after 10 minutes when the phone or Mac refreshes (`Store.pruneUntouchedSessions`).
+- **Status:** fixed. A session still called "New session", with no detail, no blocks and no workouts, is removed when you return to the Plan tab or the plan editor, and after 10 minutes when the phone or Mac refreshes (`Store.pruneUntouchedSessions`). Since 15 December a new session is a draft that is not saved at all until it has a name or something in it (35f6e47); the prune stays as a safety net.

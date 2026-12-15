@@ -14,7 +14,15 @@ Notes for the integration pass (Phase 11). Fold into DESIGN.md, DECISIONS.md and
 - Chip's lines follow the mascot voice. On a gentle day (a pain check-in of 3/10 or more in the last 24 hours, or a red recovery reading) every line short of proud and asleep becomes "Today the 12 minute version is enough, or rest. The streak holds either way."
 - The detail line under it is the coach: freeze held or how to earn one, how many days to the next milestone, and the best streak when it is longer.
 
+## The widget
+
+- `WidgetSnapshot.moments` (optional, so older files still load and show the older layout) holds a week of Chip's moments: time, mood, count and line. `WidgetPublisher.moments` works them out as if the app is never opened again. Today follows `Pressure`; each later day is unanswered unless it is a planned rest day, which adds one and sleeps. At 4 am an unanswered day uses the freeze or ends the streak. Each training day's first moment is at 4 am, since the hours before belong to the day before.
+- The widget makes an entry now, at each midnight and at each moment, so Chip worsens through an unanswered day without the app being opened. The app rewrites the file whenever Today refreshes, so a finished workout turns Chip proud.
+- Small: Chip and the count on top, the session and time below. Medium adds recovery, Chip's line and the first exercises while they fit. Lock Screen rectangular: one-colour Chip, session, time and streak. New circular "Streak" widget: Chip and the count. Tinted and clear Home Screens and the Lock Screen draw Chip in outlines (`ChipView(mono:)`).
+- The session shown still changes at midnight, while Chip's day runs to 4 am. Between midnight and 4 am the widget shows tomorrow's session above Chip's "before 4 am" line. Today does the same. Worth deciding in integration whether Today and the widget should follow the 4 am day too.
+- On a rest day after a missed one, Chip sleeps rather than saying the streak is lost (rest days carry no guilt). The morning-after notice is left to the nudges in stage 4.
+
 ## Checking
 
-- Debug only: `-ChalkQASheet mascot` opens a gallery of every mood with a sample line; `-ChalkQAMood <mood>` forces a mood on the card.
-- Checked in the simulator: the gallery, Today (light), Week (dark, accessibility large). Not yet seen: the Mac card on screen (it builds; a Debug Mac run would migrate and sync the real store), a phone.
+- Debug only: `-ChalkQASheet mascot` opens a gallery of every mood with a sample line; `-ChalkQAMood <mood>` forces a mood on the card and the widget (launch on the Today tab, where the widget file is written).
+- Checked in the simulator: the gallery, Today (light), Week (dark, accessibility large); the medium widget ready and crumbling, in default and tinted Home Screens; the week of moments in the widget file; a pre-streak widget file still decodes. Not yet seen: the small, Lock Screen and circular widgets placed on a screen (the small one only in the widget gallery), the Mac card on screen (it builds; a Debug Mac run would migrate and sync the real store), a phone.

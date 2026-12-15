@@ -42,13 +42,30 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
         var source: String
     }
 
+    /// Chip's state from one moment until the next, written as if the app is never opened
+    /// again: the mood worsens through an unanswered day and the count falls at 4 am. The app
+    /// rewrites them whenever something is logged (Phase 11, Track B).
+    struct Moment: Codable, Equatable, Sendable {
+        var at: Date
+        /// A `ChipMood` raw value.
+        var mood: String
+        var count: Int
+        /// Chip speaking.
+        var line: String
+
+        var chipMood: ChipMood { ChipMood(rawValue: mood) ?? .ready }
+    }
+
     var generatedAt: Date
     var recovery: Recovery?
     var days: [Day]
+    /// Optional so snapshots written before the streak reached the widget still load.
+    var moments: [Moment]? = nil
 
     static let appGroup = "group.co.connor.chalk"
     static let widgetKind = "co.connor.chalk.today"
     static let recoveryKind = "co.connor.chalk.recovery"
+    static let streakKind = "co.connor.chalk.streak"
 
     private static var fileURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
@@ -82,6 +99,11 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     func day(containing date: Date, calendar: Calendar = .current) -> Day? {
         let start = calendar.startOfDay(for: date)
         return days.first { $0.date == start }
+    }
+
+    /// Chip's state at a time: the last moment at or before it.
+    func moment(at date: Date) -> Moment? {
+        moments?.last { $0.at <= date }
     }
 
     /// The first session after a day, for "Rest day. Next: ..." lines.

@@ -30,6 +30,8 @@ struct ChipView: View {
     var size: CGFloat = 96
     /// Small idle motion in the app. Widgets and Reduce Motion get the still pose.
     var animated = true
+    /// Outlines only, in one colour, for the Lock Screen and tinted Home Screens.
+    var mono = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -55,7 +57,7 @@ struct ChipView: View {
             let scale = canvasSize.width / ChipDrawing.width
             c.scaleBy(x: scale, y: scale)
             c.translateBy(x: -ChipDrawing.originX, y: -ChipDrawing.originY)
-            ChipDrawing(context: c, t: t).draw(mood)
+            ChipDrawing(context: c, t: t, mono: mono).draw(mood)
         }
     }
 }
@@ -69,16 +71,29 @@ private struct ChipDrawing {
 
     var context: GraphicsContext
     var t: Double
+    var mono = false
 
     // Features sit on the chalk, so they stay dark in both modes; the outline follows the page.
-    let ink = Color(hex: 0x17191C)
-    let outline = Color.ink
-    let chalk = Color(hex: 0xF7F3EA)
-    let shade = Color(hex: 0xE4DCCB)
-    let dust = Color(hex: 0xCFC6B4)
-    let amber = Color(hex: 0xE9A23B)
-    let tearBlue = Color(hex: 0x5B8DEF)
-    let tongue = Color(hex: 0xE5482B)
+    // One colour drops the fills and draws every line in white, which the system tints.
+    var ink: Color { mono ? .white : Color(hex: 0x17191C) }
+    var outline: Color { mono ? .white : Color.ink }
+    var chalk: Color { mono ? .clear : Color(hex: 0xF7F3EA) }
+    var shade: Color { mono ? .clear : Color(hex: 0xE4DCCB) }
+    var dust: Color { mono ? .white.opacity(0.6) : Color(hex: 0xCFC6B4) }
+    var amber: Color { mono ? .white : Color(hex: 0xE9A23B) }
+    var tearBlue: Color { mono ? .white : Color(hex: 0x5B8DEF) }
+    var tongue: Color { mono ? .clear : Color(hex: 0xE5482B) }
+    var eyeWhite: Color { mono ? .clear : .white }
+    var groundLine: Color { mono ? .white.opacity(0.5) : Color.line }
+    var faceText: Color { mono ? .white : Color.mute }
+    var dial: Color { mono ? .clear : Color.surface }
+
+    /// The same drawing in another context (moved or rotated).
+    private func with(_ c: GraphicsContext) -> ChipDrawing {
+        var d = self
+        d.context = c
+        return d
+    }
 
     private func wave(_ speed: Double, _ amount: Double, phase: Double = 0) -> CGFloat {
         CGFloat(sin(t * speed + phase) * amount)
@@ -90,7 +105,7 @@ private struct ChipDrawing {
         case .proud:
             var c = context
             c.translateBy(x: 0, y: wave(3, 1.2))
-            let d = ChipDrawing(context: c, t: t)
+            let d = with(c)
             d.arm(40, 58, 26, 38, fist: true)
             d.arm(80, 58, 94, 38, fist: true)
             d.body(y: 20, h: 78)
@@ -104,7 +119,7 @@ private struct ChipDrawing {
         case .ready:
             var c = context
             c.translateBy(x: 0, y: wave(2, 0.8))
-            let d = ChipDrawing(context: c, t: t)
+            let d = with(c)
             d.arm(40, 70, 30, 84)
             d.arm(80, 66, 94, 54 + wave(3, 1.5), fist: true)
             d.body()
@@ -120,7 +135,7 @@ private struct ChipDrawing {
         case .worried:
             var c = context
             c.translateBy(x: wave(9, 0.35), y: 0)
-            let d = ChipDrawing(context: c, t: t)
+            let d = with(c)
             d.arm(40, 70, 32, 86)
             d.arm(80, 70, 88, 86)
             d.body()
@@ -152,7 +167,7 @@ private struct ChipDrawing {
     }
 
     private func ground() {
-        stroke(Path { p in p.move(to: CGPoint(x: 14, y: 104)); p.addLine(to: CGPoint(x: 106, y: 104)) }, Color.line, 2)
+        stroke(Path { p in p.move(to: CGPoint(x: 14, y: 104)); p.addLine(to: CGPoint(x: 106, y: 104)) }, groundLine, 2)
     }
 
     func body(x: CGFloat = 38, y: CGFloat = 26, w: CGFloat = 44, h: CGFloat = 72) {
@@ -188,7 +203,7 @@ private struct ChipDrawing {
         case .dot, .side:
             let dx: CGFloat = kind == .side ? 2 : 0
             context.fill(circle(x + dx, y, 3.4), with: .color(ink))
-            context.fill(circle(x + dx + 1.2, y - 1.2, 1), with: .color(.white))
+            context.fill(circle(x + dx + 1.2, y - 1.2, 1), with: .color(eyeWhite))
         case .happy:
             stroke(Path { p in
                 p.move(to: CGPoint(x: x - 4.5, y: y + 1.5))
@@ -200,7 +215,7 @@ private struct ChipDrawing {
                 p.addQuadCurve(to: CGPoint(x: x + 4.5, y: y), control: CGPoint(x: x, y: y + 3.5))
             }, ink, 2.4)
         case .wide:
-            context.fill(circle(x, y, 5), with: .color(.white))
+            context.fill(circle(x, y, 5), with: .color(eyeWhite))
             stroke(circle(x, y, 5), ink, 2)
             context.fill(circle(x, y + 0.5, 2.2), with: .color(ink))
         case .sad:
@@ -260,7 +275,7 @@ private struct ChipDrawing {
     }
 
     private func clock(_ x: CGFloat, _ y: CGFloat, hand: Double) {
-        context.fill(circle(x, y, 9), with: .color(Color.surface))
+        context.fill(circle(x, y, 9), with: .color(dial))
         stroke(circle(x, y, 9), outline, 2.2)
         let angle = hand * 0.6
         stroke(Path { p in
@@ -293,7 +308,7 @@ private struct ChipDrawing {
     private func zzz(_ x: CGFloat, _ y: CGFloat) {
         let drift = CGFloat((t * 3).truncatingRemainder(dividingBy: 4))
         for i in 0..<3 {
-            let text = Text("z").font(.system(size: 10 + CGFloat(i) * 3, weight: .bold)).foregroundStyle(Color.mute)
+            let text = Text("z").font(.system(size: 10 + CGFloat(i) * 3, weight: .bold)).foregroundStyle(faceText)
             context.draw(text, at: CGPoint(x: x + CGFloat(i) * 9, y: y - CGFloat(i) * 11 - drift), anchor: .bottomLeading)
         }
     }
@@ -312,7 +327,7 @@ private struct ChipDrawing {
         c.translateBy(x: 60, y: 102)
         c.rotate(by: .degrees(-5 + Double(wave(6, 0.6))))
         c.translateBy(x: -60, y: -102)
-        let d = ChipDrawing(context: c, t: t)
+        let d = with(c)
         let broken = Path { p in
             p.move(to: CGPoint(x: 46, y: 32))
             p.addLine(to: CGPoint(x: 66, y: 32)); p.addLine(to: CGPoint(x: 72, y: 38)); p.addLine(to: CGPoint(x: 76, y: 34))

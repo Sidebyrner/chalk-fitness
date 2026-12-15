@@ -6,6 +6,7 @@ struct ChalkWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         RecoveryWidget()
+        StreakWidget()
         SessionLiveActivityWidget()
     }
 }

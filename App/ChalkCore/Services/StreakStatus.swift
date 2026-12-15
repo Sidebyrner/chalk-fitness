@@ -23,32 +23,51 @@ struct StreakStatus: Equatable {
 }
 
 extension StreakStatus {
+    /// What today's streak is worked out from: the run so far and today as `Pressure` sees it.
+    struct Basis {
+        var run: Consistency.Streak
+        /// Midnight at the start of the training day, which runs until 4 am the next morning.
+        var trainingDay: Date
+        var day: Pressure.Day
+        var session: String?
+        var startAt: Date?
+        var frozeYesterday: Bool
+    }
+
     @MainActor
-    static func make(store: Store, now: Date) -> StreakStatus {
+    static func basis(store: Store, now: Date) -> Basis {
         let calendar = store.calendar
         let (run, today, days) = Stats(store: store).streakToday(now: now)
         let trainingDay = Consistency.trainingDay(of: now, calendar: calendar)
-        let minute = max(0, Int(now.timeIntervalSince(trainingDay) / 60))
-
         let entries = store.scheduled(on: trainingDay).filter { store.plannedSession($0.plannedSessionId)?.kind != .minimum }
         let next = entries.first { $0.status == .planned || $0.status == .inProgress }
-        let session = next.flatMap { store.plannedSession($0.plannedSessionId) }
-        let start = next?.startAt.map { Int($0.timeIntervalSince(trainingDay) / 60) % (24 * 60) }
-
-        let day = Pressure.Day(answered: today == .met, rest: today == .rest, start: start,
+        let day = Pressure.Day(answered: today == .met, rest: today == .rest, start: minute(of: next?.startAt, in: trainingDay),
                                gentle: isGentle(store: store, day: trainingDay, now: now), lostYesterday: run.lost > 0)
-        var mood = ChipMood(rawValue: Pressure.mood(at: minute, day: day).rawValue) ?? .ready
+        return Basis(run: run, trainingDay: trainingDay, day: day,
+                     session: next.flatMap { store.plannedSession($0.plannedSessionId) }?.name,
+                     startAt: next?.startAt, frozeYesterday: run.frozeYesterday(days: days))
+    }
+
+    /// Minutes after midnight on the training day, for `Pressure.Day.start`.
+    static func minute(of time: Date?, in trainingDay: Date) -> Int? {
+        time.map { (Int($0.timeIntervalSince(trainingDay) / 60) % (24 * 60) + 24 * 60) % (24 * 60) }
+    }
+
+    @MainActor
+    static func make(store: Store, now: Date) -> StreakStatus {
+        let b = basis(store: store, now: now)
+        let minute = max(0, Int(now.timeIntervalSince(b.trainingDay) / 60))
+        var mood = ChipMood(rawValue: Pressure.mood(at: minute, day: b.day).rawValue) ?? .ready
         #if DEBUG
         // Screenshot runs: `-ChalkQAMood crumbling` shows that mood.
         if let raw = UserDefaults.standard.string(forKey: "ChalkQAMood"), let forced = ChipMood(rawValue: raw) { mood = forced }
         #endif
-        let frozeYesterday = run.frozeYesterday(days: days)
-
+        let run = b.run
         return StreakStatus(
-            count: run.current, longest: run.longest, freezeHeld: run.freezeHeld, frozeYesterday: frozeYesterday,
-            lost: run.lost, answered: day.answered, gentle: day.gentle, mood: mood,
-            line: line(mood: mood, count: run.current, lost: run.lost, gentle: day.gentle, frozeYesterday: frozeYesterday,
-                       session: session?.name, start: next?.startAt, now: now),
+            count: run.current, longest: run.longest, freezeHeld: run.freezeHeld, frozeYesterday: b.frozeYesterday,
+            lost: run.lost, answered: b.day.answered, gentle: b.day.gentle, mood: mood,
+            line: line(mood: mood, count: run.current, lost: run.lost, gentle: b.day.gentle, frozeYesterday: b.frozeYesterday,
+                       session: b.session, start: b.startAt, now: now),
             detail: detail(count: run.current, longest: run.longest, freezeHeld: run.freezeHeld))
     }
 

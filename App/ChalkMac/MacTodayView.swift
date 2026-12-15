@@ -108,6 +108,8 @@ struct MacTodayView: View {
     private var week: some View {
         VStack(alignment: .leading, spacing: 0) {
             MacSectionTitle(text: "This week")
+            StreakCard(status: streak, chipSize: 104)
+                .padding(.bottom, 16)
             VStack(alignment: .leading, spacing: 20) {
                 WeekTally(done: weekScore.done, target: weekScore.target, note: weekNote)
                 WeekStrip(days: WeekStrip.days(store: store, scheduled: scheduledAll, now: now),
@@ -371,12 +373,15 @@ struct MacTodayView: View {
 
     private var weekNote: String {
         _ = logs.count
-        let stats = Stats(store: store)
-        let score = stats.week(containing: now)
-        let streak = stats.streak(now: now)
+        let score = Stats(store: store).week(containing: now)
         var text = "planned sessions done this week"
         if score.target < score.planned { text += ". Target is down one after two low mornings" }
-        if streak > 1 { text += ". \(streak) day streak" }
         return text + "."
+    }
+
+    private var streak: StreakStatus {
+        _ = logs.count
+        _ = scheduledAll.count
+        return StreakStatus.make(store: store, now: now)
     }
 }

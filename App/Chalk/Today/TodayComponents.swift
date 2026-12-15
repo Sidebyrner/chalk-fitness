@@ -127,6 +127,42 @@ struct ChangeNote: View {
 }
 
 /// The week as a chalk tally with its count beside it: "2 of 5".
+/// The streak at the centre of the screen: Chip, the count, Chip's line and the facts under it
+/// (Phase 11, Track B). The same card on Today, Week and the Mac.
+struct StreakCard: View {
+    let status: StreakStatus
+    var chipSize: CGFloat = 96
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 16))
+        layout {
+            ChipView(mood: status.mood, size: chipSize)
+            VStack(alignment: .leading, spacing: 4) {
+                (Text("\(status.count)").font(.numerals(44, relativeTo: .largeTitle).monospacedDigit()).foregroundStyle(Color.ink)
+                 + Text(status.count == 1 ? " day" : " day streak").font(.displayMedium(18, relativeTo: .title3)).foregroundStyle(Color.mute))
+                    .contentTransition(.numericText())
+                Text(status.line)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(status.detail)
+                    .font(.footnote)
+                    .foregroundStyle(Color.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .card(padding: 18)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(status.count) day streak. \(status.mood.spoken). \(status.line) \(status.detail)")
+    }
+}
+
 struct WeekTally: View {
     let done: Int
     let target: Int
@@ -148,3 +184,34 @@ struct WeekTally: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if DEBUG
+/// Every mood with a sample line, for checking Chip (`-ChalkQASheet mascot`).
+struct ChipGallery: View {
+    private let now = Calendar.current.date(bySettingHour: 18, minute: 40, second: 0, of: .now) ?? .now
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .top)], spacing: 12) {
+                    ForEach(ChipMood.allCases, id: \.self) { mood in
+                        VStack(alignment: .leading, spacing: 6) {
+                            ChipView(mood: mood, size: 130)
+                                .frame(maxWidth: .infinity)
+                            Text(mood.rawValue.capitalized).font(.headline).foregroundStyle(Color.ink)
+                            Text(StreakStatus.line(mood: mood, count: 23, lost: 23, gentle: false, frozeYesterday: false,
+                                                   session: "Upper pull", start: nil, now: now))
+                                .font(.footnote).foregroundStyle(Color.mute)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .card(padding: 12)
+                    }
+                }
+                .padding(Metrics.margin)
+            }
+            .screenBackground()
+            .navigationTitle("Chip")
+        }
+    }
+}
+#endif

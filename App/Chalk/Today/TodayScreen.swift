@@ -28,14 +28,16 @@ struct TodayView: View {
     @State private var starts = 0
     #if DEBUG
     @State private var qaMoves = false
+    @State private var qaMascot = false
 
-    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves` opens that sheet on launch.
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot` opens that sheet on launch.
     private func openQASheet() {
         switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
         case "history": showHistory = true
         case "settings": showSettings = true
         case "start": startingOther = true
         case "moves": qaMoves = true
+        case "mascot": qaMascot = true
         default: break
         }
     }
@@ -78,6 +80,10 @@ struct TodayView: View {
                         .padding(.top, 8)
                         .entrance(2)
                     }
+
+                    StreakCard(status: streak)
+                        .padding(.top, 22)
+                        .entrance(2)
 
                     shoulderNote
 
@@ -140,6 +146,7 @@ struct TodayView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)
             #if DEBUG
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
+            .sheet(isPresented: $qaMascot) { ChipGallery() }
             .task { openQASheet() }
             #endif
         }
@@ -207,13 +214,16 @@ struct TodayView: View {
 
     private var weekNote: String {
         _ = logs.count
-        let stats = Stats(store: store)
-        let score = stats.week(containing: now)
-        let streak = stats.streak(now: now)
+        let score = Stats(store: store).week(containing: now)
         var text = "planned sessions done"
         if score.target < score.planned { text += ". Target is down one after two low mornings" }
-        if streak > 1 { text += ". \(streak) day streak" }
         return text + (text.contains(".") ? "." : "")
+    }
+
+    private var streak: StreakStatus {
+        _ = logs.count
+        _ = scheduledAll.count
+        return StreakStatus.make(store: store, now: now)
     }
 
     private func stepCount(_ steps: [SessionStep]) -> String {

@@ -105,6 +105,11 @@ struct Stats {
 
     /// The streak with the 4 am day end and the earned freeze, back to the first plan.
     func streakRun(now: Date = .now) -> Consistency.Streak {
+        streakToday(now: now).streak
+    }
+
+    /// The streak, plus today's state with small-hours workouts counted.
+    func streakToday(now: Date = .now) -> (streak: Consistency.Streak, today: Consistency.DayState, days: Int) {
         let h = history(now: now)
         var days: [Date] = []
         var day = Consistency.trainingDay(of: now, calendar: calendar)
@@ -115,7 +120,8 @@ struct Stats {
         }
         let states = Consistency.credit(days.map { dayState($0, now: now, history: h) }, late: days.map { h.late.contains($0) })
         let earns = freezeDays(in: days, history: h)
-        return Consistency.run(zip(days, states).reversed().map { Consistency.StreakDay($1, earnsFreeze: earns.contains($0)) })
+        let run = Consistency.run(zip(days, states).reversed().map { Consistency.StreakDay($1, earnsFreeze: earns.contains($0)) })
+        return (run, states.first ?? .open, days.count)
     }
 
     /// Days a week reached its session target, which earns a freeze.

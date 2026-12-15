@@ -14,3 +14,13 @@ Notes for the integration pass (Phase 11). Fold into SWIMMING.md, ARCHITECTURE.m
 - **Shoulder load:** single arm is the only high drill. Stage 5's W6 swap should replace it, and the moderate board kick, with the low neighbour (doggy paddle, kick with the snorkel).
 - **For stage 5's rotation:** the research puts catch-up in phases 1 and 2, but `routines.py`'s technique swim uses it in odd phases (1, 3, 5) and the short swim in every phase. The pool composer and `SessionPresets` also default a new drill set to catch-up. Rotate by `phases` there; nothing changes in the real plan until Connor says so.
 
+
+## Logging (stage 2)
+
+- **What's stored.** `SwimLog.drill` (a catalogue id, only when the stroke is drill) and `SwimLog.feel` (1 to 5, only with a drill): fell apart, shaky, getting there, smooth, clicked. The labels live in `SwimDrill.feelScale` on the phone and `SWIM_FEEL` on the server. No schema change; P0's version 8 already holds both.
+- **Where it's logged.** "Done as planned" in the pool step copies the planned drill, then asks "How did it feel?" under the ticked set. The History edit sheet and quick entry pick the drill from a menu, show its purpose, and offer the same five feel chips (tap again to clear). Changing the stroke away from drill clears both.
+- **A drill is never continuous.** The 1500 m goal and "longest continuous" count unbroken swimming, so a drill swim is stored with `continuous` false wherever it's written (pool step, edit sheet, `log_workout`), and the edit sheet hides "Without stopping" for drills. The metric code and its shared vectors are unchanged.
+- **Where it shows.** History reads "100 m catch-up" with "Felt smooth" underneath; the summary line adds "felt smooth". The JSON export adds `drill` and `feel` to each swim log; `swims.csv` adds `drill` and `feel` columns at the end.
+- **MCP.** `log_workout` swims take `drill` (a catalogue id; it implies the drill stroke) and `feel` (1 to 5, refused without a drill or with an unknown drill). Its reply names the drill: "4 × 25 front scull, felt smooth".
+- **Demo history** now rotates four drills through past swims with a feel that climbs over the weeks, so stage 3's drill history and trend have something to show.
+- **For integration:** an older phone or Mac build that edits a swim log drops `drill` and `feel` on its next push, so ship the phone and the Mac together (already in the plan's rules).

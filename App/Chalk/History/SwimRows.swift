@@ -41,11 +41,12 @@ struct SwimLogRow: View {
 
     private var amount: String {
         let reps = swim.reps > 1 ? "\(swim.reps) × \(swim.distanceM)" : "\(swim.distanceM)"
-        return "\(reps) m \(swim.stroke.label)"
+        return "\(reps) m \(swim.what)"
     }
 
     private var detail: String? {
         var parts: [String] = []
+        if let feel = swim.feel.flatMap(SwimDrill.feelLabel) { parts.append("Felt \(feel.lowercased())") }
         if swim.reps <= 1, swim.continuous { parts.append("Without stopping") }
         if let pace = swim.pacePer100 { parts.append("\(SwimPace.format(pace)) per 100 m") }
         if let rpe = swim.rpe { parts.append("RPE \(Format.rpe(rpe))") }
@@ -121,6 +122,7 @@ struct SwimEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     PillPicker(options: SwimStroke.allCases, selection: $value.stroke) { $0.label.prefix(1).uppercased() + $0.label.dropFirst() }
+                    if value.stroke == .drill { drillFields }
                     pair {
                         BigStepper(value: "\(value.reps)", caption: value.reps == 1 ? "Repeat" : "Repeats",
                                    decrement: { value.reps = max(1, value.reps - 1) }, increment: { value.reps += 1 },
@@ -164,7 +166,7 @@ struct SwimEditorSheet: View {
                                    decrementLabel: "Fewer strokes", incrementLabel: "More strokes")
                     }
 
-                    if value.reps == 1 {
+                    if value.reps == 1 && value.stroke != .drill {
                         Toggle("Without stopping", isOn: $value.continuous)
                             .font(.body.weight(.semibold))
                             .tint(Color.good)
@@ -217,5 +219,60 @@ struct SwimEditorSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+
+    /// Which drill, and how it felt: the feel is what the drill's history charts.
+    @ViewBuilder private var drillFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            FormHeader(text: "Drill")
+            Picker("Drill", selection: $value.drill) {
+                Text("Choose a drill").tag(String?.none)
+                ForEach(SwimDrill.all) { Text($0.name).tag(Optional($0.id)) }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+            .tint(Color.accentText)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .padding(.horizontal, 6)
+            .background(Color.surface, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous).strokeBorder(Color.line, lineWidth: 1))
+            .sensoryFeedback(.selection, trigger: value.drill)
+            if let drill = value.drill.flatMap(SwimDrill.named) {
+                Text(drill.purpose).font(.footnote).foregroundStyle(Color.mute)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if value.drill != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                FormHeader(text: "How it felt")
+                FeelPicker(feel: $value.feel)
+            }
+        }
+    }
+}
+
+/// Five steps from "Fell apart" to "Clicked". Tapping the chosen one again clears it.
+struct FeelPicker: View {
+    @Binding var feel: Int?
+
+    var body: some View {
+        FlowRow(spacing: 6) {
+            ForEach(1...5, id: \.self) { step in
+                let selected = feel == step
+                Button(SwimDrill.feelLabel(step) ?? "") {
+                    withAnimation(Motion.snappy) { feel = selected ? nil : step }
+                }
+                .buttonStyle(.plain)
+                .font(.subheadline.weight(selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.paper : Color.ink)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
+                .background(selected ? Color.swim : Color.tint, in: Capsule())
+                .accessibilityLabel("Felt \((SwimDrill.feelLabel(step) ?? "").lowercased())")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: feel)
     }
 }

@@ -73,6 +73,12 @@ struct SwimTests {
         }
     }
 
+    @Test func feelScale() {
+        #expect(SwimDrill.feelLabel(1) == "Fell apart")
+        #expect(SwimDrill.feelLabel(5) == "Clicked")
+        #expect(SwimDrill.feelLabel(0) == nil && SwimDrill.feelLabel(6) == nil)
+    }
+
     /// shared/swim-drills.json is the catalogue the server and routines.py read; ChalkKit's copy is
     /// generated from it by tools/make-swim-drills.py.
     @Test func drillsMatchSharedCatalogue() throws {

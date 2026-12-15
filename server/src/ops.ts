@@ -30,6 +30,9 @@ export const SWIM_EFFORTS = ['easy', 'steady', 'css', 'fast', 'test'] as const;
 export const SWIM_GEAR = ['kickboard', 'pullBuoy', 'snorkel', 'paddles'] as const;
 /** Drill card ids, from shared/swim-drills.json (the catalogue ChalkKit's SwimDrill is generated from). */
 export const SWIM_DRILLS = drillCatalogue.drills.map((d) => d.id) as [string, ...string[]];
+const DRILL_NAMES = new Map(drillCatalogue.drills.map((d) => [d.id, d.name.charAt(0).toLowerCase() + d.name.slice(1)]));
+/** How a drill felt, 1 to 5, as ChalkKit's SwimDrill.feelScale. */
+export const SWIM_FEEL = ['fell apart', 'shaky', 'getting there', 'smooth', 'clicked'] as const;
 /** How a climbing circuit runs (ADAPTATION.md section 13). Mirrors ChalkKit `CircuitStyle`. */
 export const CIRCUIT_STYLES = ['rounds', 'everyInterval', 'timed'] as const;
 export const PROGRESSIONS = ['doubleProgression', 'overload', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;
@@ -524,7 +527,9 @@ export class Ops {
   /** "6 × 50 free, 5:40, RPE 6" for a logged swim set. */
   private swimLine(d: Data) {
     const amount = d.reps > 1 ? `${d.reps} × ${d.distanceM}` : `${d.distanceM}`;
-    const parts = [`${amount} ${d.stroke}`];
+    const what = d.stroke === 'drill' && d.drill ? DRILL_NAMES.get(d.drill) ?? d.drill : d.stroke;
+    const parts = [`${amount} ${what}`];
+    if (d.feel) parts.push(`felt ${SWIM_FEEL[d.feel - 1] ?? d.feel}`);
     if (d.seconds) parts.push(formatPace(d.seconds));
     if (d.rpe != null) parts.push(`RPE ${d.rpe}`);
     if (d.continuous && d.reps <= 1) parts.push('without stopping');
@@ -1223,7 +1228,10 @@ export class Ops {
     sessionRPE?: number; notes?: string;
     sets?: { exercise: string; reps: number; weightLb: number; rpe?: number }[];
     climbs?: { discipline: (typeof DISCIPLINES)[number]; grade: string; attempts: number; sent: boolean }[];
-    swims?: { stroke?: (typeof SWIM_STROKES)[number]; reps?: number; distanceM: number; seconds?: number; rpe?: number; continuous?: boolean; note?: string }[];
+    swims?: {
+      stroke?: (typeof SWIM_STROKES)[number]; reps?: number; distanceM: number; seconds?: number; rpe?: number;
+      continuous?: boolean; note?: string; drill?: (typeof SWIM_DRILLS)[number]; feel?: number;
+    }[];
   }) {
     return this.store.transaction(() => {
       const start = this.clock.instant(input.startedAt);
@@ -1257,10 +1265,14 @@ export class Ops {
       });
       (input.swims ?? []).forEach((w, i) => {
         const reps = w.reps ?? 1;
+        const stroke = w.drill ? 'drill' : w.stroke ?? 'free';
+        if (w.drill && !SWIM_DRILLS.includes(w.drill)) throw new UserError(`Unknown drill ${w.drill}. Drills: ${SWIM_DRILLS.join(', ')}.`);
+        if (w.feel != null && !w.drill) throw new UserError('feel is for drill sets: give drill too.');
         this.put('swimLogs', newId(), {
-          workoutLogId: id, plannedBlockId: null, order: i, stroke: w.stroke ?? 'free', reps, distanceM: w.distanceM,
+          workoutLogId: id, plannedBlockId: null, order: i, stroke, reps, distanceM: w.distanceM,
+          drill: w.drill ?? null, feel: w.feel ?? null,
           seconds: w.seconds ?? null, restSeconds: null, rpe: w.rpe ?? null, strokesPer25: null,
-          continuous: w.continuous ?? reps <= 1, note: w.note ?? '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
+          continuous: !w.drill && (w.continuous ?? reps <= 1), note: w.note ?? '', loggedAt: this.clock.iso(start.plus({ minutes: i * 5 })), deletedAt: null,
         });
       });
       if (entry && entry.data.status === 'planned') this.store.patch('scheduledSessions', entry.id, { status: kind === 'minimum' ? 'minimum' : 'done' }, 'mcp');

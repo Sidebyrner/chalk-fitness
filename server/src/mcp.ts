@@ -391,6 +391,8 @@ export function buildMcpServer(ops: Ops, opts: { readOnly: boolean }): McpServer
         rpe: z.number().min(1).max(10).optional(),
         continuous: z.boolean().optional().describe('Swum without stopping; defaults to true for a single repeat'),
         note: z.string().max(200).optional(),
+        drill: z.enum(SWIM_DRILLS).optional().describe('The drill card id, for a drill set (stroke drill is implied)'),
+        feel: z.number().int().min(1).max(5).optional().describe('How the drill felt: 1 fell apart, 2 shaky, 3 getting there, 4 smooth, 5 clicked'),
       })).optional().describe('Swim sets, for a swim after a lift (kind lift) or a swim-only workout (kind swim)'),
     },
     annotations: write,

@@ -78,6 +78,14 @@ public struct SwimDrill: Codable, Sendable, Equatable, Identifiable {
         self.evidence = evidence
     }
 
+    /// How a drill felt, logged as 1 to 5 on a swim (`SwimLog.feel`). Index 0 is feel 1.
+    public static let feelScale = ["Fell apart", "Shaky", "Getting there", "Smooth", "Clicked"]
+
+    /// "Smooth" for 4; nil outside 1 to 5.
+    public static func feelLabel(_ feel: Int) -> String? {
+        feelScale.indices.contains(feel - 1) ? feelScale[feel - 1] : nil
+    }
+
     public static func named(_ id: String) -> SwimDrill? {
         all.first { $0.id == id }
     }

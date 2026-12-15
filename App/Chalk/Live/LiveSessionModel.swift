@@ -503,6 +503,12 @@ final class LiveSessionModel: Identifiable {
         revision += 1
     }
 
+    /// How a logged drill felt; nil clears it.
+    func setFeel(_ feel: Int?, on swim: SwimLog) {
+        store.setFeel(feel, on: swim)
+        revision += 1
+    }
+
     func delete(_ swim: SwimLog) {
         store.softDelete(swim)
         revision += 1

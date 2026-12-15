@@ -85,6 +85,20 @@ describe('swims (Phase 10)', () => {
     expect(summary.bestPacePer100).toBe('2:20');
   });
 
+  test('log_workout records a drill and how it felt, and refuses a feel without a drill', () => {
+    const { store, ops } = setup();
+    const log = ops.logWorkout({
+      startedAt: '2026-11-23T18:00:00-05:00', minutes: 30, kind: 'swim',
+      swims: [{ reps: 4, distanceM: 25, drill: 'front-scull', feel: 4 }, { distanceM: 200 }],
+    });
+    expect(log.swims).toEqual(['4 × 25 front scull, felt smooth', '200 free, without stopping']);
+    const drill = store.all('swimLogs').find((w) => w.data.drill);
+    expect(drill?.data).toMatchObject({ stroke: 'drill', drill: 'front-scull', feel: 4, continuous: false });
+    expect(() => ops.logWorkout({ startedAt: '2026-11-24T18:00:00-05:00', minutes: 20, kind: 'swim', swims: [{ distanceM: 100, feel: 3 }] })).toThrow(/feel/);
+    expect(() => ops.logWorkout({ startedAt: '2026-11-24T18:00:00-05:00', minutes: 20, kind: 'swim', swims: [{ distanceM: 100, drill: 'butterfly' }] })).toThrow(/Unknown drill/);
+    expect(store.all('workoutLogs')).toHaveLength(1);
+  });
+
   test('CSS comes from a 400 and a 200 logged against test blocks on one day', () => {
     const { store, ops } = setup();
     const weekId = ops.plan().weeks[0].id;

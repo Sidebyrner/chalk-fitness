@@ -119,7 +119,8 @@ struct Exporter {
                     "workoutLogId": s.workoutLogId.uuidString, "plannedBlockId": s.plannedBlockId?.uuidString as Any,
                     "order": s.order, "stroke": s.strokeRaw, "reps": s.reps, "distanceM": s.distanceM,
                     "seconds": s.seconds as Any, "restSeconds": s.restSeconds as Any, "rpe": s.rpe as Any,
-                    "strokesPer25": s.strokesPer25 as Any, "continuous": s.continuous, "note": s.note, "loggedAt": iso(s.loggedAt)
+                    "strokesPer25": s.strokesPer25 as Any, "continuous": s.continuous, "note": s.note,
+                    "drill": s.drill as Any, "feel": s.feel as Any, "loggedAt": iso(s.loggedAt)
                 ]) { $1 }
             },
             "adaptationEvents": store.all(AdaptationEvent.self).map { e in
@@ -176,11 +177,12 @@ struct Exporter {
                  [ $0.workoutLogId.uuidString, day($0.workoutLogId), "\($0.edgeMm)", $0.gripRaw, Format.weight($0.loadLb),
                    "\($0.hangSeconds)", "\($0.restSeconds)", "\($0.repsPlanned)", "\($0.repsDone)" ] }),
             ("swims", ["workout_id", "workout_started_at", "stroke", "reps", "distance_m", "metres", "seconds", "rest_s", "rpe",
-                       "strokes_per_25", "continuous", "note"],
+                       "strokes_per_25", "continuous", "note", "drill", "feel"],
              store.all(SwimLog.self, sortBy: [SortDescriptor(\.loggedAt)]).filter { $0.deletedAt == nil && live.contains($0.workoutLogId) }.map {
                  [ $0.workoutLogId.uuidString, day($0.workoutLogId), $0.strokeRaw, "\($0.reps)", "\($0.distanceM)", "\($0.metres)",
                    $0.seconds.map(String.init) ?? "", $0.restSeconds.map(String.init) ?? "", $0.rpe.map(Format.rpe) ?? "",
-                   $0.strokesPer25.map(String.init) ?? "", $0.continuous ? "yes" : "no", $0.note ] }),
+                   $0.strokesPer25.map(String.init) ?? "", $0.continuous ? "yes" : "no", $0.note,
+                   $0.drill ?? "", $0.feel.map(String.init) ?? "" ] }),
             ("recovery", ["date", "source", "score", "band", "sleep_hours", "hrv_ms", "resting_hr"],
              store.all(RecoverySnapshot.self, sortBy: [SortDescriptor(\.date)]).filter { $0.deletedAt == nil }.map {
                  [ iso($0.date), $0.sourceRaw, "\($0.score)", $0.bandRaw, $0.sleepSeconds.map { String(format: "%.2f", $0 / 3600) } ?? "",

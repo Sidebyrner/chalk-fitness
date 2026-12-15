@@ -137,7 +137,6 @@ struct PoolStepView: View {
                             .font(.display(21, relativeTo: .title3))
                             .foregroundStyle(Color.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let drill { Text(drill.name).font(.subheadline).foregroundStyle(Color.ink.opacity(0.8)) }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(logged != nil ? "Done" : "")
@@ -157,6 +156,12 @@ struct PoolStepView: View {
 
                     if let logged {
                         Text("Done: \(logged.line).").font(.subheadline).foregroundStyle(Color.mute)
+                        if logged.drill != nil {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("How did it feel?").font(.subheadline.weight(.semibold)).foregroundStyle(Color.ink)
+                                FeelPicker(feel: Binding(get: { logged.feel }, set: { model.setFeel($0, on: logged) }))
+                            }
+                        }
                         Button("Change") { edit(logged, block: block) }
                             .buttonStyle(.secondary)
                     } else if set.role == .test {

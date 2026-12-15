@@ -323,12 +323,17 @@ struct WeekView: View {
     private func doneText(_ done: [WorkoutLog], other: [Stats.Imported], planned: [ScheduledSession], isFuture: Bool) -> String {
         if !done.isEmpty || !other.isEmpty {
             let plannedNames = Set(planned.compactMap { store.plannedSession($0.plannedSessionId)?.name })
-            let logged = done.map { log in
+            // What answered the plan comes first; a log without minutes shows without a time.
+            let answers = { (log: WorkoutLog) in log.isMinimum || plannedNames.contains(log.name) }
+            let ordered = done.filter(answers) + done.filter { !answers($0) }
+            let logged = ordered.map { log in
                 let what = log.isMinimum ? "Minimum" : (plannedNames.contains(log.name) ? "Done" : log.name)
-                return "\(what), \(Format.minutes(log.minutes))"
+                return log.minutes > 0 ? "\(what), \(Format.minutes(log.minutes))" : what
             }
-            let imported = other.map { "\(Sports.label($0.sport)), \(Format.minutes($0.minutes))" }
-            var text = (logged + imported).joined(separator: "; ")
+            let imported = other.map { $0.minutes > 0 ? "\(Sports.label($0.sport)), \(Format.minutes($0.minutes))" : Sports.label($0.sport) }
+            let all = logged + imported
+            var text = all.prefix(2).joined(separator: "; ")
+            if all.count > 2 { text += ", and \(all.count - 2) more" }
             if done.isEmpty, planned.contains(where: { $0.status == .missed }) { text = "Missed. " + text }
             return text
         }

@@ -223,6 +223,7 @@ SWIM_PHASES = {
 
 
 def swim(role, distance, reps=1, stroke="free", rest=0, effort="easy", gear=(), drill=None):
+    assert drill is None or drill in DRILLS, f"unknown drill {drill}"
     return (role, stroke, reps, distance, rest, effort, list(gear), drill)
 
 
@@ -295,10 +296,16 @@ SWIM_LABELS = {"warmup": "Warm-up", "drill": "Drills", "main": "Main", "kick": "
 STROKE_LABELS = {"free": "freestyle", "back": "backstroke", "breast": "breaststroke", "kick": "kick", "pull": "pull",
                  "drill": "drill", "choice": "any stroke"}
 EFFORT_LABELS = {"easy": "easy", "steady": "steady", "css": "at CSS", "fast": "fast", "test": "for time"}
-DRILL_NAMES = {"kick-on-side": "kick on side", "six-kick-switch": "6-kick switch", "catch-up": "catch-up",
-               "fingertip-drag": "fingertip drag", "snorkel-swim": "snorkel swim", "single-arm": "single arm",
-               "fist-swim": "fist swim", "backstroke-kick": "backstroke kick", "board-kick": "kick with the board",
-               "breaststroke-arms": "breaststroke arms with flutter kick"}
+DRILLS = {d["id"]: d for d in json.loads(
+    (Path(__file__).resolve().parents[2] / "shared" / "swim-drills.json").read_text())["drills"]}
+
+
+def inline_name(name):
+    """The name inside a sentence, as ChalkKit's SwimDrill.inlineName: "catch-up", "6-kick switch"."""
+    return name if len(name) > 1 and name[1].isupper() else name[:1].lower() + name[1:]
+
+
+DRILL_NAMES = {i: inline_name(d["name"]) for i, d in DRILLS.items()}
 GEAR_LABELS = {"kickboard": "kickboard", "pullBuoy": "pull buoy", "snorkel": "snorkel", "paddles": "paddles"}
 
 

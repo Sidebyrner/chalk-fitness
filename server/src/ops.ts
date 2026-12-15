@@ -4,6 +4,7 @@ import {
   targetReached, weekScore,
   type DayState, type SwimEntry,
 } from './metrics.js';
+import drillCatalogue from '../../shared/swim-drills.json' with { type: 'json' };
 import { SPORT_LABEL } from './sports.js';
 import type { Data, Entity, Rec, Store } from './store.js';
 import { Clock, newId, scheduledId, stableId, UserError } from './time.js';
@@ -27,11 +28,8 @@ export const SWIM_ROLES = ['warmup', 'drill', 'main', 'kick', 'cooldown', 'test'
 export const SWIM_STROKES = ['free', 'back', 'breast', 'kick', 'pull', 'drill', 'choice'] as const;
 export const SWIM_EFFORTS = ['easy', 'steady', 'css', 'fast', 'test'] as const;
 export const SWIM_GEAR = ['kickboard', 'pullBuoy', 'snorkel', 'paddles'] as const;
-/** Drill card ids, as in ChalkKit's SwimDrill. */
-export const SWIM_DRILLS = [
-  'kick-on-side', 'six-kick-switch', 'catch-up', 'fingertip-drag', 'snorkel-swim', 'single-arm', 'fist-swim',
-  'backstroke-kick', 'breaststroke-arms', 'board-kick',
-] as const;
+/** Drill card ids, from shared/swim-drills.json (the catalogue ChalkKit's SwimDrill is generated from). */
+export const SWIM_DRILLS = drillCatalogue.drills.map((d) => d.id) as [string, ...string[]];
 /** How a climbing circuit runs (ADAPTATION.md section 13). Mirrors ChalkKit `CircuitStyle`. */
 export const CIRCUIT_STYLES = ['rounds', 'everyInterval', 'timed'] as const;
 export const PROGRESSIONS = ['doubleProgression', 'overload', 'linear', 'rpeAutoregulated', 'hangLoadStep', 'prehabStage', 'none'] as const;

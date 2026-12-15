@@ -148,9 +148,10 @@ struct StepList: View {
         }
     }
 
-    /// The sets that carry the swim, main and test first: "6 × 100 pull steady with pull buoy, 20 s rest".
+    /// The sets that carry the swim, main and test first, then the drills:
+    /// "6 × 100 pull steady with pull buoy, 20 s rest. 4 × 25 drill (catch-up), 15 s rest".
     static func poolLine(_ sets: [SwimSet]) -> String? {
-        let key = sets.filter { $0.role == .main || $0.role == .test }
+        let key = sets.filter { $0.role == .main || $0.role == .test } + sets.filter { $0.drill != nil }
         let shown = key.isEmpty ? Array(sets.prefix(1)) : key
         guard !shown.isEmpty else { return nil }
         let text = shown.map(\.summary).joined(separator: ". ")

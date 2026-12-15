@@ -219,7 +219,7 @@ struct WeekView: View {
             parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it counts" : "they count").")
         }
         if s.imported > 0 {
-            parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which count toward your days and minutes.")
+            parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which \(s.imported == 1 ? "counts" : "count") toward your days and minutes.")
         }
         if isEmptySoFar {
             // The title already says how many; the list below says which.
@@ -234,10 +234,10 @@ struct WeekView: View {
 
     // MARK: Figures
 
-    /// The other measures as big numerals with small labels, no boxes. Sessions done is
-    /// the hero's title and tally, so it is not repeated here.
+    /// The other measures as big numerals with small labels, no boxes.
     private var figures: some View {
         let s = score
+        // The sessions count lives in the hero's title and tally; it isn't repeated here.
         let columns = typeSize.isAccessibilitySize ? 2 : 3
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns),
                          alignment: .leading, spacing: 18) {
@@ -331,10 +331,9 @@ struct WeekView: View {
     private func doneText(_ done: [WorkoutLog], other: [Stats.Imported], planned: [ScheduledSession], isFuture: Bool) -> String {
         if !done.isEmpty || !other.isEmpty {
             let plannedNames = Set(planned.compactMap { store.plannedSession($0.plannedSessionId)?.name })
-            // What answered the plan leads; extras follow, and a log with no time
-            // (a swim logged by distance) shows without "0 min".
-            let answered: (WorkoutLog) -> Bool = { $0.isMinimum || plannedNames.contains($0.name) }
-            let ordered = done.filter(answered) + done.filter { !answered($0) }
+            // What answered the plan comes first; a log without minutes shows without a time.
+            let answers = { (log: WorkoutLog) in log.isMinimum || plannedNames.contains(log.name) }
+            let ordered = done.filter(answers) + done.filter { !answers($0) }
             let logged = ordered.map { log in
                 let what = log.isMinimum ? "Minimum" : (plannedNames.contains(log.name) ? "Done" : log.name)
                 return log.minutes > 0 ? "\(what), \(Format.minutes(log.minutes))" : what

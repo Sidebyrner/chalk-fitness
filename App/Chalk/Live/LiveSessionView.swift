@@ -197,12 +197,12 @@ struct LiveSessionView: View {
                         .buttonStyle(.primary)
                 } else if model.isLastStep {
                     Button("Finish and save") { showFinish = true }
-                        .buttonStyle(FooterStyle(lit: currentStepDone))
+                        .buttonStyle(.advance(lit: currentStepDone))
                 } else {
                     Button { go(to: model.index + 1) } label: {
                         Text(nextLabel).lineLimit(1)
                     }
-                    .buttonStyle(FooterStyle(lit: currentStepDone))
+                    .buttonStyle(.advance(lit: currentStepDone))
                 }
             }
         }
@@ -213,35 +213,21 @@ struct LiveSessionView: View {
         .animation(reduceMotion ? .easeOut(duration: 0.2) : Motion.gentle, value: model.restEndsAt != nil)
     }
 
+    /// Amber goes on what you press next (DESIGN.md rule 4). While a set is waiting that is the
+    /// set's own ring, so Next and Finish stay quiet; once the move's sets are all ticked (or,
+    /// for climbs, hangs and the pool, once something is logged) they take the amber.
+    private var currentStepDone: Bool {
+        guard let step = model.current else { return false }
+        switch step.kind {
+        case .exercise: return model.pending(step).isEmpty && !model.loggedSets(step).isEmpty
+        case .swim: return model.isSwimDone(step)
+        default: return model.isTouched(step)
+        }
+    }
+
     private var nextLabel: String {
         let next = model.steps[model.index + 1]
         return "Next: \(next.title)"
-    }
-
-    /// Amber goes on what you press next: the set's tick while sets are waiting, then
-    /// Next once they are all ticked, as on the Live Activity (DESIGN.md §7).
-    private var currentStepDone: Bool {
-        guard let step = model.current else { return true }
-        if case .exercise = step.kind { return model.pending(step).isEmpty }
-        return model.isTouched(step)
-    }
-}
-
-/// The footer's forward button: secondary while the step has work left, primary once it is done.
-private struct FooterStyle: ButtonStyle {
-    let lit: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        Group {
-            if lit {
-                PrimaryButtonStyle().makeBody(configuration: configuration)
-            } else {
-                // Primary's height, so the footer doesn't shift when the step is done.
-                SecondaryButtonStyle().makeBody(configuration: configuration)
-                    .frame(minHeight: 56)
-            }
-        }
-        .animation(Motion.snappy, value: lit)
     }
 }
 
@@ -253,6 +239,7 @@ private struct RestBanner: View {
     let model: LiveSessionModel
     let end: Date
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -261,9 +248,12 @@ private struct RestBanner: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Eyebrow(text: "Rest")
+                        // At accessibility sizes the banner keeps to one row so the sets stay
+                        // in view: the clock speaks for itself and stops growing past xxxLarge.
+                        if !typeSize.isAccessibilitySize { Eyebrow(text: "Rest") }
                         Text(clockText(left))
                             .font(.numerals(48, relativeTo: .largeTitle).monospacedDigit())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(Color.ink)
                             .contentTransition(.numericText(countsDown: true))
                             .animation(reduceMotion ? nil : Motion.snappy, value: left)

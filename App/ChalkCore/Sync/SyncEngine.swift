@@ -13,6 +13,13 @@ import SwiftData
 /// revision the phone last saw, so the server can settle conflicts by ownership; its answer
 /// (applied, merged, or the server's copy) is written straight back. Then everything newer
 /// than the cursor is pulled.
+///
+/// Empty fields don't count toward the hash, so a field this build has and an older one
+/// didn't never makes a record look edited. When the fields this build sends change (an
+/// update), records unchanged since the last sync take the new hash without being sent,
+/// and everything is pulled again so the new fields fill in from the server
+/// (`catchUpAfterUpdate`). Without both, an older build's pull drops fields it doesn't know,
+/// and the update pushes them back empty (FIELD_NOTES.md, 15 December 2026).
 @Observable
 @MainActor
 final class SyncEngine {
@@ -55,6 +62,7 @@ final class SyncEngine {
         defer { cache = [:] }
         do {
             try await joinIfFirstSync(context, client)
+            catchUpAfterUpdate(context)
             let pushed = try await push(context, client)
             let pulled = try await pull(context, client)
             dedupeScheduled(context)
@@ -108,6 +116,46 @@ final class SyncEngine {
         }
     }
 
+    // MARK: After an update
+
+    /// The field names this build sends for each entity. A change means the app was updated
+    /// to one that sends more (or fewer) fields than the build that last synced.
+    static var fieldNames: String {
+        func names<T: Syncable>(_ type: T.Type) -> String {
+            "\(T.entity):" + wireFields(T.make(id: UUID())).keys.sorted().joined(separator: ",")
+        }
+        return hash(["names": SyncTypes.all.map { names($0) }.joined(separator: ";")])
+    }
+
+    /// After an update, takes every record that hasn't changed here since the last sync as
+    /// already sent, under this build's hash, and pulls from the start so fields an older build
+    /// dropped come back from the server. Records changed since the last sync, and records the
+    /// server has never had, are still sent.
+    private func catchUpAfterUpdate(_ context: ModelContext) {
+        let current = Self.fieldNames
+        guard state.fieldNames != current else { return }
+        defer { state.fieldNames = current }
+        guard state.cursor > 0 || !state.hashes.isEmpty else { return }
+        for type in SyncTypes.all { rebaseline(type, context: context) }
+        state.cursor = 0
+    }
+
+    private func rebaseline<T: Syncable>(_ type: T.Type, context: ModelContext) {
+        for record in (try? context.fetch(FetchDescriptor<T>())) ?? [] {
+            let key = "\(T.entity):\(record.id.uuidString)"
+            guard state.hashes[key] != nil else { continue }
+            if let last = state.lastSyncAt, record.updatedAt > last { continue }
+            state.hashes[key] = Self.hash(Self.wireFields(record))
+        }
+    }
+
+    static func wireFields<T: Syncable>(_ record: T) -> [String: Any] {
+        var fields = record.encode()
+        fields["updatedAt"] = Wire.string(record.updatedAt)
+        fields["deletedAt"] = Wire.any(record.deletedAt)
+        return fields
+    }
+
     // MARK: Push
 
     private func push(_ context: ModelContext, _ client: SyncClient) async throws -> Int {
@@ -132,9 +180,7 @@ final class SyncEngine {
     private func collect<T: Syncable>(_ type: T.Type, context: ModelContext, into mutations: inout [[String: Any]]) {
         let records = (try? context.fetch(FetchDescriptor<T>())) ?? []
         for record in records {
-            var fields = record.encode()
-            fields["updatedAt"] = Wire.string(record.updatedAt)
-            fields["deletedAt"] = Wire.any(record.deletedAt)
+            let fields = Self.wireFields(record)
             let hash = Self.hash(fields)
             let key = "\(T.entity):\(record.id.uuidString)"
             guard state.hashes[key] != hash else { continue }
@@ -193,10 +239,7 @@ final class SyncEngine {
         if let updated = (record["updatedAt"] as? String).flatMap(Wire.date) { model.updatedAt = updated }
         model.deletedAt = (record["deletedAt"] as? String).flatMap(Wire.date)
 
-        var encoded = model.encode()
-        encoded["updatedAt"] = Wire.string(model.updatedAt)
-        encoded["deletedAt"] = Wire.any(model.deletedAt)
-        state.hashes["\(T.entity):\(id.uuidString)"] = Self.hash(encoded)
+        state.hashes["\(T.entity):\(id.uuidString)"] = Self.hash(Self.wireFields(model))
     }
 
     /// The phone and Claude can each create the entry for a template session on a day before
@@ -227,8 +270,11 @@ final class SyncEngine {
         }
     }
 
+    /// Empty fields are left out, so a record hashes the same whether a field is empty or
+    /// unknown to the build that encoded it.
     static func hash(_ fields: [String: Any]) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data()
+        let present = fields.filter { !($0.value is NSNull) }
+        let data = (try? JSONSerialization.data(withJSONObject: present, options: [.sortedKeys])) ?? Data()
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }
@@ -241,6 +287,8 @@ struct SyncState: Codable {
     var cursor = 0
     var hashes: [String: String] = [:]
     var lastSyncAt: Date?
+    /// `SyncEngine.fieldNames` as of the last sync; nil before the update that added it.
+    var fieldNames: String?
 
     static var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

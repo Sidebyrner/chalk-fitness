@@ -22,7 +22,7 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 - **Where:** Mac Today and the builder; the phone's swim adjustment; the server.
 - **How much it mattered:** blocked the swims: every pool shows 0 m.
 - **Idea:** re-run `routines.py --write-swims` to put the 14 December swims back, and have the sync engine re-pull instead of push when its codec gains fields.
-- **Status:** open.
+- **Status:** fixed on 15 December. The sync engine leaves empty fields out of its hashes and, after an update, re-pulls instead of pushing (ARCHITECTURE.md §6); reproduced and checked against a local server with the old and new builds. The 14 December swims were written back at 17:26 UTC (58 changes), and the phone and the Mac pulled them.
 
 ### 2026-12-15: The Mac Plan section is cut off in a narrow window
 - **What happened:** below about 900 points wide, the Plan section with the builder is wider than the window: the sidebar is clipped on the left and the builder on the right. At 1300 wide it all fits.

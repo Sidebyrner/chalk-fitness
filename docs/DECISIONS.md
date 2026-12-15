@@ -46,6 +46,8 @@ Taken with Connor before Phase 11 (items 1 to 10) and during the build (from ite
 25. **W6 swaps drills that load the shoulder** (ADAPTATION.md §14): a high-load drill, or one on the kickboard, becomes the first low-load drill off the board along its easier line. Single arm becomes doggy paddle; board kicks become kick with the snorkel.
 26. **The drill rotation in `routines.py` is a dry run.** It turns each swim's drill week by week within the phase; writing it to the real plan waits for Connor. Single arm stays out of it because of the shoulder.
 
+27. **An update never pushes fields it has only just learned.** Empty fields are left out of the sync hash, and when a build sends different field names from the last one, records unchanged since the last sync are taken as sent and everything is pulled again (ARCHITECTURE.md §6). An edit made on a device since its last sync, and then the app updated before it synced, can still lose to the server's copy if the server's copy changed too; that is the same rule as any plan conflict.
+
 **Open, for Connor**
 
 - Today and the widget change the session they show at midnight, while the streak day runs to 4 am. Should they follow the 4 am day too?

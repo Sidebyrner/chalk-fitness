@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -383,8 +384,9 @@ SWIM_LABELS = {"warmup": "Warm-up", "drill": "Drills", "main": "Main", "kick": "
 STROKE_LABELS = {"free": "freestyle", "back": "backstroke", "breast": "breaststroke", "kick": "kick", "pull": "pull",
                  "drill": "drill", "choice": "any stroke"}
 EFFORT_LABELS = {"easy": "easy", "steady": "steady", "css": "at CSS", "fast": "fast", "test": "for time"}
+# The drill catalogue. SWIM_DRILLS names it when the script is fed over stdin (server/README.md).
 DRILLS = {d["id"]: d for d in json.loads(
-    (Path(__file__).resolve().parents[2] / "shared" / "swim-drills.json").read_text())["drills"]}
+    Path(os.environ.get("SWIM_DRILLS") or Path(__file__).resolve().parents[2] / "shared" / "swim-drills.json").read_text())["drills"]}
 
 
 def inline_name(name):
@@ -658,8 +660,8 @@ def write_swims(server: str, token: str, phase: int, dry_run: bool, week: int | 
         sys.exit(f"These routines are not on the server: {', '.join(missing)}.")
     # The swim routines go in the same week as the lifting routines.
     week_id = live[("plannedSessions", stable_id(f"routine|{hosts[0].lower()}"))]["data"]["weekId"]
-    week = live.get(("planWeeks", week_id))
-    plan = week and live.get(("plans", week["data"]["planId"]))
+    plan_week = live.get(("planWeeks", week_id))
+    plan = plan_week and live.get(("plans", plan_week["data"]["planId"]))
     if not plan or not plan["data"].get("isActive"):
         sys.exit("The routines' week is not in the active plan.")
     muts = swim_mutations(week_id, phase, revs, live_ids, week)

@@ -30,7 +30,7 @@ struct MacPlanView: View {
             NavigationStack(path: $rightPath) {
                 Group {
                     if let session = selectedSession {
-                        SessionEditorView(session: session)
+                        SessionBuilderView(session: session)
                             .id(session.id)
                     } else {
                         MacEmptyState(title: "Choose a session", symbol: "list.bullet.rectangle",

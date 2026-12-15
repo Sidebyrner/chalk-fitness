@@ -62,7 +62,7 @@ struct PlanView: View {
             .navigationDestination(for: EditPlan.self) { _ in PlanEditorView(path: $path) }
             .navigationDestination(for: MovesRoute.self) { _ in MovesView() }
             .navigationDestination(for: EditSession.self) { target in
-                if let session = store.plannedSession(target.id) { SessionEditorView(session: session) }
+                if let session = store.plannedSession(target.id) { SessionBuilderView(session: session) }
             }
             .navigationDestination(for: EditBlock.self) { target in
                 if let block = block(target.id) { BlockEditorView(block: block) }
@@ -83,6 +83,13 @@ struct PlanView: View {
             // Back on the split with nothing pushed: a session added and left empty goes.
             .onChange(of: path.count) { _, depth in
                 if depth == 0, store.pruneUntouchedSessions() > 0 { rebuildReminders() }
+            }
+            // Screenshot runs: `-ChalkQAEditSession "Upper pull"` opens that session in the builder.
+            .task {
+                guard let name = UserDefaults.standard.string(forKey: "ChalkQAEditSession"), path.isEmpty,
+                      let week = store.editableWeek(),
+                      let session = store.sessions(inWeek: week.id).first(where: { $0.name == name }) else { return }
+                path.append(EditSession(id: session.id))
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

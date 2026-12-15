@@ -32,7 +32,7 @@ Also opened and not used: Hevy rest-timer picker (1a6e554f), Fitbod exercise set
 
 4. **Content priority: say the sessions count once.** Changed. The hero said "One of five so far", the tally showed one of five marks, and the first figure repeated "1 of 5 Done". Strava gives each weekly goal one line and one ratio (S1). The Done figure is gone; the row is now % of the plan, minutes, and streak (or days trained for a past week). All four consistency measures are still on the screen.
 5. **Content priority: a day's done line.** Changed. With demo data Monday read "Swim, 1 min; Swim, 0 min; Open climbing, 0 min; Minimum, 42 min": the entry that counted came last and "0 min" read as nothing. Gentler Streak shows one activity per row with the headline first (G2). Logs that answer the plan ("Done", "Minimum") now come first, entries with no minutes show without a time, and after two entries the line ends "and N more". History keeps the full list.
-6. **Copy.** "and it count" now reads "and it counts".
+6. **Copy.** "and it count" now reads "and it counts", and "One other session as well, which count" now reads "which counts".
 
 ### Today
 

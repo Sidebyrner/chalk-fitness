@@ -208,7 +208,7 @@ struct WeekView: View {
             parts.append("\(Words.number(s.minimum)) of them \(s.minimum == 1 ? "was" : "were") the 12 minute version, and \(s.minimum == 1 ? "it counts" : "they count").")
         }
         if s.imported > 0 {
-            parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which count toward your days and minutes.")
+            parts.append("\(Words.number(s.imported)) other session\(s.imported == 1 ? "" : "s") as well, which \(s.imported == 1 ? "counts" : "count") toward your days and minutes.")
         }
         if isEmptySoFar {
             // The title already says how many; the list below says which.

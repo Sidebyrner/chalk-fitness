@@ -2,8 +2,13 @@ import SwiftUI
 
 /// Chip's moods. The same names and order as ChalkKit's `Pressure.Mood`; kept here because the
 /// widgets share only App/Shared and never link ChalkKit.
-enum ChipMood: String, CaseIterable, Codable, Sendable {
+enum ChipMood: String, CaseIterable, Codable, Sendable, Comparable {
     case proud, ready, waiting, worried, crumbling, wrecked, asleep
+
+    /// Better to worse, in the order above.
+    static func < (a: ChipMood, b: ChipMood) -> Bool {
+        (allCases.firstIndex(of: a) ?? 0) < (allCases.firstIndex(of: b) ?? 0)
+    }
 
     /// For VoiceOver.
     var spoken: String {

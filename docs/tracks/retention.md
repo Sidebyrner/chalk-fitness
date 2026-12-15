@@ -26,3 +26,19 @@ Notes for the integration pass (Phase 11). Fold into DESIGN.md, DECISIONS.md and
 
 - Debug only: `-ChalkQASheet mascot` opens a gallery of every mood with a sample line; `-ChalkQAMood <mood>` forces a mood on the card and the widget (launch on the Today tab, where the widget file is written).
 - Checked in the simulator: the gallery, Today (light), Week (dark, accessibility large); the medium widget ready and crumbling, in default and tinted Home Screens; the week of moments in the widget file; a pre-streak widget file still decodes. Not yet seen: the small, Lock Screen and circular widgets placed on a screen (the small one only in the widget gallery), the Mac card on screen (it builds; a Debug Mac run would migrate and sync the real store), a phone.
+
+## Nudges and Settings (stage 4)
+
+- `Reminders.rebuild(store:now:)` keeps its signature and now builds a list of requests, sorts them soonest first and adds at most 60 (iOS keeps 64). Session reminders and the Sunday summary still follow the "Workout reminders" toggle; the streak nudges have their own toggle.
+- **Today:** up to three nudges from `Pressure.nudges(for:quiet:)` in Chip's voice with the count (waiting, worried, crumbling, never better than the mood at that time). A pain check-in of 3/10 or more, or a red day, gets one nudge, "An easy day counts", asking only for the 12 minute version or rest. Rest days get nothing.
+- **Morning after:** a notice at 10 am the day after an unanswered training day, scheduled with today's nudges: "You left me. N days, gone." Plain after a gentle day ("The streak starts again today."), the freeze line when a freeze covers it, nothing when there was no streak. Rebuilt away the moment the day counts.
+- **Later days:** six more days of nudges in a neutral voice with the session name and no count, since the engine has not run on them. Rest days and days with nothing planned get none.
+- **Clearing:** `Reminders.dayChanged(store:now:rebuildIfOpen:)` removes the training day's nudges and morning-after notice once it counts. Called from `LiveSessionModel.finish` and `discard`, and first in `TodayScreen.refresh` (which then rebuilds everything after sync as before).
+- **Permission:** `Reminders.askOnce()` on the first Today refresh asks for notifications and turns the nudges on if allowed. Session reminders stay off until switched on, as before.
+- **Quiet hours:** UserDefaults, off by default, 6 pm to 2 am when first turned on. Converted to `Pressure` minutes by `Reminders.quietRange`; a range starting before 4 am belongs to the night and moves a day on.
+- **Debug:** Settings, Streak, "Pending notifications" (DEBUG only), also `-ChalkQASheet pending`; `-ChalkQAGentle YES` treats today as a pain day.
+- Ids: `chalk.nudge.<yyyy-mm-dd>.<level>` and `chalk.lost.<yyyy-mm-dd>`, keyed to the training day.
+
+Checked in the simulator: the permission prompt on first open; three nudges plus the morning-after notice on an unanswered day; nothing on the rest day; neutral nudges on later days; one gentle nudge and the plain morning note with `-ChalkQAGentle`; all of today's gone after finishing the 12 minute version; quiet hours 6 pm to 2 am moving 8:30 pm to 5:45 pm and 12:30 am to 2:05 am. The cap is enforced in code but was not reached (16 requests at most here). Not seen: a nudge actually delivered, on the simulator or a device.
+
+Known gap: opening the app after 4 am on the morning after a missed day rebuilds without the previous day's notice, so it only fires if the app stays closed until 10 am. Today and the widget already show the wrecked Chip by then.

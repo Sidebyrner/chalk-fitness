@@ -29,8 +29,9 @@ struct TodayView: View {
     #if DEBUG
     @State private var qaMoves = false
     @State private var qaMascot = false
+    @State private var qaPending = false
 
-    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot` opens that sheet on launch.
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending` opens that sheet on launch.
     private func openQASheet() {
         switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
         case "history": showHistory = true
@@ -38,6 +39,7 @@ struct TodayView: View {
         case "start": startingOther = true
         case "moves": qaMoves = true
         case "mascot": qaMascot = true
+        case "pending": qaPending = true
         default: break
         }
     }
@@ -147,6 +149,7 @@ struct TodayView: View {
             #if DEBUG
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
             .sheet(isPresented: $qaMascot) { ChipGallery() }
+            .sheet(isPresented: $qaPending) { NavigationStack { PendingNotificationsView() } }
             .task { openQASheet() }
             #endif
         }
@@ -160,6 +163,9 @@ struct TodayView: View {
         adapter.run(now: now)
         WidgetPublisher.publish(store: store, now: now)
         Task {
+            // Nudges for a day that already counts go before anything slower runs.
+            await Reminders.dayChanged(store: store, now: now, rebuildIfOpen: false)
+            await Reminders.askOnce()
             // Pull first, so times and plan changes from Claude are in before the engine runs.
             await SyncEngine.shared.sync()
             await RecoveryRefresh.refreshEstimate(store: store, now: now)

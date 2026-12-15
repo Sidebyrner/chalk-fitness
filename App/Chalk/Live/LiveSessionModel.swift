@@ -524,6 +524,8 @@ final class LiveSessionModel: Identifiable {
         // G1, G2: did any move earn a harder version, or stall?
         store.evaluateLadders(after: log, now: now)
         SessionLiveActivity.end(logId: log.id, finished: true)
+        // The day counts now: today's nudges and the morning-after notice go.
+        Task { [store] in await Reminders.dayChanged(store: store, now: now) }
     }
 
     /// S2 and S4: the check-in, then prehab progression from this session's shoulder work.
@@ -569,6 +571,7 @@ final class LiveSessionModel: Identifiable {
         restTask?.cancel()
         store.delete(log, now: .now)
         SessionLiveActivity.end(logId: log.id, finished: false)
+        Task { [store] in await Reminders.dayChanged(store: store) }
     }
 
     // MARK: Live Activity

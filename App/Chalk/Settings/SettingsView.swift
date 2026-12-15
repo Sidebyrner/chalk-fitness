@@ -11,6 +11,10 @@ struct SettingsView: View {
     @State private var csvURLs: [URL] = []
     @State private var exportError: String?
     @State private var reminders = Reminders.enabled
+    @State private var nudges = Reminders.nudgesEnabled
+    @State private var quietOn = Reminders.quietHours.on
+    @State private var quietStart = Reminders.quietHours.start
+    @State private var quietEnd = Reminders.quietHours.end
     @State private var health = RecoveryRefresh.healthEnabled
     @State private var notice: String?
     @State private var serverURL = SyncSettings.url?.absoluteString ?? ""
@@ -88,6 +92,27 @@ struct SettingsView: View {
                 .listRowBackground(Color.surface)
 
                 Section {
+                    Toggle("Streak nudges", isOn: $nudges)
+                        .tint(Color.good)
+                    if nudges {
+                        Toggle("Quiet hours", isOn: $quietOn)
+                            .tint(Color.good)
+                        if quietOn {
+                            DatePicker("From", selection: clock($quietStart), displayedComponents: .hourAndMinute)
+                            DatePicker("To", selection: clock($quietEnd), displayedComponents: .hourAndMinute)
+                        }
+                    }
+                    #if DEBUG
+                    NavigationLink("Pending notifications") { PendingNotificationsView() }
+                    #endif
+                } header: {
+                    FormHeader(text: "Streak")
+                } footer: {
+                    Text("Up to three nudges on a training day that hasn't counted yet, the last before the day ends at 4 am, and a note the morning after a missed day. They stop the moment a workout or the 12 minute version is logged, and never come on rest days. Quiet hours move them out of a shift.")
+                }
+                .listRowBackground(Color.surface)
+
+                Section {
                     Toggle("Read Apple Health", isOn: $health)
                         .tint(Color.good)
                 } header: {
@@ -160,6 +185,19 @@ struct SettingsView: View {
                     rebuild()
                 }
             }
+            .onChange(of: nudges) { _, on in
+                Task {
+                    if on, !(await Reminders.requestAccess()) {
+                        notice = "Notifications are off for Chalk. Turn them on in the iPhone's Settings app, under Notifications."
+                        nudges = false
+                    }
+                    Reminders.nudgesEnabled = nudges
+                    rebuild()
+                }
+            }
+            .onChange(of: quietOn) { saveQuiet() }
+            .onChange(of: quietStart) { saveQuiet() }
+            .onChange(of: quietEnd) { saveQuiet() }
             .onChange(of: health) { _, on in
                 RecoveryRefresh.healthEnabled = on
                 guard on else { return }
@@ -205,6 +243,21 @@ struct SettingsView: View {
             text.font(.subheadline).foregroundStyle(color == .good ? Color.mute : color)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func saveQuiet() {
+        Reminders.quietHours = (quietOn, quietStart, quietEnd)
+        rebuild()
+    }
+
+    /// Minutes after midnight as a time of day for the picker.
+    private func clock(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(
+            get: { Calendar.current.date(byAdding: .minute, value: minutes.wrappedValue, to: Calendar.current.startOfDay(for: .now)) ?? .now },
+            set: {
+                let c = Calendar.current.dateComponents([.hour, .minute], from: $0)
+                minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+            })
     }
 
     private func rebuild() {

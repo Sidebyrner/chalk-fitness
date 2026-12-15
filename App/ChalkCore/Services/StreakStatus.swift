@@ -41,8 +41,13 @@ extension StreakStatus {
         let trainingDay = Consistency.trainingDay(of: now, calendar: calendar)
         let entries = store.scheduled(on: trainingDay).filter { store.plannedSession($0.plannedSessionId)?.kind != .minimum }
         let next = entries.first { $0.status == .planned || $0.status == .inProgress }
+        var gentle = isGentle(store: store, day: trainingDay, now: now)
+        #if DEBUG
+        // Screenshot runs: `-ChalkQAGentle YES` treats today as a pain or red day.
+        if UserDefaults.standard.bool(forKey: "ChalkQAGentle") { gentle = true }
+        #endif
         let day = Pressure.Day(answered: today == .met, rest: today == .rest, start: minute(of: next?.startAt, in: trainingDay),
-                               gentle: isGentle(store: store, day: trainingDay, now: now), lostYesterday: run.lost > 0)
+                               gentle: gentle, lostYesterday: run.lost > 0)
         return Basis(run: run, trainingDay: trainingDay, day: day,
                      session: next.flatMap { store.plannedSession($0.plannedSessionId) }?.name,
                      startAt: next?.startAt, frozeYesterday: run.frozeYesterday(days: days))
@@ -118,6 +123,44 @@ extension StreakStatus {
         parts.append("\(mark - count) more to reach \(mark)")
         if longest > count { parts.append("best \(longest)") }
         return parts.joined(separator: ", ") + "."
+    }
+
+    // MARK: Notifications
+
+    /// Today's nudges, in Chip's voice and with the count. On a pain or red day every level
+    /// asks only for the 12 minute version or rest.
+    static func nudge(level: Int, mood: ChipMood, count: Int, gentle: Bool,
+                      session: String?, start: Date?, at: Date) -> (title: String, body: String) {
+        if gentle {
+            return ("An easy day counts",
+                    "Today the 12 minute version is enough, or make it a rest day. The streak holds either way.")
+        }
+        let shown: ChipMood = switch level {
+        case 1: max(mood, .waiting)
+        case 2: max(mood, .worried)
+        default: max(mood, .crumbling)
+        }
+        return (shown.spoken, line(mood: shown, count: count, lost: 0, gentle: false, frozeYesterday: false,
+                                   session: session, start: start, now: at))
+    }
+
+    /// Nudges for days the app has not run on yet: no count and no guilt, since the streak,
+    /// pain and recovery that day are not known.
+    static func neutralNudge(level: Int, session: String) -> (title: String, body: String) {
+        switch level {
+        case 1: ("Chip", "\(session) today. Twelve minutes counts too.")
+        case 2: ("Chip", "Still time for \(session), or the 12 minute version.")
+        default: ("Chip", "Twelve minutes before 4 am keeps the streak.")
+        }
+    }
+
+    /// The morning after a missed day. Nothing when there was no streak to lose.
+    /// After a pain or red day it is plain, with no guilt.
+    static func lostNotice(count: Int, freezeHeld: Bool, gentle: Bool) -> (title: String, body: String)? {
+        if freezeHeld { return ("Chip", "Your freeze covered yesterday. That was the only one.") }
+        guard count > 0 else { return nil }
+        if gentle { return ("Chip", "The streak starts again today. Twelve minutes is enough to begin.") }
+        return (ChipMood.wrecked.spoken, "You left me. \(daysText(count)), gone. Start again today.")
     }
 
     static func daysText(_ n: Int) -> String { n == 1 ? "1 day" : "\(n) days" }

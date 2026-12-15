@@ -28,6 +28,61 @@ struct SharedVectorTests {
         }
     }
 
+    static func state(_ s: String) -> Consistency.DayState {
+        switch s {
+        case "met": .met
+        case "rest": .rest
+        case "missed": .missed
+        default: .open
+        }
+    }
+
+    @Test func lateWorkouts() throws {
+        let cases = try #require(try load("consistency")["credit"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let states = (c["states"] as? [String] ?? []).map(Self.state)
+            let late = c["late"] as? [Bool] ?? []
+            let expect = (c["expect"] as? [String] ?? []).map(Self.state)
+            #expect(Consistency.credit(states, late: late) == expect, "\(c["note"] ?? "")")
+        }
+    }
+
+    @Test func streakRun() throws {
+        let cases = try #require(try load("consistency")["run"] as? [[String: Any]])
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let days = (c["days"] as? [[String: Any]] ?? []).map {
+                Consistency.StreakDay(Self.state($0["state"] as? String ?? ""), earnsFreeze: $0["earnsFreeze"] as? Bool ?? false)
+            }
+            let e = try #require(c["expect"] as? [String: Any])
+            let run = Consistency.run(days)
+            let note = "\(c["note"] ?? "")"
+            #expect(run.current == e["current"] as? Int, "\(note)")
+            #expect(run.longest == e["longest"] as? Int, "\(note)")
+            #expect(run.freezeHeld == e["freezeHeld"] as? Bool, "\(note)")
+            #expect(run.frozen == e["frozen"] as? [Int], "\(note)")
+            #expect(run.lost == e["lost"] as? Int, "\(note)")
+        }
+    }
+
+    @Test func freezeEarnedOn() throws {
+        let cases = try #require(try load("consistency")["targetReached"] as? [[String: Any]])
+        for c in cases {
+            let got = Consistency.targetReached(target: c["target"] as? Int ?? 0, sessionsByDay: c["sessionsByDay"] as? [Int] ?? [])
+            #expect(got == c["expect"] as? Int)
+        }
+    }
+
+    @Test func milestones() throws {
+        let cases = try #require(try load("consistency")["milestones"] as? [[String: Any]])
+        for c in cases {
+            let n = c["streak"] as? Int ?? -1
+            #expect(Consistency.isMilestone(n) == c["is"] as? Bool, "\(n)")
+            #expect(Consistency.nextMilestone(after: n) == c["next"] as? Int, "\(n)")
+        }
+    }
+
     @Test func weekScore() throws {
         let cases = try #require(try load("consistency")["week"] as? [[String: Any]])
         for c in cases {

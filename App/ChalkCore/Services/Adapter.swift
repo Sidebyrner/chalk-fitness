@@ -42,7 +42,8 @@ struct Adapter {
     // MARK: Missed sessions (M1 to M6)
 
     func markMissed(now: Date) {
-        let today = calendar.startOfDay(for: now)
+        // The training day runs until 4 am, so yesterday's session isn't missed before then.
+        let today = Consistency.trainingDay(of: now, calendar: calendar)
         let thisWeek = WeekMath.weekStart(for: now, calendar: calendar)
         let past = store.all(ScheduledSession.self, sortBy: [SortDescriptor(\.date)])
             .filter { $0.deletedAt == nil && $0.date < today && ($0.status == .planned || $0.status == .inProgress) }

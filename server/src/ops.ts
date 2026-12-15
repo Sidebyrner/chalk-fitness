@@ -1,6 +1,7 @@
 import type { DateTime } from 'luxon';
 import {
-  css, formatPace, gradeIndex, importedSessions, longestContinuous, oneRepMax, per100, streak, strengthByPattern, swimMetres, weekScore,
+  credit, css, DAY_END_HOUR, formatPace, gradeIndex, importedSessions, longestContinuous, oneRepMax, per100, run, strengthByPattern, swimMetres,
+  targetReached, weekScore,
   type DayState, type SwimEntry,
 } from './metrics.js';
 import { SPORT_LABEL } from './sports.js';
@@ -618,10 +619,24 @@ export class Ops {
     });
   }
 
+  /** The training day now belongs to: today, or yesterday until 4 am. */
+  trainingDay(): DateTime {
+    return this.clock.now().minus({ hours: DAY_END_HOUR }).startOf('day');
+  }
+
+  /** Something that counts was done between two instants: a finished log or a counted activity. */
+  private didSomething(from: DateTime, to: DateTime): boolean {
+    return this.logsBetween(from, to).some((l) => l.data.endedAt) || this.countedActivities(from, to).length > 0;
+  }
+
+  /**
+   * A day's state. Workouts started before 4 am are left to `credit` (they may belong to the
+   * day before), so only 4 am to midnight counts here.
+   */
   dayState(day: DateTime): DayState {
-    const today = this.clock.day();
+    const today = this.trainingDay();
     const entries = this.scheduledOn(day).filter((s) => this.store.get('plannedSessions', s.data.plannedSessionId)?.data.kind !== 'minimum');
-    const logged = this.logsBetween(day, day.plus({ days: 1 })).some((l) => l.data.endedAt) || this.countedActivities(day, day.plus({ days: 1 })).length > 0;
+    const logged = this.didSomething(day.plus({ hours: DAY_END_HOUR }), day.plus({ days: 1 }));
     if (logged || entries.some((s) => COUNTS.has(s.data.status))) return 'met';
     if (day.toMillis() === today.toMillis()) {
       const open = entries.filter((s) => s.data.status === 'planned' || s.data.status === 'inProgress');
@@ -676,18 +691,44 @@ export class Ops {
   }
 
   currentStreak(): number {
+    return this.streakRun().current;
+  }
+
+  /** The streak with the 4 am day end and the earned freeze (metrics.ts `credit` and `run`). */
+  streakRun() {
     const starts = [...this.store.all('plans').map((p) => Date.parse(p.data.startDate)), ...this.store.all('workoutLogs').map((l) => Date.parse(l.data.startedAt))];
-    if (!starts.length) return 0;
+    if (!starts.length) return run([]);
     const first = this.clock.day(new Date(Math.min(...starts)).toISOString());
-    const states: DayState[] = [];
-    for (let d = this.clock.day(); d >= first && states.length < 400; d = d.minus({ days: 1 })) states.push(this.dayState(d));
-    return streak(states);
+    const days: DateTime[] = [];
+    for (let d = this.trainingDay(); d >= first && days.length < 400; d = d.minus({ days: 1 })) days.push(d);
+    const late = days.map((d) => this.didSomething(d.plus({ days: 1 }), d.plus({ days: 1, hours: DAY_END_HOUR })));
+    const states = credit(days.map((d) => this.dayState(d)), late);
+    // A freeze is earned on the day a week reaches its session target.
+    const earns = new Set<string>();
+    for (const weekStart of new Set(days.map((d) => this.clock.dayKey(this.clock.weekStart(d))))) {
+      const start = this.clock.day(weekStart);
+      const target = this.weekScoreFor(start).target;
+      const perDay = Array.from({ length: 7 }, (_, i) => {
+        const d = start.plus({ days: i });
+        const done = this.scheduledOn(d).filter(
+          (s) => COUNTS.has(s.data.status) && this.store.get('plannedSessions', s.data.plannedSessionId)?.data.kind !== 'minimum',
+        ).length;
+        const other = importedSessions(this.countedActivities(d, d.plus({ days: 1 })).map((a) => ({ day: weekStart, family: a.data.sportFamily })));
+        return done + other;
+      });
+      const reached = targetReached(target, perDay);
+      if (reached != null) earns.add(this.clock.dayKey(start.plus({ days: reached })));
+    }
+    return run(days.map((d, i) => ({ state: states[i], earnsFreeze: earns.has(this.clock.dayKey(d)) })).reverse());
   }
 
   consistency(weeks = 8) {
     const thisWeek = this.clock.weekStart();
+    const s = this.streakRun();
     return {
-      streak: this.currentStreak(),
+      streak: s.current,
+      longestStreak: s.longest,
+      freezeHeld: s.freezeHeld,
       weeks: Array.from({ length: weeks }, (_, i) => thisWeek.minus({ weeks: weeks - 1 - i })).map((start) => ({
         weekStart: this.clock.dayKey(start),
         ...this.weekScoreFor(start),

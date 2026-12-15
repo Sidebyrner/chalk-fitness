@@ -49,31 +49,92 @@ struct Stats {
         return shorter > 0 && overlap / shorter >= 0.7
     }
 
-    func dayState(_ day: Date, now: Date, importedDays: Set<Date>? = nil) -> Consistency.DayState {
+    /// Everything the streak reads, fetched once rather than once a day.
+    struct History {
+        /// Scheduled entries by day, the 12 minute version left out.
+        var entries: [Date: [ScheduledSession]] = [:]
+        /// Days with a workout or a counted import between 4 am and midnight.
+        var did: Set<Date> = []
+        /// Days followed by a workout or import between midnight and 4 am (`Consistency.credit`).
+        var late: Set<Date> = []
+        /// Imported sessions per day, one per sport family.
+        var importedByDay: [Date: Int] = [:]
+        /// Entries the engine took off with an active rest event (R4).
+        var rested: Set<UUID> = []
+        var first: Date
+    }
+
+    func history(now: Date) -> History {
+        let logs = store.workoutLogs().filter { $0.endedAt != nil }
+        let imports = imported()
+        // Tracking starts with the first plan or the first workout, whichever is earlier.
+        let first = calendar.startOfDay(for: (store.all(Plan.self).map(\.startDate) + logs.map(\.startedAt)).min() ?? now)
+        var h = History(first: first)
+        let end = calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now)) ?? now
+        let minimum = Set(store.all(PlannedSession.self).filter { $0.kind == .minimum }.map(\.id))
+        for entry in store.scheduled(from: first, to: end) where !minimum.contains(entry.plannedSessionId) {
+            h.entries[calendar.startOfDay(for: entry.date), default: []].append(entry)
+        }
+        for start in logs.map(\.startedAt) + imports.map(\.startAt) {
+            let day = calendar.startOfDay(for: start)
+            if calendar.component(.hour, from: start) < Consistency.dayEndHour {
+                if let before = calendar.date(byAdding: .day, value: -1, to: day) { h.late.insert(before) }
+            } else {
+                h.did.insert(day)
+            }
+        }
+        var families: [Date: Set<String>] = [:]
+        for item in imports { families[calendar.startOfDay(for: item.startAt), default: []].insert(item.family) }
+        h.importedByDay = families.mapValues(\.count)
+        h.rested = Set(store.activeEvents().filter { $0.kind == .rest }.map(\.scheduledSessionId))
+        return h
+    }
+
+    /// A day's state, leaving workouts started before 4 am to `Consistency.credit`.
+    func dayState(_ day: Date, now: Date, history h: History) -> Consistency.DayState {
         let start = calendar.startOfDay(for: day)
-        let entries = store.scheduled(on: start).filter { store.plannedSession($0.plannedSessionId)?.kind != .minimum }
-        let logged = store.workoutLogs().contains { $0.endedAt != nil && calendar.isDate($0.startedAt, inSameDayAs: start) }
-        let otherSport = (importedDays ?? Set(imported().map { calendar.startOfDay(for: $0.startAt) })).contains(start)
-        if logged || otherSport || entries.contains(where: { $0.status.counts }) { return .met }
+        let entries = h.entries[start] ?? []
+        if h.did.contains(start) || entries.contains(where: { $0.status.counts }) { return .met }
         let open = entries.filter { $0.status == .planned || $0.status == .inProgress }
-        if calendar.isDate(start, inSameDayAs: now) { return open.isEmpty && entries.allSatisfy({ $0.status == .dropped }) ? .rest : .open }
+        if start == Consistency.trainingDay(of: now, calendar: calendar) {
+            return open.isEmpty && entries.allSatisfy({ $0.status == .dropped }) ? .rest : .open
+        }
         if entries.contains(where: { $0.status == .missed || $0.status == .planned }) { return .missed }
         return .rest
     }
 
-    /// Days in a row on plan, back to the start of the first plan.
-    func streak(now: Date = .now) -> Int {
-        // Tracking starts with the first plan or the first workout, whichever is earlier.
-        let first = (store.all(Plan.self).map(\.startDate) + store.workoutLogs().map(\.startedAt)).min() ?? now
-        let importedDays = Set(imported().map { calendar.startOfDay(for: $0.startAt) })
-        var states: [Consistency.DayState] = []
-        var day = calendar.startOfDay(for: now)
-        while day >= calendar.startOfDay(for: first), states.count < 400 {
-            states.append(dayState(day, now: now, importedDays: importedDays))
+    /// The streak with the 4 am day end and the earned freeze, back to the first plan.
+    func streakRun(now: Date = .now) -> Consistency.Streak {
+        let h = history(now: now)
+        var days: [Date] = []
+        var day = Consistency.trainingDay(of: now, calendar: calendar)
+        while day >= h.first, days.count < 400 {
+            days.append(day)
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
             day = previous
         }
-        return Consistency.streak(states)
+        let states = Consistency.credit(days.map { dayState($0, now: now, history: h) }, late: days.map { h.late.contains($0) })
+        let earns = freezeDays(in: days, history: h)
+        return Consistency.run(zip(days, states).reversed().map { Consistency.StreakDay($1, earnsFreeze: earns.contains($0)) })
+    }
+
+    /// Days a week reached its session target, which earns a freeze.
+    private func freezeDays(in days: [Date], history h: History) -> Set<Date> {
+        var out: Set<Date> = []
+        for weekStart in Set(days.map { WeekMath.weekStart(for: $0, calendar: calendar) }) {
+            let week = (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: weekStart) }
+            let entries = week.flatMap { h.entries[$0] ?? [] }
+            let planned = Set(entries.map(\.plannedSessionId))
+            let rested = Set(entries.filter { h.rested.contains($0.id) }.map(\.plannedSessionId))
+            let perDay = week.map { d in (h.entries[d] ?? []).filter { $0.status.counts }.count + (h.importedByDay[d] ?? 0) }
+            if let i = Consistency.targetReached(target: planned.count - rested.count, sessionsByDay: perDay) { out.insert(week[i]) }
+        }
+        return out
+    }
+
+    /// Days in a row on plan, back to the start of the first plan.
+    func streak(now: Date = .now) -> Int {
+        streakRun(now: now).current
     }
 
     func week(containing date: Date) -> Consistency.WeekScore {

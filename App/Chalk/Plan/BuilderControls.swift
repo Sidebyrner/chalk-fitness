@@ -9,14 +9,19 @@ import ChalkKit
 struct TrayLabel: View {
     let text: String
     var trailing: String? = nil
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        // At the largest sizes the trailing note goes under the label rather than cutting both.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text(text)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Color.mute)
                 .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
             if let trailing {
                 Text(trailing).font(.footnote).foregroundStyle(Color.mute)
             }
@@ -65,41 +70,18 @@ struct TrayStepper: View {
 
     @FocusState private var typing: Bool
     @State private var text = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 6) {
+        // At the largest text sizes the title takes its own line and the number the width.
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 6))
+        layout {
             Text(title)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Color.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            round("minus", "Less") { set(value - step) }
-                .disabled(value <= range.lowerBound)
-            ZStack {
-                if typing || format == nil {
-                    TextField("", text: $text)
-                        .multilineTextAlignment(.center)
-                        .focused($typing)
-                        .numberKeyboard()
-                        .onSubmit { commit() }
-                        .accessibilityLabel(title)
-                } else {
-                    Button { typing = true } label: {
-                        Text(format?(value) ?? "\(value)")
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(title)
-                    .accessibilityValue(format?(value) ?? "\(value)")
-                    .accessibilityHint("Double-tap to type a number")
-                }
-            }
-            .font(.numerals(22, relativeTo: .title3).monospacedDigit())
-            .foregroundStyle(Color.ink)
-            .frame(width: format == nil ? 52 : 64, height: 40)
-            .background(Color.tint.opacity(typing ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            round("plus", "More") { set(value + step) }
-                .disabled(value >= range.upperBound)
+            HStack(spacing: 6) { controls(stretch: stacked) }
         }
         #if os(iOS)
         .toolbar {
@@ -119,6 +101,42 @@ struct TrayStepper: View {
         .sensoryFeedback(.selection, trigger: value)
     }
 
+    /// The round buttons grow with the text so the glyph never outgrows its circle.
+    @ScaledMetric(relativeTo: .body) private var roundSize: CGFloat = 40
+
+    @ViewBuilder private func controls(stretch: Bool) -> some View {
+        round("minus", "Less") { set(value - step) }
+            .disabled(value <= range.lowerBound)
+        ZStack {
+            if typing || format == nil {
+                TextField("", text: $text)
+                    .multilineTextAlignment(.center)
+                    .focused($typing)
+                    .numberKeyboard()
+                    .onSubmit { commit() }
+                    .accessibilityLabel(title)
+            } else {
+                Button { typing = true } label: {
+                    Text(format?(value) ?? "\(value)")
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(format?(value) ?? "\(value)")
+                .accessibilityHint("Double-tap to type a number")
+            }
+        }
+        .font(.numerals(22, relativeTo: .title3).monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(Color.ink)
+        .frame(minWidth: format == nil ? 52 : 64, maxWidth: stretch ? .infinity : (format == nil ? 52 : 64), minHeight: roundSize)
+        .background(Color.tint.opacity(typing ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        round("plus", "More") { set(value + step) }
+            .disabled(value >= range.upperBound)
+    }
+
     private func set(_ new: Int) {
         let clamped = min(max(new, range.lowerBound), range.upperBound)
         guard clamped != value else { return }
@@ -134,7 +152,7 @@ struct TrayStepper: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.body.weight(.bold))
-                .frame(width: 40, height: 40)
+                .frame(width: roundSize, height: roundSize)
                 .background(Color.tint, in: Circle())
                 .contentShape(Circle().inset(by: -4))
         }

@@ -89,6 +89,71 @@ struct BlockHeaderView: View {
     }
 }
 
+/// The pool's title: every swim set in a row sits under it.
+struct PoolHeaderView: View {
+    let sessionKind: SessionKind
+    let count: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        HStack(spacing: 12) {
+            PlanKindTile(symbol: BlockType.swim.planSymbol, color: .swim, size: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(BlockFamily.swimming.tag.uppercased())
+                    .font(.caption2.weight(.bold))
+                    .tracking(0.6)
+                    .foregroundStyle(Color.swim)
+                Text("Pool")
+                    .font(.display(19, relativeTo: .headline))
+                    .foregroundStyle(Color.ink)
+                Text(count)
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .foregroundStyle(Color.mute)
+            }
+            Spacer(minLength: 8)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The round "more" button on a block's header.
+struct BlockMenuLabel: View {
+    var body: some View {
+        Image(systemName: "ellipsis")
+            .font(.body.weight(.bold))
+            .foregroundStyle(Color.ink)
+            .frame(width: 44, height: 44)
+            .background(Color.tint.opacity(0.7), in: Circle())
+            .contentShape(Circle())
+    }
+}
+
+/// A climbing, hangboard or circuit block, closed: what it asks for in a line.
+struct BlockBodySummary: View {
+    let block: PlannedBlock
+    let open: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(BuilderText.summary(block))
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Color.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentTransition(.numericText())
+                .animation(Motion.snappy, value: BuilderText.summary(block))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Color.mute)
+                .rotationEffect(.degrees(open ? 180 : 0))
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: 56)
+        .contentShape(Rectangle())
+    }
+}
+
 /// A move, closed: figure, name and what it asks for.
 struct BuilderMoveSummary: View {
     let planned: PlannedExercise
@@ -165,13 +230,16 @@ enum BuilderText {
     static func summary(_ block: PlannedBlock) -> String {
         switch block.type {
         case .hangboard:
-            return "\(block.edgeMm ?? 20) mm \(block.grip.label), \(block.sets ?? 4) sets of \(block.reps ?? 6) × \(block.hangSeconds ?? 7) sec"
+            let load = (block.loadLb ?? 0) == 0 ? "" : ", \(Format.load(block.loadLb ?? 0, bodyweight: true))"
+            let reps = block.reps ?? 6
+            let hang = reps > 1 ? "\(reps) × \(block.hangSeconds ?? 7) sec" : "\(block.hangSeconds ?? 7) sec"
+            return "\(block.edgeMm ?? 20) mm \(block.grip.label), \(block.sets ?? 4) sets of \(hang)\(load)"
         case .circuit:
-            let line = block.circuitLine
+            let line = (CircuitPreset.matching(block.circuit).map { "\($0.name): " } ?? "") + block.circuitLine
             return block.targetGrade.map { "\(line), around \($0)" } ?? line
         case .swim:
             guard let set = block.swimSet else { return "No set yet" }
-            return "\(set.role.label): \(set.summary)"
+            return "\(set.role.label): \(PoolText.line(set))"
         case .openClimb:
             return "Climb what you like for \(Format.minutes(block.targetMinutes ?? 60))"
         default:

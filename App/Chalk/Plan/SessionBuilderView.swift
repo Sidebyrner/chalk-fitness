@@ -2,10 +2,6 @@ import SwiftUI
 import SwiftData
 import ChalkKit
 
-struct EditBlock: Hashable {
-    let id: UUID
-}
-
 /// A session that doesn't exist yet: the builder opens on a draft, and it goes on the plan
 /// (on `day`, if one is given) only once it has a name or something in it.
 struct NewSession: Hashable {
@@ -45,6 +41,7 @@ struct DraftSessionBuilder: View {
 struct SessionBuilderView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Query(sort: \PlannedBlock.order) private var allBlocks: [PlannedBlock]
     @Query(sort: \PlannedExercise.order) private var allPlanned: [PlannedExercise]
     @Query(sort: \Exercise.name) private var library: [Exercise]
@@ -93,14 +90,27 @@ struct SessionBuilderView: View {
         allPlanned.filter { $0.blockId == block.id && $0.deletedAt == nil }
     }
 
+    /// The swim sets in a row with this one: the pool they are part of.
+    private func pool(of block: PlannedBlock) -> [PlannedBlock] {
+        let all = blocks
+        guard let i = all.firstIndex(where: { $0.id == block.id }), block.type == .swim else { return [block] }
+        var start = i, end = i
+        while start > 0, all[start - 1].type == .swim { start -= 1 }
+        while end < all.count - 1, all[end + 1].type == .swim { end += 1 }
+        return Array(all[start...end])
+    }
+
     private var exercisesById: [UUID: Exercise] {
         Dictionary(library.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     private var rows: [BuilderRow] {
         var rows: [BuilderRow] = []
+        var previous: BlockType?
         for block in blocks {
-            rows.append(.header(blockId: block.id))
+            // Swim sets in a row are one pool, under one header.
+            if !(block.type == .swim && previous == .swim) { rows.append(.header(blockId: block.id)) }
+            previous = block.type
             if block.type.holdsMoves {
                 let list = moves(in: block)
                 if list.isEmpty {
@@ -223,13 +233,19 @@ struct SessionBuilderView: View {
             Button {
                 toggle("details")
             } label: {
+                // At the largest sizes the kind goes over the line, so the line can wrap in full.
+                let stacked = typeSize.isAccessibilitySize
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
                 HStack(spacing: 8) {
-                    KindPill(kind: session.kind)
-                    Text(detailsLine)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(Color.ink.opacity(0.8))
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    layout {
+                        KindPill(kind: session.kind)
+                        Text(detailsLine)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Color.ink.opacity(0.8))
+                            .lineLimit(stacked ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: stacked)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(Color.mute)
@@ -302,7 +318,45 @@ struct SessionBuilderView: View {
         }
     }
 
-    private func headerRow(_ block: PlannedBlock) -> some View {
+    @ViewBuilder private func headerRow(_ block: PlannedBlock) -> some View {
+        if block.type == .swim { poolHeaderRow(pool(of: block)) } else { blockHeaderRow(block) }
+    }
+
+    private func poolHeaderRow(_ sets: [PlannedBlock]) -> some View {
+        let metres = sets.compactMap(\.swimSet).reduce(0) { $0 + $1.metres }
+        let minutes = SessionEstimate.minutes(sets.flatMap { store.estimateItems(for: $0) })
+        let count = "\(sets.count) \(sets.count == 1 ? "set" : "sets"), \(SwimText.metres(metres)), about \(Format.minutes(max(1, minutes)))"
+        return HStack(spacing: 4) {
+            PoolHeaderView(sessionKind: session.kind, count: count)
+            Menu {
+                Button("Add a set", systemImage: "plus") { addSwimSet() }
+                Menu("Add a whole swim", systemImage: "figure.pool.swim") { swimShapeButtons }
+                Divider()
+                Button("Remove the pool", systemImage: "trash", role: .destructive) {
+                    var taken: Removal?
+                    editContents { taken = store.remove(sets, label: "Pool removed") }
+                    if let taken { showRemoval(taken) }
+                }
+            } label: {
+                BlockMenuLabel()
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Pool options")
+        }
+        .padding(.top, 18)
+        .padding(.bottom, 4)
+        .builderRow(card: false)
+        .moveDisabled(true)
+    }
+
+    @ViewBuilder private var swimShapeButtons: some View {
+        ForEach(SwimShape.all) { shape in
+            Button("\(shape.name), \(SwimText.metres(shape.metres))") { addSwimShape(shape) }
+        }
+    }
+
+    private func blockHeaderRow(_ block: PlannedBlock) -> some View {
         let list = moves(in: block)
         let count = block.type.holdsMoves
             ? (list.isEmpty ? "" : "\(list.count) \(list.count == 1 ? "move" : "moves"), \(list.reduce(0) { $0 + $1.sets }) sets")
@@ -362,12 +416,7 @@ struct SessionBuilderView: View {
                 if let taken { showRemoval(taken) }
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.body.weight(.bold))
-                .foregroundStyle(Color.ink)
-                .frame(width: 44, height: 44)
-                .background(Color.tint.opacity(0.7), in: Circle())
-                .contentShape(Circle())
+            BlockMenuLabel()
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -414,14 +463,63 @@ struct SessionBuilderView: View {
     }
 
     private func bodyRow(_ block: PlannedBlock) -> some View {
-        NavigationLink(value: EditBlock(id: block.id)) {
-            Text(BuilderText.summary(block))
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.ink.opacity(0.8))
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        let id = BuilderRow.body(blockId: block.id).id
+        let isOpen = open == id
+        let isSwim = block.type == .swim
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                toggle(id)
+            } label: {
+                if isSwim, let set = block.swimSet {
+                    SwimSetSummary(set: set, open: isOpen)
+                } else {
+                    BlockBodySummary(block: block, open: isOpen)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(isOpen ? "Double-tap to close" : "Double-tap to change it")
+            if isOpen {
+                blockTray(block)
+                    .padding(.top, 14)
+                    .padding(.bottom, 8)
+                    .transition(.opacity)
+            }
         }
-        .builderRow(card: true)
-        .moveDisabled(true)
+        .builderRow(card: true, highlighted: isOpen)
+        // Swim sets reorder within their pool; other blocks move from their menu.
+        .moveDisabled(!isSwim || pool(of: block).count < 2)
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            Button { duplicate(block) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+                .tint(Color.lift)
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button(role: .destructive) { remove(block) } label: { Label("Remove", systemImage: "trash") }
+                .tint(Color.bad)
+        }
+        #if os(macOS)
+        .contextMenu {
+            Button("Duplicate") { duplicate(block) }
+            Button("Remove", role: .destructive) { remove(block) }
+        }
+        #endif
+        .accessibilityAction(named: "Duplicate") { duplicate(block) }
+        .accessibilityAction(named: "Remove") { remove(block) }
+    }
+
+    @ViewBuilder private func blockTray(_ block: PlannedBlock) -> some View {
+        let edit: (() -> Void) -> Void = { change in editBlock(block, change) }
+        switch block.type {
+        case .swim:
+            SwimSetTray(block: block, edit: edit, duplicate: { duplicate(block) }, remove: { remove(block) })
+        case .hangboard:
+            HangTray(block: block, edit: edit, apply: { preset in editBlock(block) { store.apply(preset, to: block) } },
+                     duplicate: { duplicate(block) }, remove: { remove(block) })
+        case .circuit:
+            CircuitTray(block: block, edit: edit, apply: { preset in editBlock(block) { store.apply(preset, to: block) } },
+                        duplicate: { duplicate(block) }, remove: { remove(block) })
+        default:
+            ClimbTray(block: block, edit: edit, duplicate: { duplicate(block) }, remove: { remove(block) })
+        }
     }
 
     @ViewBuilder private var footerRows: some View {
@@ -515,7 +613,10 @@ struct SessionBuilderView: View {
                 } label: {
                     AddBarLabel(title: "Climbing", symbol: "figure.climbing")
                 }
-                Button { addBlock(.swim) } label: {
+                Menu {
+                    Button("One set", systemImage: "plus") { addSwimSet() }
+                    Section("A whole swim") { swimShapeButtons }
+                } label: {
                     AddBarLabel(title: "Pool", symbol: "figure.pool.swim")
                 }
                 Menu {
@@ -611,7 +712,55 @@ struct SessionBuilderView: View {
             scrollTo = BuilderRow.header(blockId: block.id).id
             picking = .block(block.id)
         } else {
-            scrollTo = BuilderRow.body(blockId: block.id).id
+            openTray(of: block)
+        }
+    }
+
+    private func editBlock(_ block: PlannedBlock, _ change: () -> Void) {
+        editContents {
+            change()
+            store.touch(block)
+        }
+    }
+
+    private func addSwimSet() {
+        var block: PlannedBlock?
+        editContents { block = store.addSwimSet(to: session) }
+        added += 1
+        if let block { openTray(of: block) }
+    }
+
+    private func addSwimShape(_ shape: SwimShape) {
+        var added: [PlannedBlock] = []
+        editContents { added = store.addSwimShape(shape, to: session) }
+        self.added += 1
+        if let first = added.first { scrollTo = BuilderRow.body(blockId: first.id).id }
+    }
+
+    /// Opens a block's tray and brings it into view.
+    private func openTray(of block: PlannedBlock) {
+        let id = BuilderRow.body(blockId: block.id).id
+        withAnimation(Motion.snappy) { open = id }
+        scrollTo = id
+    }
+
+    private func duplicate(_ block: PlannedBlock) {
+        var copy: PlannedBlock?
+        editContents { copy = store.duplicate(block) }
+        added += 1
+        if let copy { scrollTo = BuilderRow.body(blockId: copy.id).id }
+    }
+
+    private func remove(_ block: PlannedBlock) {
+        var taken: Removal?
+        let label = block.type == .swim ? "\(block.swimSet?.role.label ?? "Swim set") removed" : "\(block.type.label) removed"
+        editContents {
+            taken = store.remove(block)
+            taken?.label = label
+        }
+        if let taken {
+            if open == BuilderRow.body(blockId: block.id).id { open = nil }
+            showRemoval(taken)
         }
     }
 
@@ -654,7 +803,12 @@ struct SessionBuilderView: View {
     /// Dropped above every block, or into a block that holds no moves, it stays put.
     private func moveRows(from source: IndexSet, to destination: Int) {
         let rows = rows
-        guard let from = source.first, case let .move(plannedId, _) = rows[from],
+        guard let from = source.first else { return }
+        if case let .body(blockId) = rows[from] {
+            moveSwimSet(blockId, rows: rows, from: from, to: destination)
+            return
+        }
+        guard case let .move(plannedId, _) = rows[from],
               let planned = store.plannedExercise(plannedId) else { return }
         var rest = rows
         rest.remove(at: from)
@@ -674,6 +828,28 @@ struct SessionBuilderView: View {
         }
         guard let target, let block = store.block(target), block.type.holdsMoves else { return }
         editContents { store.move(planned, to: block, at: index) }
+    }
+
+    /// A swim set dropped among its pool's sets takes that place; dropped anywhere else it stays.
+    private func moveSwimSet(_ blockId: UUID, rows: [BuilderRow], from: Int, to destination: Int) {
+        guard let block = store.block(blockId), block.type == .swim else { return }
+        let sets = pool(of: block).map(\.id)
+        // Where the pool's rows are, header included.
+        let indices = rows.indices.filter { sets.contains(rows[$0].blockId) }
+        guard let first = indices.first, let last = indices.last,
+              destination > first, destination <= last + 1 else { return }
+        var reordered = rows
+        reordered.move(fromOffsets: IndexSet(integer: from), toOffset: destination)
+        // The pool's header belongs to whichever set is first, so it doesn't count here.
+        var seen = Set<UUID>()
+        let order = reordered.filter { row in
+            if case let .header(id) = row, sets.contains(id) { return false }
+            return true
+        }.map(\.blockId).filter { seen.insert($0).inserted }
+        let byId = Dictionary(blocks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let ordered = order.compactMap { byId[$0] }
+        guard ordered.count == blocks.count else { return }
+        withAnimation(Motion.snappy) { store.reorder(ordered) }
     }
 
     private func rebuildReminders() {

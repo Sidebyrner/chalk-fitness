@@ -65,12 +65,6 @@ struct PlanView: View {
                 if let session = store.plannedSession(target.id) { SessionBuilderView(session: session) }
             }
             .navigationDestination(for: NewSession.self) { target in DraftSessionBuilder(target: target) }
-            .navigationDestination(for: EditBlock.self) { target in
-                if let block = block(target.id) { BlockEditorView(block: block) }
-            }
-            .navigationDestination(for: EditExercise.self) { target in
-                if let item = plannedExercise(target.id) { PlannedExerciseEditor(planned: item) }
-            }
             .sheet(isPresented: $choosingTemplate) { TemplateFlowView() }
             .sheet(item: $choosingDay) { choice in
                 SessionPickerSheet(day: choice.day, week: choice.week, current: choice.current,
@@ -103,18 +97,6 @@ struct PlanView: View {
                 }
             }
         }
-    }
-
-    private func block(_ id: UUID) -> PlannedBlock? {
-        var d = FetchDescriptor<PlannedBlock>(predicate: #Predicate { $0.id == id })
-        d.fetchLimit = 1
-        return try? context.fetch(d).first
-    }
-
-    private func plannedExercise(_ id: UUID) -> PlannedExercise? {
-        var d = FetchDescriptor<PlannedExercise>(predicate: #Predicate { $0.id == id })
-        d.fetchLimit = 1
-        return try? context.fetch(d).first
     }
 
     @ViewBuilder private func content(_ plan: Plan) -> some View {

@@ -91,23 +91,7 @@ struct MoveTray: View {
             }
             .touchHeight()
 
-            HStack(spacing: 10) {
-                Button(action: duplicate) {
-                    Label("Duplicate", systemImage: "plus.square.on.square")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.ink)
-                .background(Color.tint, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Button(role: .destructive, action: remove) {
-                    Label("Remove", systemImage: "trash")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.bad)
-                .background(Color.badTint.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .font(.subheadline.weight(.semibold))
+            TrayActions(duplicate: duplicate, remove: remove)
         }
     }
 

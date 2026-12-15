@@ -52,12 +52,6 @@ struct MacPlanView: View {
                                       message: "Pick a session on the left to edit its blocks and exercises.")
                     }
                 }
-                .navigationDestination(for: EditBlock.self) { target in
-                    if let block = record(PlannedBlock.self, target.id) { BlockEditorView(block: block) }
-                }
-                .navigationDestination(for: EditExercise.self) { target in
-                    if let item = record(PlannedExercise.self, target.id) { PlannedExerciseEditor(planned: item) }
-                }
             }
             .frame(minWidth: 420, maxWidth: .infinity)
         }
@@ -85,7 +79,4 @@ struct MacPlanView: View {
         return session
     }
 
-    private func record<T: PersistentModel>(_ type: T.Type, _ id: UUID) -> T? where T: Identifiable, T.ID == UUID {
-        (try? context.fetch(FetchDescriptor<T>()))?.first { $0.id == id }
-    }
 }

@@ -239,6 +239,7 @@ private struct RestBanner: View {
     let model: LiveSessionModel
     let end: Date
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -247,9 +248,12 @@ private struct RestBanner: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Eyebrow(text: "Rest")
+                        // At accessibility sizes the banner keeps to one row so the sets stay
+                        // in view: the clock speaks for itself and stops growing past xxxLarge.
+                        if !typeSize.isAccessibilitySize { Eyebrow(text: "Rest") }
                         Text(clockText(left))
                             .font(.numerals(48, relativeTo: .largeTitle).monospacedDigit())
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .foregroundStyle(Color.ink)
                             .contentTransition(.numericText(countsDown: true))
                             .animation(reduceMotion ? nil : Motion.snappy, value: left)

@@ -244,7 +244,8 @@ Three tracks after a shared pre-step, built one after another on one branch and 
 - [x] Track B, retention: Chip (a chalk block, until a rendered stone character is ready), 4 am day end and earned freeze on phone and server, decaying widget, streak on Today, Week and the Mac, three escalating nudges and quiet hours, finish celebration
 - [x] Track C, swim drills: researched catalogue in `shared/swim-drills.json`, drill names everywhere, drill logging with feel, drills library and detail with a side-on swimmer, W6 drill swap, rotation dry run in `routines.py`
 - [x] Integration: the notes folded into the docs, the builder's drill row opens the drill's page, "Browse swim drills" on the Plan menu
-- [ ] Run the Mac app on screen (a Debug build opens the real store and migrates it to schema 8: do it with Connor, then rebuild the Release in /Applications)
+- [x] Run the Mac app on screen: Today with the streak card, the builder and Swim drills checked on 15 December against the real store (migrated to schema 8, backed up beside it first), and the Release in /Applications rebuilt
+- [ ] Restore the 53 pool blocks a sync push emptied on 14 December, and stop an upgraded build pushing empty new fields (FIELD_NOTES.md, 15 December)
 - [ ] On the phone: build a six-move session from a rest day, see the nudges arrive and clear after a finish, the Lock Screen and circular widgets, the Live Activity summary and the celebration, and log a drill and see it in History, its page and the export
 - [ ] Decide with Connor: Today and the widget following the 4 am day, the morning-after notice surviving an early open, single arm on W5 days, and writing the drill rotation to the real plan
 

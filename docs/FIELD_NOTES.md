@@ -17,6 +17,20 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 
 ---
 
+### 2026-12-15: Every pool block says "0 freestyle easy"
+- **What happened:** today's pool on the Mac (and the phone's swim adjustment) reads "main set 0 freestyle easy". All 53 swim blocks on the server have lost their role, distance, stroke and drill. `routines.py` wrote them correctly at 21:53 UTC on 14 December; a sync push at 22:51 UTC replaced them with empty swim fields. A client stores the hash of its own encoding of a pulled record (`SyncEngine.swift`), so a build that didn't know the swim fields hashed them away, and after upgrading to a build that did, the new empty fields looked like a local edit and were pushed over the server's copy. Any future field added to a synced record will do the same.
+- **Where:** Mac Today and the builder; the phone's swim adjustment; the server.
+- **How much it mattered:** blocked the swims: every pool shows 0 m.
+- **Idea:** re-run `routines.py --write-swims` to put the 14 December swims back, and have the sync engine re-pull instead of push when its codec gains fields.
+- **Status:** open.
+
+### 2026-12-15: The Mac Plan section is cut off in a narrow window
+- **What happened:** below about 900 points wide, the Plan section with the builder is wider than the window: the sidebar is clipped on the left and the builder on the right. At 1300 wide it all fits.
+- **Where:** Mac, Plan, light.
+- **How much it mattered:** minor.
+- **Idea:** give the window a minimum width that fits the sidebar, the session list and the builder.
+- **Status:** open.
+
 ### 2026-12-15: Building a workout by hand is slow
 - **What happened:** changing one move's reps meant three pushed screens (session, block, exercise), nothing told you how long the session would run, and there was no way to start from what you usually do.
 - **Where:** Plan tab session editor, iPhone and Mac.

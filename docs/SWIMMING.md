@@ -283,6 +283,7 @@ The swim rules run after the host session's recovery rules. The full rules and t
 - **W6 Shoulder** (a check-in of 3 or more, for 7 days):
   - No paddles, pull buoy, CSS, fast or test sets.
   - The main set is halved.
+  - Single arm becomes doggy paddle, and any kick on the board becomes kick with the snorkel.
   - "Stop the swim if the shoulder hurts."
 - **W7 Paddle gate:** paddles appear only from phase 4, and only with no check-in of 3 or more in the last 56 days.
 - **W8 Deload:** the main and kick repeats are multiplied by 0.6 (rounded up), and there are no tests.

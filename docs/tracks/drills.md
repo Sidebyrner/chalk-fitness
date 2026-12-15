@@ -43,3 +43,59 @@ Notes for the integration pass (Phase 11). Fold into SWIMMING.md, ARCHITECTURE.m
 - **The view:** `SwimmerFigure` in `App/Chalk/Swim/SwimmerFigure.swift`, looping at the drill's pace with tap to pause; with Reduce Motion, or in a list, it holds the drill's key moment. It shows on the drill's hero, in the pool step's open drill card, and, cropped to the head and arms, as the library's thumbnails.
 - **Debug:** `-ChalkQASheet drills -ChalkQADrill <id>` opens one drill's page.
 - **Checked on the simulator:** the list's thumbnails in light; the moving figure for catch-up, single arm, bobs, push and glide, board kick, backstroke kick, breaststroke arms and 3-3-3 in light, and 6-kick switch in dark with Reduce Motion (it holds still); the pool step's drill card. Not looked at yet: the other eight drills' moving figures, and the Mac, which builds but was not run.
+
+## Shoulder swap and drill rotation (stage 5)
+
+**W6 swaps drills** (`SwimRules.shoulderSwap`, ADAPTATION.md §14, vectors W-8b and W-8c):
+- On a flagged-shoulder day, a drill that loads the shoulder becomes the first drill along its "easier" line that is low-load and off the board. "Loads the shoulder" means a high-load drill, or one on the kickboard, which holds the arms overhead.
+- In the catalogue as it stands, single arm becomes doggy paddle, and kick with the board becomes kick with the snorkel.
+- A plain kick set on the kickboard also becomes kick with the snorkel. The research says to drop the board on W6 days (drills-research.md, board kick).
+- The W6 message names each swap: "…no paddles or pull buoy, and doggy paddle instead of single arm. Stop the swim if the shoulder hurts."
+- A test checks every catalogue drill: the ones that spare the shoulder are never swapped, and every swap lands on a low-load drill.
+- W5 (a hard upper-body host) still doesn't swap drills. The research also says to leave single arm out on W5 days. That is a further adaptation change for Connor to decide, so it isn't made here.
+
+**Checked in the simulator:**
+- The setup: the shoulder flagged, and today's pool drill changed to single arm, in the simulator's own store. Nothing was synced, and the store was put back afterwards.
+- Today's "Pool" line says "and doggy paddle instead of single arm".
+- The pool step lists "4 × 25 drill (doggy paddle)" under the same message.
+
+**Drill rotation in `server/scripts/routines.py`. This is a dry run; the real plan is not written.**
+- Each swim's drill slot has its own ordered list (`DRILL_SLOTS`), cut to the drills the catalogue gives the phase. When that leaves fewer than three, it reaches back a phase at a time.
+- The list turns by one drill each week. A drill another swim already has that week is skipped when the slot has another choice.
+- The CSS and speed swims' build (4 × 50 freestyle steady) becomes a drill set.
+- Left out of the rotation:
+  - single arm, for its high shoulder load (3-3-3 covers it);
+  - the kicks, because the aerobic swim has its own kick set;
+  - bobs and push and glide, which are wall skills;
+  - the long swim, which keeps the snorkel swim.
+- Without `--week`, every swim is exactly what was written on 14 December 2026. This is checked by comparing every phase's templates and swim mutations with the previous script.
+- To use it: `--write-swims --week now --dry-run`, then without `--dry-run` once Connor agrees. Weekly, Claude or a server timer would run it. `--drill-rotation` prints the table below.
+
+| Week | From | Phase | Technique | Aerobic | CSS | Speed | Short | Long |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 14 Dec | 1 | 6-kick switch | kick on side | – | – | catch-up | snorkel swim |
+| 2 | 21 Dec | 1 | catch-up | fingertip drag | – | – | 6-kick switch | snorkel swim |
+| 3 | 28 Dec | 1 | kick on side | front scull | – | – | doggy paddle | snorkel swim |
+| 4 | 4 Jan | 1 | doggy paddle | fingertip drag | – | – | kick on side | snorkel swim |
+| 5 | 11 Jan | 2 | 3-3-3 | doggy paddle | – | – | fingertip drag | snorkel swim |
+| 6 | 18 Jan | 2 | front scull | breaststroke arms with flutter kick | – | – | catch-up | snorkel swim |
+| 7 | 25 Jan | 2 | fingertip drag | kick on side | – | – | 6-kick switch | snorkel swim |
+| 8 | 1 Feb | 2 | breaststroke arms with flutter kick | fingertip drag | – | – | doggy paddle | snorkel swim |
+| 9 | 8 Feb | 2 | 6-kick switch | front scull | – | – | kick on side | snorkel swim |
+| 10 | 15 Feb | 2 | catch-up | fist swim | – | – | fingertip drag | snorkel swim |
+| 11 | 22 Feb | 3 | fingertip drag | front scull | snorkel swim | – | doggy paddle | snorkel swim |
+| 12 | 1 Mar | 3 | breaststroke arms with flutter kick | front scull | zero to six kick | – | fingertip drag | snorkel swim |
+| 13 | 8 Mar | 3 | doggy paddle | fist swim | fingertip drag | – | 6-kick switch | snorkel swim |
+| 14 | 15 Mar | 3 | 3-3-3 | breaststroke arms with flutter kick | fist swim | – | doggy paddle | snorkel swim |
+| 15 | 22 Mar | 3 | 3-3-3 | breaststroke arms with flutter kick | snorkel swim | – | fingertip drag | snorkel swim |
+| 16 | 29 Mar | 3 | front scull | fingertip drag | zero to six kick | – | 6-kick switch | snorkel swim |
+| 17 | 5 Apr | 4 | 3-3-3 | breaststroke arms with flutter kick | snorkel swim | fist swim | doggy paddle | snorkel swim |
+| 18 | 12 Apr | 4 | breaststroke arms with flutter kick | fist swim | zero to six kick | snorkel swim | fingertip drag | snorkel swim |
+| 19 | 19 Apr | 4 | doggy paddle | breaststroke arms with flutter kick | fist swim | zero to six kick | 6-kick switch | snorkel swim |
+| 20 | 26 Apr | 4 | 3-3-3 | breaststroke arms with flutter kick | snorkel swim | fist swim | doggy paddle | snorkel swim |
+| 21 | 3 May | 4 | breaststroke arms with flutter kick | fist swim | zero to six kick | snorkel swim | fingertip drag | snorkel swim |
+| 22 | 10 May | 4 | doggy paddle | breaststroke arms with flutter kick | fist swim | zero to six kick | 6-kick switch | snorkel swim |
+| 23 | 17 May | 5 | 3-3-3 | breaststroke arms with flutter kick | snorkel swim | fist swim | doggy paddle | snorkel swim |
+| 24 | 24 May | 5 | breaststroke arms with flutter kick | fist swim | zero to six kick | snorkel swim | fingertip drag | snorkel swim |
+| 25 | 31 May | 5 | doggy paddle | breaststroke arms with flutter kick | fist swim | zero to six kick | 6-kick switch | snorkel swim |
+| 26 | 7 Jun | 5 | 3-3-3 | breaststroke arms with flutter kick | snorkel swim | fist swim | doggy paddle | snorkel swim |

@@ -103,13 +103,22 @@ public enum SwimRules {
         // W6
         if c.shoulderFlag {
             let before = sets
+            var swapped: [String] = []
             sets = sets.filter { $0.role != .test }.map { set in
                 var s = withoutShoulderGear(set)
+                if let swap = shoulderSwap(s) {
+                    let line = "\(swap.inlineName) instead of \(s.drill.flatMap(SwimDrill.named)?.inlineName ?? "kick with the board")"
+                    if !swapped.contains(line) { swapped.append(line) }
+                    s.stroke = .drill
+                    s.drill = swap.id
+                    s.gear.removeAll { $0 == .kickboard }
+                }
                 if s.role == .main { s.reps = max(1, s.reps / 2) }
                 if s.role == .main || s.role == .kick || s.effort.isHard { s.effort = .easy }
                 return s
             }
-            record("W6", before, "Shoulder flagged: easy swimming, half the main set, no paddles or pull buoy. Stop the swim if the shoulder hurts.")
+            let swaps = swapped.isEmpty ? "" : ", and " + swapped.joined(separator: " and ")
+            record("W6", before, "Shoulder flagged: easy swimming, half the main set, no paddles or pull buoy\(swaps). Stop the swim if the shoulder hurts.")
         }
 
         // W7
@@ -166,6 +175,28 @@ public enum SwimRules {
 
         return Result(rules: rules, sets: sets, shortSwimOffered: false, dropped: false, messages: messages)
     }
+
+    /// W6: the drill to swim instead of a set that loads the shoulder, or nil. A high-load drill,
+    /// or one on the kickboard (arms held overhead), becomes the first drill down its easier
+    /// line that is low-load and off the board: single arm → doggy paddle, board kick →
+    /// snorkel kick. A plain kick set on the board becomes the snorkel kick.
+    public static func shoulderSwap(_ set: SwimSet) -> SwimDrill? {
+        let safe: (SwimDrill) -> Bool = { $0.shoulderLoad == .low && !$0.gear.contains(.kickboard) }
+        guard let id = set.drill, let drill = SwimDrill.named(id) else {
+            return set.gear.contains(.kickboard) ? SwimDrill.named(fallbackKick) : nil
+        }
+        guard !safe(drill), drill.shoulderLoad == .high || drill.gear.contains(.kickboard) else { return nil }
+        var next = drill.easier.flatMap(SwimDrill.named)
+        var seen: Set<String> = [drill.id]
+        while let candidate = next, seen.insert(candidate.id).inserted {
+            if safe(candidate) { return candidate }
+            next = candidate.easier.flatMap(SwimDrill.named)
+        }
+        return SwimDrill.named(fallbackKick)
+    }
+
+    /// Arms by your sides: the kick for a shoulder that needs care (SWIMMING.md section 8).
+    static let fallbackKick = "snorkel-kick"
 
     /// Paddles and pull buoy off; a pull set becomes freestyle.
     static func withoutShoulderGear(_ set: SwimSet) -> SwimSet {

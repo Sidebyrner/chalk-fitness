@@ -192,6 +192,39 @@ struct SwimTests {
         #expect(r.messages.first?.contains("Stop the swim if the shoulder hurts.") == true)
     }
 
+    @Test func w6SwapsDrillsThatLoadTheShoulder() {
+        let sets = [warmup, SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "single-arm"),
+                    SwimSet(role: .main, reps: 6, distanceM: 100, restSeconds: 15, effort: .steady),
+                    SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, gear: [.kickboard], drill: "board-kick"),
+                    cooldown]
+        let r = SwimRules.apply(.init(sets: sets, band: .green, shoulderFlag: true, phase: .aerobicBase))
+        #expect(r.rules == ["W6"])
+        #expect(r.sets[1] == SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "doggy-paddle"))
+        #expect(r.sets[3] == SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "snorkel-kick"))
+        #expect(r.messages == ["Shoulder flagged: easy swimming, half the main set, no paddles or pull buoy, and doggy paddle instead of single arm and kick with the snorkel instead of kick with the board. Stop the swim if the shoulder hurts."])
+    }
+
+    @Test func w6TakesTheBoardFromAPlainKick() {
+        let sets = [warmup, SwimSet(role: .kick, stroke: .kick, reps: 4, distanceM: 25, restSeconds: 20, gear: [.kickboard]), cooldown]
+        let r = SwimRules.apply(.init(sets: sets, band: .green, shoulderFlag: true, phase: .aerobicBase))
+        #expect(r.rules == ["W6"])
+        #expect(r.sets[1] == SwimSet(role: .kick, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 20, drill: "snorkel-kick"))
+        #expect(r.sets[1].summary == "4 × 25 drill (kick with the snorkel), 20 s rest")
+    }
+
+    @Test func w6KeepsDrillsThatSpareTheShoulder() {
+        for drill in SwimDrill.all where drill.shoulderLoad != .high && !drill.gear.contains(.kickboard) {
+            #expect(SwimRules.shoulderSwap(SwimSet(role: .drill, stroke: .drill, distanceM: 25, drill: drill.id)) == nil, "\(drill.id)")
+        }
+        for drill in SwimDrill.all where drill.shoulderLoad == .high || drill.gear.contains(.kickboard) {
+            let swap = SwimRules.shoulderSwap(SwimSet(role: .drill, stroke: .drill, distanceM: 25, drill: drill.id))
+            #expect(swap?.shoulderLoad == .low && swap?.gear.contains(.kickboard) == false, "\(drill.id)")
+        }
+        // Without the flag nothing changes.
+        let sets = [SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, drill: "single-arm")]
+        #expect(SwimRules.apply(.init(sets: sets, band: .green, phase: .aerobicBase)).sets == sets)
+    }
+
     var speedWithPaddles: [SwimSet] {
         [warmup, SwimSet(role: .main, reps: 8, distanceM: 50, restSeconds: 20, effort: .steady, gear: [.paddles]), cooldown]
     }

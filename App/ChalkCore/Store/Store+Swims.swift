@@ -61,6 +61,39 @@ extension Store {
         save()
     }
 
+    /// Every logged set of a drill, from workouts not deleted, for its detail screen.
+    func drillHistory(_ drill: SwimDrill) -> DrillHistory {
+        let id: String? = drill.id
+        let d = FetchDescriptor<SwimLog>(predicate: #Predicate { $0.drill == id && $0.deletedAt == nil })
+        let swims = (try? context.fetch(d)) ?? []
+        let logs = Dictionary(uniqueKeysWithValues: workoutLogs().map { ($0.id, $0) })
+        let entries = swims.compactMap { swim -> DrillHistory.Entry? in
+            guard let log = logs[swim.workoutLogId] else { return nil }
+            return DrillHistory.Entry(workoutId: log.id, date: log.startedAt, reps: swim.reps,
+                                      distanceM: swim.distanceM, feel: swim.feel)
+        }
+        return DrillHistory(drill: drill, entries: entries)
+    }
+
+    /// How many workouts each drill was swum in, for the library's rows.
+    func drillCounts() -> [String: Int] {
+        let d = FetchDescriptor<SwimLog>(predicate: #Predicate { $0.drill != nil && $0.deletedAt == nil })
+        let live = Set(workoutLogs().map(\.id))
+        var seen: [String: Set<UUID>] = [:]
+        for swim in (try? context.fetch(d)) ?? [] where live.contains(swim.workoutLogId) {
+            if let drill = swim.drill { seen[drill, default: []].insert(swim.workoutLogId) }
+        }
+        return seen.mapValues(\.count)
+    }
+
+    /// A drill set added to a plan session's pool: four 25s with 15 seconds' rest, the
+    /// shape the plan uses for a first go at a drill.
+    @discardableResult
+    func addDrill(_ drill: SwimDrill, to session: PlannedSession, now: Date = .now) -> PlannedBlock {
+        addSwimSet(SwimSet(role: .drill, stroke: .drill, reps: 4, distanceM: 25, restSeconds: 15,
+                           gear: drill.gear, drill: drill.id), to: session, now: now)
+    }
+
     private func nextSwimOrder(in log: WorkoutLog) -> Int {
         (swims(in: log).map(\.order).max() ?? -1) + 1
     }

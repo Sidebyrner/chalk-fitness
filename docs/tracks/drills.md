@@ -24,3 +24,14 @@ Notes for the integration pass (Phase 11). Fold into SWIMMING.md, ARCHITECTURE.m
 - **MCP.** `log_workout` swims take `drill` (a catalogue id; it implies the drill stroke) and `feel` (1 to 5, refused without a drill or with an unknown drill). Its reply names the drill: "4 × 25 front scull, felt smooth".
 - **Demo history** now rotates four drills through past swims with a feel that climbs over the weeks, so stage 3's drill history and trend have something to show.
 - **For integration:** an older phone or Mac build that edits a swim log drops `drill` and `feel` on its next push, so ship the phone and the Mac together (already in the plan's rules).
+
+## Library and detail (stage 3)
+
+- **Screens.** `App/Chalk/Swim/SwimDrillsView.swift` (the library) and `SwimDrillDetailView.swift` (one drill), shared by iPhone and Mac. The library filters by all, this phase ("Week N of the swim plan: <phase>."), easy on the shoulder and no gear, and searches names and purposes. Each row shows the shoulder chip on the high-load drill, the phases and gear, and how many times you've swum it.
+- **The detail, top to bottom:** a hero (swim glow, load chip, purpose), how it's done (numbered cues, then "It should feel"), if it goes wrong (each fault with its fix), the shoulder box (amber with the chip when the load is high, plus "Stop the drill if ..."), your history, easier and harder neighbours, "Add to a session", and the evidence label.
+- **Your history** comes from `DrillHistory` in ChalkKit (tests in `DrillHistoryTests`). Logs are grouped by workout, newest first. The line says how many times and metres in all, then either how it felt last time or, with four or more rated times, whether it has come together, felt rougher or held steady (older half against newer half of the last six). A feel chart appears with two or more rated times. The last two rated both smooth or better suggest the harder neighbour; both shaky or worse suggest the easier one, each with an "Open <name>" link.
+- **Add to a session** lists this week's training sessions and adds `4 × 25` of the drill with 15 s rest as a swim block (`Store.addDrill`, through `addSwimSet`). A notice under the button says where it went.
+- **Entry points:** the expanded drill card in the pool step ("Faults, fixes and your history", a sheet without the add button), a "Swim drills" row at the end of Trends' swim section, a "Swim drills" section on the Mac sidebar (appended last, so it is ⌘7 and ⌘1 to ⌘6 are unchanged), and the debug flag `-ChalkQASheet drills`.
+- **Checked:** light, dark and accessibility large text on iPhone; adding Catch-up to a session. The Mac builds but was not run, since a Debug Mac build opens the real store.
+- **For stage 4:** `SwimDrillThumbnail` and the hero are placeholders (an SF Symbol in the swim glow) for the swimmer figure.
+- **For integration:** add "Browse drills" to the Plan menu, and link the pool composer's drill chip to this detail.

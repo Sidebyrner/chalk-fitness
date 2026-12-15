@@ -12,6 +12,7 @@ struct PoolStepView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editing: Editing?
     @State private var openDrill: UUID?
+    @State private var drillDetail: SwimDrill?
     @State private var ticked = 0
 
     struct Editing: Identifiable {
@@ -105,6 +106,9 @@ struct PoolStepView: View {
             }
         }
         .sensoryFeedback(.success, trigger: ticked)
+        .sheet(item: $drillDetail) { drill in
+            NavigationStack { SwimDrillDetailView(drill: drill, showsDone: true, showsActions: false) }
+        }
         .sheet(item: $editing) { e in
             SwimEditorSheet(title: e.title, value: e.draft, asksForTime: e.asksForTime,
                             onSave: { draft in
@@ -147,10 +151,14 @@ struct PoolStepView: View {
                         }
                         .buttonStyle(.textLink)
                         if openDrill == block.id {
-                            SwimDrillCard(drill: drill)
-                                .padding(14)
-                                .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
-                                .transition(.opacity)
+                            VStack(alignment: .leading, spacing: 12) {
+                                SwimDrillCard(drill: drill)
+                                Button("Faults, fixes and your history") { drillDetail = drill }
+                                    .buttonStyle(.textLink)
+                            }
+                            .padding(14)
+                            .background(Color.tint, in: RoundedRectangle(cornerRadius: Metrics.controlRadius, style: .continuous))
+                            .transition(.opacity)
                         }
                     }
 

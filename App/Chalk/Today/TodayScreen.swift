@@ -31,8 +31,9 @@ struct TodayView: View {
     @State private var qaMascot = false
     @State private var qaPending = false
     @State private var qaCelebrate = false
+    @State private var qaDrills = false
 
-    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending|celebrate` opens that sheet on launch.
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending|celebrate|drills` opens that sheet on launch.
     private func openQASheet() {
         switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
         case "history": showHistory = true
@@ -42,6 +43,7 @@ struct TodayView: View {
         case "mascot": qaMascot = true
         case "pending": qaPending = true
         case "celebrate": qaCelebrate = true
+        case "drills": qaDrills = true
         default: break
         }
     }
@@ -150,6 +152,7 @@ struct TodayView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)
             #if DEBUG
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
+            .sheet(isPresented: $qaDrills) { NavigationStack { SwimDrillsView(showsDone: true) } }
             .sheet(isPresented: $qaMascot) { ChipGallery() }
             .sheet(isPresented: $qaPending) { NavigationStack { PendingNotificationsView() } }
             .sheet(isPresented: $qaCelebrate) { FinishCelebration(content: qaCelebration) { qaCelebrate = false } }

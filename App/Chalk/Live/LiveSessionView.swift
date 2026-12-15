@@ -319,6 +319,9 @@ struct FinishSheet: View {
     @State private var keepAsSession = false
     @State private var sessionName = ""
     @State private var saved = 0
+    /// The streak before this workout, so the celebration can show it moving.
+    @State private var before: StreakStatus?
+    @State private var celebration: FinishCelebration.Content?
 
     private var painHint: String {
         guard let pain else { return "0 is no pain, 10 is the worst. Optional, and it steers the prehab." }
@@ -329,6 +332,20 @@ struct FinishSheet: View {
     }
 
     var body: some View {
+        Group {
+            if let celebration {
+                FinishCelebration(content: celebration) { onDone(true) }
+                    .transition(.opacity)
+            } else {
+                form
+            }
+        }
+        .animation(Motion.snappy, value: celebration != nil)
+        .presentationDetents([.large])
+        .interactiveDismissDisabled(celebration != nil)
+    }
+
+    private var form: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -390,7 +407,7 @@ struct FinishSheet: View {
                                 model.store.saveAsSession(model.log, name: name.isEmpty ? model.planned.name : name)
                             }
                             saved += 1
-                            onDone(true)
+                            celebrate()
                         }
                         .buttonStyle(.primary)
                         .sensoryFeedback(.success, trigger: saved)
@@ -425,6 +442,7 @@ struct FinishSheet: View {
                 }
             }
             .onAppear {
+                if before == nil { before = StreakStatus.make(store: model.store, now: .now) }
                 if sessionName.isEmpty { sessionName = model.planned.name }
                 // A workout built on the spot is the one most worth keeping.
                 if model.log.plannedSessionId == nil { keepAsSession = model.hasLiftSets }
@@ -438,7 +456,16 @@ struct FinishSheet: View {
                 Text("Everything logged in it is removed.")
             }
         }
-        .presentationDetents([.large])
+    }
+
+    /// Swaps the form for the celebration, with the streak as it stands now.
+    private func celebrate() {
+        let now = Date.now
+        let store = model.store
+        let after = StreakStatus.make(store: store, now: now)
+        let week = Stats(store: store).week(containing: now)
+        celebration = .init(before: before ?? after, after: after,
+                            weekDone: week.done, weekTarget: week.target, records: model.records())
     }
 
     /// The session on stone: its name, how it went in a line, and the numbers counting up.

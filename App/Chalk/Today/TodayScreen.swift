@@ -30,8 +30,9 @@ struct TodayView: View {
     @State private var qaMoves = false
     @State private var qaMascot = false
     @State private var qaPending = false
+    @State private var qaCelebrate = false
 
-    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending` opens that sheet on launch.
+    /// Screenshot runs: `-ChalkQASheet history|settings|start|moves|mascot|pending|celebrate` opens that sheet on launch.
     private func openQASheet() {
         switch UserDefaults.standard.string(forKey: "ChalkQASheet") {
         case "history": showHistory = true
@@ -40,6 +41,7 @@ struct TodayView: View {
         case "moves": qaMoves = true
         case "mascot": qaMascot = true
         case "pending": qaPending = true
+        case "celebrate": qaCelebrate = true
         default: break
         }
     }
@@ -150,6 +152,7 @@ struct TodayView: View {
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
             .sheet(isPresented: $qaMascot) { ChipGallery() }
             .sheet(isPresented: $qaPending) { NavigationStack { PendingNotificationsView() } }
+            .sheet(isPresented: $qaCelebrate) { FinishCelebration(content: qaCelebration) { qaCelebrate = false } }
             .task { openQASheet() }
             #endif
         }
@@ -225,6 +228,21 @@ struct TodayView: View {
         if score.target < score.planned { text += ". Target is down one after two low mornings" }
         return text + (text.contains(".") ? "." : "")
     }
+
+    #if DEBUG
+    /// The celebration as if today had just been answered: yesterday's count, Chip crumbling.
+    /// `-ChalkQAMilestone N` sets the count after.
+    private var qaCelebration: FinishCelebration.Content {
+        var after = streak
+        let n = UserDefaults.standard.integer(forKey: "ChalkQAMilestone"); if n > 0 { after.count = n }
+        var before = after
+        before.count = max(0, after.count - 1)
+        before.answered = false
+        before.mood = .crumbling
+        return .init(before: before, after: after, weekDone: 3, weekTarget: 5,
+                     records: ["Romanian deadlift: 8 × 155 lb", "Hardest boulder yet: V5"])
+    }
+    #endif
 
     private var streak: StreakStatus {
         _ = logs.count

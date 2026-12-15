@@ -34,6 +34,8 @@ struct SessionActivityAttributes: ActivityAttributes {
         var doneCount: Int = 0
         /// This step is done and another follows.
         var canAdvance: Bool = false
+        /// Set once the workout is saved: how long it ran. The timer stops and shows this.
+        var finishedMinutes: Int? = nil
     }
 
     /// The workout log's id, so a relaunched app finds its own activity.

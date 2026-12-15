@@ -28,9 +28,9 @@ enum SessionLiveActivity {
     }
 
     /// Ends the activity: on finish it stays on the Lock Screen for a while, on discard it goes at once.
-    static func end(logId: UUID, finished: Bool) {
+    static func end(logId: UUID, finished: Bool, summary: SessionActivityAttributes.ContentState? = nil) {
         let id = logId.uuidString
-        Task { await Self.end(id, finished: finished) }
+        Task { await Self.end(id, finished: finished, summary: summary) }
     }
 
     private static func exists(_ id: String) -> Bool {
@@ -41,9 +41,10 @@ enum SessionLiveActivity {
         await ActivityKit.Activity<SessionActivityAttributes>.activities.first { $0.attributes.logId == id }?.update(content)
     }
 
-    nonisolated private static func end(_ id: String, finished: Bool) async {
+    nonisolated private static func end(_ id: String, finished: Bool, summary: SessionActivityAttributes.ContentState?) async {
         guard let activity = ActivityKit.Activity<SessionActivityAttributes>.activities.first(where: { $0.attributes.logId == id }) else { return }
-        await activity.end(activity.content, dismissalPolicy: finished ? .after(.now.addingTimeInterval(15 * 60)) : .immediate)
+        let content = summary.map { Content(state: $0, staleDate: nil) } ?? activity.content
+        await activity.end(content, dismissalPolicy: finished ? .after(.now.addingTimeInterval(15 * 60)) : .immediate)
     }
 
     nonisolated private static func endAll(except id: String) async {

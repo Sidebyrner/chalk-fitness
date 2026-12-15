@@ -84,7 +84,11 @@ private struct RestTimer: View {
     let startedAt: Date
 
     var body: some View {
-        if let end = state.restEndsAt, end > .now {
+        if let minutes = state.finishedMinutes {
+            Text("\(minutes) min")
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Glow.amber.opacity(0.7))
+        } else if let end = state.restEndsAt, end > .now {
             Text(timerInterval: Date.now...end, countsDown: true)
                 .multilineTextAlignment(.trailing)
                 .foregroundStyle(Glow.amber)

@@ -18,10 +18,28 @@ struct StepList: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
     }
 
+    /// A session that mixes kinds of block (lifting then the pool, climbing then a
+    /// cool-down) gets a heading where each kind starts, so you can tell them apart.
+    private var mixed: Bool { Set(steps.map(\.block.type.family)).count > 1 }
+
+    private func startsFamily(_ index: Int) -> Bool {
+        mixed && (index == 0 || steps[index].block.type.family != steps[index - 1].block.type.family)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                if index > 0 { Rectangle().fill(Color.line).frame(height: 1).padding(.leading, accessible ? 0 : 58) }
+                if startsFamily(index) {
+                    Text(step.block.type.family.label)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.mute)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, index == 0 ? 4 : 18)
+                        .padding(.bottom, 2)
+                        .accessibilityAddTraits(.isHeader)
+                } else if index > 0 {
+                    Rectangle().fill(Color.line).frame(height: 1).padding(.leading, accessible ? 0 : 58)
+                }
                 HStack(alignment: .center, spacing: 14) {
                     if !accessible { thumbnail(step) }
                     row(step)

@@ -147,4 +147,54 @@ extension BlockType {
         case .cooldown: "figure.cooldown"
         }
     }
+
+    /// What kind of training a block is, so "Volume" or "Circuit" reads as climbing.
+    var family: BlockFamily {
+        switch self {
+        case .mainLift, .accessory, .shoulderAccessory: .lifting
+        case .limitBoulder, .volume, .routes, .board, .circuit, .openClimb, .hangboard, .campus: .climbing
+        case .swim: .swimming
+        case .warmup, .cooldown: .mobility
+        }
+    }
+}
+
+/// The groups of block types: the eyebrow on a block and the sections of "Add a block".
+enum BlockFamily: CaseIterable {
+    case lifting, climbing, swimming, mobility
+
+    var label: String {
+        switch self {
+        case .lifting: "Lifting"
+        case .climbing: "Climbing"
+        case .swimming: "Swimming"
+        case .mobility: "Warm-up and cool-down"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .lifting: "dumbbell.fill"
+        case .climbing: "figure.climbing"
+        case .swimming: "figure.pool.swim"
+        case .mobility: "figure.cooldown"
+        }
+    }
+
+    /// The short form for a block's eyebrow.
+    var tag: String {
+        self == .mobility ? "Mobility" : label
+    }
+
+    var types: [BlockType] { BlockType.allCases.filter { $0.family == self } }
+
+    /// The family a session of this kind is mostly made of, listed first when adding a block.
+    static func leading(for kind: SessionKind) -> BlockFamily {
+        switch kind {
+        case .climb: .climbing
+        case .swim: .swimming
+        case .prehab: .mobility
+        case .lift, .minimum: .lifting
+        }
+    }
 }

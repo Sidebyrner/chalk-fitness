@@ -133,6 +133,9 @@ struct SessionEditorView: View {
                     HStack(spacing: 12) {
                         PlanKindTile(symbol: block.type.planSymbol, color: blockColor(block), size: 36)
                         VStack(alignment: .leading, spacing: 2) {
+                            Text(block.type.family.tag)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.mute)
                             Text(block.type.label).font(.body.weight(.semibold)).foregroundStyle(Color.ink)
                             Text(summary(block)).font(.footnote).foregroundStyle(Color.mute)
                         }
@@ -150,8 +153,21 @@ struct SessionEditorView: View {
                 for i in offsets { store.delete(blocks[i]) }
             }
             Menu {
-                ForEach(BlockType.allCases, id: \.self) { type in
-                    Button(type.label) { store.addBlock(to: session, type: type) }
+                // The kinds first, so swimming is never below the fold; each opens its types.
+                ForEach(addFamilies, id: \.self) { family in
+                    if let only = family.types.first, family.types.count == 1 {
+                        Button(family.label, systemImage: family.symbol) {
+                            store.addBlock(to: session, type: only)
+                        }
+                    } else {
+                        Menu(family.label, systemImage: family.symbol) {
+                            ForEach(family.types, id: \.self) { type in
+                                Button(type.label, systemImage: type.planSymbol) {
+                                    store.addBlock(to: session, type: type)
+                                }
+                            }
+                        }
+                    }
                 }
             } label: {
                 PlanAddLabel(text: "Add a block", symbol: "square.stack")
@@ -167,6 +183,12 @@ struct SessionEditorView: View {
     }
 
     // MARK: Helpers
+
+    /// The session's own kind of block first, then the rest in their usual order.
+    private var addFamilies: [BlockFamily] {
+        let first = BlockFamily.leading(for: session.kind)
+        return [first] + BlockFamily.allCases.filter { $0 != first }
+    }
 
     /// Climbing blocks in the climbing colour, the pool in swim, shoulder and mobility work in
     /// sand, the rest in the session's own colour.

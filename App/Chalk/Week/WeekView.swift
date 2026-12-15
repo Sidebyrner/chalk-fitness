@@ -223,13 +223,13 @@ struct WeekView: View {
 
     // MARK: Figures
 
-    /// The four measures as big numerals with small labels, no boxes.
+    /// The other measures as big numerals with small labels, no boxes.
     private var figures: some View {
         let s = score
-        let columns = typeSize.isAccessibilitySize ? 2 : 4
+        // The sessions count lives in the hero's title and tally; it isn't repeated here.
+        let columns = typeSize.isAccessibilitySize ? 2 : 3
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .topLeading), count: columns),
                          alignment: .leading, spacing: 18) {
-            StatTile(value: "\(s.done)", suffix: " of \(s.target)", label: "Done")
             StatTile(value: "\(Int((s.adherence * 100).rounded()))", suffix: "%",
                      label: s.target == s.planned ? "Of the plan" : "Of the eased plan")
             StatTile(value: "\(s.minutes)", suffix: nil, label: "Minutes")

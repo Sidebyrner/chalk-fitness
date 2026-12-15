@@ -35,7 +35,7 @@ App/
   ChalkCore/     Store/ Services/ Sync/ Design/ Seed/
   ChalkWidgets/  widgets and the Live Activity
   ChalkMac/      the Mac app's shell (sidebar, Today, two-column Plan, Settings); the rest is shared
-  Shared/        compiled into both the app and the widgets: colour tokens, the widget snapshot, the Live Activity attributes
+  Shared/        compiled into both the app and the widgets: colour tokens, the widget snapshot, the Live Activity attributes, Chip
 ChalkKit/        Sources/ChalkKit/{Domain,Engine}  Tests/
 server/
   src/           store.ts ops.ts api.ts mcp.ts auth.ts oauth.ts backup.ts
@@ -48,7 +48,7 @@ shared/vectors/  JSON test vectors read by both ChalkKit and server tests
 
 - **Views** read SwiftData through `@Query` and call intent methods on `@Observable` models. No business rules in views.
 - **ChalkCore** owns persistence and side effects: the SwiftData container (shared with widgets through the App Group), HealthKit, notifications, sync.
-- **ChalkKit** owns every rule: adaptation, progression, PR detection, consistency metrics, grade conversion. It takes plain value types and a `now` parameter and returns plain value types. It is the only place these rules exist on the phone.
+- **ChalkKit** owns every rule: adaptation, progression, PR detection, consistency metrics and the streak (§13), grade conversion. It takes plain value types and a `now` parameter and returns plain value types. It is the only place these rules exist on the phone.
 - **Planning seam (§6.3):** `protocol PlanAuthor { func proposeWeek(context:) async throws -> WeekDraft }`. v1 has one conformer, the template-based builder. A local-inference author can be added later.
 
 ## 4. Data flow on open
@@ -57,8 +57,9 @@ shared/vectors/  JSON test vectors read by both ChalkKit and server tests
 2. In parallel: read HealthKit since the last anchor; pull from the server if reachable.
 3. Pick today's recovery: the Whoop snapshot from the server if present, otherwise the estimate from Health.
 4. Run the adaptation engine. Write any new `AdaptationEvent`s.
-5. Rebuild local notifications for the next 14 days.
-6. Push the outbox.
+5. Rebuild local notifications for the next 14 days (§10). Before anything else in the refresh, a day that already counts has its streak nudges cleared, so a nudge never fires after a workout logged elsewhere.
+6. Write the widget snapshot, with a week of Chip's moments (§11).
+7. Push the outbox.
 
 Every step can fail without stopping the others. The plan always shows.
 
@@ -124,12 +125,29 @@ Stateless Streamable HTTP at `/mcp`: a fresh server and transport per POST, tool
 
 ## 10. Notifications
 
-Local only. `NotificationScheduler` rebuilds from `ScheduledSession` on every sync: one reminder per session with a clock time (30 minutes before, configurable), and a Sunday evening weekly summary whose text is computed at the last sync. iOS caps pending local notifications at 64; 14 days stays well under it.
+Local only. `Reminders` (`App/ChalkCore/Services/Reminders.swift`) removes every pending `chalk.` request and rebuilds from scratch on every refresh: on opening Today, in background app refresh, and after any plan, schedule or Settings change. `Reminders.rebuild(store:now:)` is the one entry point.
+
+- **Session reminders** (Settings, "Workout reminders", off until switched on): one per session with a clock time in the next 14 days, a configurable lead before it, and a Sunday 8 pm weekly summary whose text is computed at the last rebuild. Tapping the summary opens Week.
+- **Streak nudges** (Settings, "Streak nudges", turned on by the permission ask the first time Today opens): on today's training day, if nothing counts yet, up to three nudges from `Pressure.nudges(for:quiet:)` in Chip's voice with the count, escalating toward the 4 am end of the day. A pain check-in of 3/10 or more or a red recovery day gets one gentle nudge instead. A notice goes out at 10 am the morning after, in case the day is missed. The next six training days get neutral nudges with no count, since the engine has not run on them. Rest days get none. Ids are `chalk.nudge.<training day>.<level>` and `chalk.lost.<training day>`.
+- **Clearing:** `Reminders.dayChanged(store:now:)` drops the training day's nudges and notice once the day counts. It is called when a workout is finished or discarded and first thing in Today's refresh.
+- **Quiet hours** (UserDefaults, off by default) move nudges out of a shift; a range starting before 4 am belongs to the night of the training day.
+- Requests are sorted soonest first and capped at 60; iOS keeps 64. A debug "Pending notifications" list in Settings shows what is scheduled.
 
 ## 11. Widgets and Live Activity
 
-Widgets read a snapshot the app writes to the App Group (`App/Shared/WidgetSnapshot.swift`; see DECISIONS.md, Phase 5), covering today as adjusted and the next six days, and are reloaded when it changes. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`. Its buttons (Done, Skip rest, Next move) are `LiveActivityIntent`s in `App/Shared/SessionActivityIntents.swift`: the widget draws them, and they run in the app's process, where `LiveActivityRouter` hands them to the open `LiveSessionModel`, or builds one from the store when the app wasn't showing the workout.
+Widgets read a snapshot the app writes to the App Group (`App/Shared/WidgetSnapshot.swift`; see DECISIONS.md, Phase 5), covering today as adjusted and the next six days, and are reloaded when it changes. The snapshot also carries `moments`: Chip's mood, count and line through the next seven training days, worked out by `WidgetPublisher` as if the app is never opened again (§13). The widget makes a timeline entry at each moment, so Chip worsens through an unanswered day with no app running. The circular "Streak" widget shows Chip and the count; tinted, clear and Lock Screen modes draw Chip in one colour. The Live Activity is started and updated by the app during a session; the rest timer uses a date-based timer so it counts down without updates. Start from `../planner/apple/Planner/LiveActivities.swift`. Its buttons (Done, Skip rest, Next move) are `LiveActivityIntent`s in `App/Shared/SessionActivityIntents.swift`: the widget draws them, and they run in the app's process, where `LiveActivityRouter` hands them to the open `LiveSessionModel`, or builds one from the store when the app wasn't showing the workout. On finish the activity ends on a summary state (the streak, the time, what was logged) with `finishedMinutes` set, which stops the session timer, and stays 15 minutes.
 
 ## 12. Privacy and backup
 
 No analytics, no third-party SDKs. The phone talks to one host, the home server. The server talks to Whoop and Strava. Nightly `VACUUM INTO` backups with rotation, plus the Proxmox snapshot. Export (JSON, CSV) is available on the phone from Phase 1.
+
+## 13. Streak and Chip
+
+**Rules (ChalkKit, mirrored on the server).** A training day runs from 4 am to 4 am (`Consistency.dayEndHour`, `Consistency.trainingDay(of:calendar:)`), so a workout at 1 am counts for the day before. `Consistency.run` walks the days oldest first: met and rest days add one, a missed day uses the one held freeze or ends the streak, and reaching the week's target earns a freeze from the next day. The freeze is derived from history and never stored. `Adapter.markMissed` waits until 4 am. `server/src/metrics.ts` computes the same streak for MCP, and both sides check `shared/vectors/consistency.json`.
+
+**Pressure.** `Pressure` (ChalkKit) turns a day (answered, rest, session time, gentle, lost yesterday) into moments (the mood from a minute of the day) and nudges (minute, level, mood). It is pure and clock-free. Pain or red recovery makes a day gentle, and a gentle day never asks for more than the 12 minute version or rest.
+
+**On the phone.** `StreakStatus` (`App/ChalkCore/Services/StreakStatus.swift`) builds the basis from the store (`Stats.streakToday`, today's session, pain and recovery). From it come the count, the mood and every line Chip says: the card on Today, Week and Mac Today; widget moments; nudges; and the finish celebration (`App/Chalk/Live/FinishCelebration.swift`), which shows the streak before and after a save.
+
+**Chip.** The mascot is drawn in SwiftUI shapes (`App/Shared/Chip.swift`), so the app, widgets and Mac need no images. `ChipMood` mirrors `Pressure.Mood` by raw value, because the widget extension does not link ChalkKit. A rendered character can replace the body of `ChipView` later without touching its callers.
+

@@ -1,6 +1,16 @@
 # Track B: retention
 
-Notes for the integration pass (Phase 11). Fold into DESIGN.md, DECISIONS.md and ARCHITECTURE.md then.
+Notes for the integration pass (Phase 11). ARCHITECTURE.md is already updated (§2, §3, §4, §10, §11 and a new §13, "Streak and Chip"). The rest goes into DESIGN.md, DECISIONS.md and CLAUDE.md, as listed at the end.
+
+**Status:** stages 1 to 6 done (`dddd357`, `407033d`, `762d4d8`, `38df751`, `4523aba`, `f28265e` and this note). Nothing pushed. Not seen on a device.
+
+## The rules (stage 1)
+
+- A training day runs 4 am to 4 am (`Consistency.dayEndHour`). `Adapter.markMissed` waits until 4 am.
+- `Consistency.run`: met and rest days add one; a missed day uses the one held freeze or ends the streak. Reaching the week's target earns a freeze from the next day; only one is held. Derived from history, never stored. Longest streak and milestones (7, 14, 30, 50, 100, then every 100).
+- `Stats.dayState` is one pass over the logs instead of a fetch per day. `Stats.streakToday` gives the run, today's state and the day count.
+- `server/src/metrics.ts` and the streak lines of `ops.ts` mirror the rules for MCP; `shared/vectors/consistency.json` gained vectors for the 4 am rule and the freeze, read by both test suites.
+- `Pressure` (ChalkKit, with tests): moods through an unanswered day (ready, waiting from the session time or 1 pm, worried from 8 pm, crumbling from midnight, wrecked at 4 am), and three nudges placed from the session time, kept apart and out of quiet hours.
 
 ## The mascot
 
@@ -52,3 +62,20 @@ Known gap: opening the app after 4 am on the morning after a missed day rebuilds
 - Debug: `-ChalkQASheet celebrate` shows it as if today had just been answered from a crumbling Chip, with two sample records; `-ChalkQAMilestone N` sets the count after.
 
 Checked in the simulator: the real flow (a second workout today: "Already counted today", tally 1 to 2 of 5, no records, Done closes); the debug sheet in light, and at 100 days in dark mode at accessibility large; the first frames showing the crumbling Chip at the old count. Not seen: the ended Live Activity summary on a Lock Screen, and the celebration on a device.
+
+## For the integration pass
+
+- **CLAUDE.md §9:** tick Track B. Its open item for a device is the full check: the nudges arriving, the Lock Screen widgets and Live Activity summary, and the celebration on the phone.
+- **CLAUDE.md §6.6** says reminders rebuild on "HealthKit background delivery". There is no HealthKit background delivery in the app; reminders rebuild on opening Today, in background app refresh and after plan, schedule and Settings changes. Fix the wording, or build the delivery.
+- **DESIGN.md §6:** add Chip's lines as examples: the moods through the day, the nudge titles ("Chip is worried"), the gentle nudge "An easy day counts", the morning-after "You left me. N days, gone. Start again today." and its plain form, and the celebration lines ("Chalked up. N days.", "Day one again. I'm back together.", "N days. I've never been this solid.", "Already counted today.").
+- **DECISIONS.md, new entries:**
+  - Chip, a chalk block in SwiftUI shapes, is the mascot until a rendered stone character is ready. The swap point is the body of `ChipView`.
+  - A gentle day (pain 3/10 or more in 24 hours, or red recovery) gets one nudge, not three, and a morning note with no guilt.
+  - Streak nudges are turned on by the first permission ask; session reminders stay opt-in as before.
+  - Only today's nudges carry the count and Chip's voice; later days are neutral until the engine has run on them.
+  - The finish sheet becomes the celebration after Save and can't be swiped away then; Done closes it.
+- **Open questions for Connor:**
+  - Today and the widget change the session they show at midnight, while the streak day runs to 4 am. Should they follow the 4 am day too?
+  - The morning-after notice is dropped if the app is opened between 4 am and 10 am that morning, since the rebuild only schedules today's. Is Chip wrecked on screen enough, or should the notice survive?
+  - A rest day after a missed day sleeps instead of saying the streak is lost.
+

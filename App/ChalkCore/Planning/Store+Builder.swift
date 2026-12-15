@@ -140,7 +140,7 @@ extension Store {
     }
 
     /// The rule behind `editContents`: a field follows while it equals what was derived
-    /// before the edit (DECISIONS.md, Phase 11 builder notes in docs/tracks/builder.md).
+    /// before the edit (DECISIONS.md, "Builder, retention and swim drills").
     func follow(_ session: PlannedSession, before: DerivedDetails, now: Date = .now) {
         guard let after = derived(for: session) else { return }
         var changed = false

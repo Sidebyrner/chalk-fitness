@@ -61,6 +61,7 @@ struct PlanView: View {
             // `path`. Mixing an isPresented destination with value links popped the editor.
             .navigationDestination(for: EditPlan.self) { _ in PlanEditorView(path: $path) }
             .navigationDestination(for: MovesRoute.self) { _ in MovesView() }
+            .navigationDestination(for: DrillsRoute.self) { _ in SwimDrillsView() }
             .navigationDestination(for: EditSession.self) { target in
                 if let session = store.plannedSession(target.id) { SessionBuilderView(session: session) }
             }
@@ -90,6 +91,7 @@ struct PlanView: View {
                         Button("Start from a template", systemImage: "square.stack") { choosingTemplate = true }
                         Divider()
                         Button("Browse moves", systemImage: "figure.strengthtraining.traditional") { path.append(MovesRoute()) }
+                        Button("Browse swim drills", systemImage: "figure.pool.swim") { path.append(DrillsRoute()) }
                     } label: {
                         Label("Change the plan", systemImage: "slider.horizontal.3")
                             .frame(minWidth: 44, minHeight: 44)
@@ -672,3 +674,5 @@ struct PlannedSessionDetail: View {
 struct EditPlan: Hashable {}
 
 struct MovesRoute: Hashable {}
+
+struct DrillsRoute: Hashable {}

@@ -27,7 +27,8 @@ Section numbers like (§6.6) refer to `CLAUDE.md`.
 
 ```
 CLAUDE.md
-docs/            ARCHITECTURE, DATA_MODEL, DESIGN, ADAPTATION, (DECISIONS)
+docs/            ARCHITECTURE, DATA_MODEL, DESIGN, ADAPTATION, DECISIONS, FIELD_NOTES,
+                 CLIMBING, SWIMMING, SWIM_DRILLS, ROUTINES
 mock/chalk.html
 project.yml      XcodeGen
 App/
@@ -42,6 +43,8 @@ server/
                  integrations/{whoop,strava}.ts  dedup.ts metrics.ts
   deploy/        chalk.service update.sh
 shared/vectors/  JSON test vectors read by both ChalkKit and server tests
+shared/swim-drills.json  the drill catalogue (§15)
+tools/           make-swim-drills.py: regenerates ChalkKit's copy of the catalogue
 ```
 
 ## 3. Layers on the phone
@@ -151,3 +154,21 @@ No analytics, no third-party SDKs. The phone talks to one host, the home server.
 
 **Chip.** The mascot is drawn in SwiftUI shapes (`App/Shared/Chip.swift`), so the app, widgets and Mac need no images. `ChipMood` mirrors `Pressure.Mood` by raw value, because the widget extension does not link ChalkKit. A rendered character can replace the body of `ChipView` later without touching its callers.
 
+## 14. The session builder
+
+`SessionBuilderView` (`App/Chalk/Plan/`) is the one editor for a planned session on iPhone and Mac. It flattens the session into a single list of `BuilderRow`s (block header, move, block body, empty) so a move can be dragged into another block, and opens rows as trays in place (`BuilderTray`, `BlockTrays`, `PoolComposer`). Store work is in `App/ChalkCore/Planning/`:
+- `Store+Builder`: duplicate a move, block or session; move between blocks; remove and restore through one `Removal` value (the Undo banner); `materialize` a draft session; change a block's type within `BlockType.shapeMates`; and derived details (kind, place, length, shoulder and finger flags) that follow the contents until set by hand.
+- `Store+MoveSuggestions`: the picker's "Usually with" and "Recent" rows, counted from the logs and the plan each time.
+- `SessionPresets`: circuit and hang presets and the swim shapes from `docs/SWIMMING.md`.
+- `SessionEstimate` (ChalkKit) gives the length estimate and body-area coverage in the bottom strip.
+
+A new session is held unsaved until it has a name or content, so backing out writes nothing to the store or the outbox.
+
+## 15. Swim drills
+
+- **One catalogue.** `shared/swim-drills.json` holds the cards. The server imports it into `ops.ts` (esbuild inlines it, so the deploy needs no extra file), `routines.py` reads it, and ChalkKit has a generated copy (`Domain/SwimDrillCatalogue.swift`, from `python3 tools/make-swim-drills.py`), pinned by `SwimTests.drillsMatchSharedCatalogue`. Ids are stored on plan blocks and logs and never change.
+- **Logs.** `SwimLog.drill` and `SwimLog.feel` (schema version 8) sync, export (JSON, and two columns at the end of `swims.csv`) and come in through MCP `log_workout`. An older build that edits a swim log drops both, so the phone and the Mac ship together.
+- **History.** `DrillHistory` (ChalkKit) groups a drill's logs by workout and gives the line, the feel trend and the easier or harder suggestion.
+- **Figure.** `SwimFigure` (ChalkKit) describes each drill as two arm tracks on a forward-only stroke phase, a kick rhythm and its gear; `SwimmerFigure` (`App/Chalk/Swim/`) draws it. It is separate from `MoveFigure`.
+- **Adaptation.** W6 swaps a shoulder-loading drill through `SwimRules.shoulderSwap` (ADAPTATION.md §14), recorded with the rest of the swim event so Today and the pool step show it.
+- **Screens.** `SwimDrillsView` and `SwimDrillDetailView` in `App/Chalk/Swim/`, built into both apps.

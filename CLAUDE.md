@@ -25,7 +25,7 @@ A personal iOS app (with a Mac companion) that keeps one person consistent with 
 
 **Private context.** Personal details (job, injury history, time zone) live in `CLAUDE.local.md`, which is gitignored. Read it if it exists.
 
-**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). What it's like to use the app, and what got in the way, goes in `docs/FIELD_NOTES.md`: read it before changing the app, and turn open notes into fixes or Ship Log backlog items. The evidence and planning rules behind the climbing routines are in `docs/CLIMBING.md`, and behind the swimming track in `docs/SWIMMING.md`. The step 1 mock is `mock/chalk.html`.
+**The docs.** This file is the product spec and build plan. The other four are `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DESIGN.md` and `docs/ADAPTATION.md`. Decisions made during the build go in `docs/DECISIONS.md` (create it when the first one arises). What it's like to use the app, and what got in the way, goes in `docs/FIELD_NOTES.md`: read it before changing the app, and turn open notes into fixes or Ship Log backlog items. The evidence and planning rules behind the climbing routines are in `docs/CLIMBING.md`, and behind the swimming track in `docs/SWIMMING.md`, with the research behind each swim drill in `docs/SWIM_DRILLS.md`. The step 1 mock is `mock/chalk.html`.
 
 ---
 
@@ -108,7 +108,7 @@ Rules-based, transparent, undoable. Full rules and test vectors in `docs/ADAPTAT
 All four measures are tracked. Surfaces: weekly scorecard (planned vs done), streaks, and trends (volume, grades, strength, adherence against recovery). The streak is the centre of the app's pull (Phase 11): a mascot whose mood follows the day, a streak on Today and the widget, one earned freeze, and a training day that runs until 4 am.
 
 ### 6.6 Notifications
-Local only. Workout reminders fire from the scheduled times Claude writes; a weekly summary fires on Sunday evening. On a training day that is still unanswered, three nudges escalate toward the deadline and stop the moment the day counts; the morning after a missed day says the streak is lost (Phase 11). The app keeps the next 14 days scheduled and rebuilds them on every sync (foreground, background refresh, HealthKit background delivery).
+Local only. Workout reminders fire from the scheduled times Claude writes; a weekly summary fires on Sunday evening. On a training day that is still unanswered, three nudges escalate toward the deadline and stop the moment the day counts; the morning after a missed day says the streak is lost (Phase 11). The app keeps the next 14 days scheduled and rebuilds them on opening Today, in background app refresh, and after plan, schedule and Settings changes.
 
 ### 6.7 Widgets and Live Activity
 Today's session on the home and lock screen, with the streak and the mascot, whose mood worsens through an unanswered day without the app being opened. A Live Activity during an active session: current exercise, set, rest timer (date-based, no push).
@@ -238,12 +238,15 @@ Examples and rules in `docs/DESIGN.md` §6.
 - [ ] Run the week 10 CSS test and see it in Trends
 
 ### Phase 11: Builder, retention and swim drills
-Plan: three parallel tracks after a shared pre-step; each track keeps notes in `docs/tracks/<name>.md` until the integration pass.
+Three tracks after a shared pre-step, built one after another on one branch and folded into the docs on 15 December 2026 (DECISIONS.md, "Builder, retention and swim drills").
 - [x] P0: tone rules rewritten (§8, DESIGN.md §6, DECISIONS.md), schema version 8 (`SwimLog.drill`, `SwimLog.feel`), `App/Chalk/Swim` in the Mac target
-- [ ] Track A, builder: one-screen session builder with inline trays, drag between blocks, duplicate and undo, draft until content, derived defaults, length estimate and coverage, pool composer and circuit presets
-- [ ] Track B, retention: mascot (three concepts first), 4 am day end and earned freeze on phone and server, decaying widget, streak on Today, three escalating nudges, finish celebration
-- [ ] Track C, swim drills: researched catalogue in `shared/swim-drills.json`, drill names everywhere, drill logging, drills library and detail with a swimmer figure, W6 drill swap, rotation dry run
-- [ ] Integration: fold `docs/tracks/` into the docs, link the composer to drill detail, "Browse drills" on the Plan menu, full check on a device
+- [x] Track A, builder: one-screen session builder with inline trays, drag between blocks, duplicate and undo, draft until content, derived defaults, length estimate and coverage, pool composer and circuit presets, move suggestions
+- [x] Track B, retention: Chip (a chalk block, until a rendered stone character is ready), 4 am day end and earned freeze on phone and server, decaying widget, streak on Today, Week and the Mac, three escalating nudges and quiet hours, finish celebration
+- [x] Track C, swim drills: researched catalogue in `shared/swim-drills.json`, drill names everywhere, drill logging with feel, drills library and detail with a side-on swimmer, W6 drill swap, rotation dry run in `routines.py`
+- [x] Integration: the notes folded into the docs, the builder's drill row opens the drill's page, "Browse swim drills" on the Plan menu
+- [ ] Run the Mac app on screen (a Debug build opens the real store and migrates it to schema 8: do it with Connor, then rebuild the Release in /Applications)
+- [ ] On the phone: build a six-move session from a rest day, see the nudges arrive and clear after a finish, the Lock Screen and circular widgets, the Live Activity summary and the celebration, and log a drill and see it in History, its page and the export
+- [ ] Decide with Connor: Today and the widget following the 4 am day, the morning-after notice surviving an early open, single arm on W5 days, and writing the drill rotation to the real plan
 
 ---
 

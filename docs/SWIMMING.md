@@ -266,6 +266,20 @@ All seventeen are [C]: national bodies and Swim Smooth describe them. The [M] st
 - slow-motion and power on/off (only one source);
 - flip turns (no deep end).
 
+### Logging a drill and how it felt
+
+- A swim log keeps the drill's id (only when the stroke is drill) and how it felt, in five words stored as 1 to 5: fell apart, shaky, getting there, smooth, clicked. Feel is only kept with a drill.
+- "Done as planned" in the pool step copies the planned drill and asks "How did it feel?". The History edit sheet and quick entry pick the drill from a menu and offer the same five chips. MCP `log_workout` takes `drill` and `feel` too.
+- **A drill is never continuous.** It doesn't count toward the 1500 m goal or the longest continuous swim.
+- **The drill's page** (Plan menu, Trends, the pool step, the builder's drill row, and the Mac sidebar) shows the swimmer, the cues, faults and fixes, the shoulder box, your history and how it has felt, the easier and harder drills, and "Add to a session". With four or more rated times it says whether the drill has come together, felt rougher or held steady. Two smooth times in a row suggest the harder drill; two shaky ones suggest the easier one.
+
+### Rotating the drills (a dry run)
+
+`server/scripts/routines.py --week N` (or `--week now`) turns each swim's drill week by week within the phase. `--drill-rotation` prints the 26 week table. Nothing is written to the real plan until Connor agrees; without `--week` the script writes exactly the 14 December 2026 swims.
+- Each swim's drill slot has its own ordered list, cut to the drills the catalogue gives the phase, reaching back a phase while fewer than three are left. A drill another swim already has that week is skipped when there's another choice.
+- The CSS and speed swims' build (4 × 50 freestyle steady) becomes a drill set from phases 3 and 4.
+- Left out: single arm (its shoulder load; 3-3-3 covers it), the kicks (the aerobic swim has its own kick set), bobs and push and glide (wall skills), and the long swim, which keeps the snorkel swim.
+
 ## 9. How the app adapts a swim
 
 The swim rules run after the host session's recovery rules. The full rules and test vectors are in `ADAPTATION.md` §14. They're built in ChalkKit (`SwimRules`), and Today will show them in S4.
@@ -340,7 +354,7 @@ The swim rules run after the host session's recovery rules. The full rules and t
 - Sauna deaths in Finland: https://pubmed.ncbi.nlm.nih.gov/18471223/
 
 **Drills**
-- Swim drill research notes, 15 December 2026, with every card's reasoning and what was read only in part: `docs/tracks/drills-research.md`
+- Swim drill research notes, 15 December 2026, with every card's reasoning and what was read only in part: `docs/SWIM_DRILLS.md`
 - Chollet, Chalies and Chatard 2000, arm coordination (SDSU summary): https://coachsci.sdsu.edu/swim/biomechs/chollet3.htm
 - Seifert, Chollet and Rouard 2007: https://pubmed.ncbi.nlm.nih.gov/17126942/
 - Arellano et al. 2010, drills and hip velocity (SDSU summary): https://coachsci.sdsu.edu/swim/biomechs/arellano.htm

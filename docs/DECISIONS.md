@@ -4,12 +4,12 @@ Decisions made during the build that change or add to the other docs. Newest fir
 
 ## Builder, retention and swim drills (15 December 2026)
 
-Taken with Connor before Phase 11. The plan is three parallel tracks (builder, retention, swim drills) after one shared pre-step; each track keeps its own notes in `docs/tracks/<name>.md` until they are folded in here.
+Taken with Connor before Phase 11 (items 1 to 10) and during the build (from item 11). The three tracks (builder, retention, swim drills) came after one shared pre-step and were built one after another on one branch; their notes were folded in here, DESIGN.md §6d to §6f and ARCHITECTURE.md §13 to §15.
 
 1. **Still one user, built to product quality.** Nothing becomes multi-user; the new work is held to the standard of a product strangers would judge.
 2. **Retention is deliberate pressure.** Connor asked for Duolingo-level pull, guilt included. CLAUDE.md §8 and DESIGN.md §6 now have two voices: the calm coach for the plan and adaptation, and the mascot for the streak, which may use guilt and loss.
 3. **Two guardrails outrank the pressure.** The app never tells him to push through pain: after a pain check-in of 3/10 or more, or on a red recovery day, the mascot asks only for the 12 minute version or offers rest, and says the streak holds. Planned rest days, engine rest days (R4) and the minimum workout always keep the streak, and the mascot says nothing guilty on them.
-4. **A new mascot.** Its look is chosen from three drawn concepts before it is built. It is drawn in SwiftUI shapes in `App/Shared`, so the app, the widget and the Mac share it with no image files.
+4. **A new mascot.** Its look was to be chosen from three drawn concepts. Connor found all three too simple and wants a professional render of an original, muscular stone figure (no real likeness), head and shoulders, that melts over an unanswered day. Until that model exists, Chip, a block of chalk drawn in SwiftUI shapes in `App/Shared`, is the mascot (item 15).
 5. **The day runs until 4 am.** A workout started before 4 am counts for the day before if that day was still unanswered, because shifts end late. This changes the streak rule on the phone and on the server, with shared vectors.
 6. **One earned freeze.** Meeting the weekly target earns one; he holds at most one; it covers one missed day. It is derived from history, not stored.
 7. **Three nudges on an unanswered training day**, keyed to the session's time and escalating to a last call before the deadline, plus a morning-after notice when the streak is lost. All local; push stays out of scope.
@@ -20,6 +20,39 @@ Taken with Connor before Phase 11. The plan is three parallel tracks (builder, r
    - Phase 5 item 8, "Editing is in place ... with no draft": a new session stays a draft until it has a name or a move (FIELD_NOTES, 30 November). Edits to existing records still save as you go.
    - Phase 5 item 11, changing a block's type: allowed within its family (lifting to lifting, climbing to climbing).
 10. **Schema version 8** adds `SwimLog.drill` and `SwimLog.feel`, landed before the tracks so no track's build migrates a store another can't open. It is the only data-model change in Phase 11.
+
+**The builder**
+
+11. **Editing is in place, and nothing in the builder pushes a screen.** A row grows into a tray; one tray is open at a time. A new session is a draft until it has a name or something in it, so backing out leaves nothing in the list or the outbox.
+12. **A block's type changes only to one edited the same way** (`BlockType.shapeMates`), such as bouldering to routes, where the target grade moves to the new scale's default. A type with different contents would leave the block meaningless, so the menu doesn't offer it. This narrows item 9's "within its family".
+13. **Derived details.** A session's kind, place, length and shoulder and finger flags follow its contents until you set one yourself; from then on that field is yours.
+14. **Suggestions are counted, not learned.** "Usually with <session>" and "Recent" in the move picker are plain counts over the logs and the plan, worked out each time the picker opens. Nothing is stored.
+
+**Retention**
+
+15. **Chip is the mascot for now.** Every screen draws it through `ChipView(mood:size:animated:)`, so a rendered character replaces the body of `ChipView` (one image per mood, bundled in the app and the widget) and nothing else changes. Moods follow ChalkKit's `Pressure.Mood`: proud, ready, waiting, worried, crumbling, wrecked, asleep.
+16. **A gentle day** (a pain check-in of 3/10 or more in the last 24 hours, or a red recovery reading) gets one nudge, "An easy day counts", instead of three, and a morning note with no guilt.
+17. **Streak nudges are turned on by the first permission ask.** Session reminders stay opt-in, as before. Quiet hours are off by default, 6 pm to 2 am when first turned on.
+18. **Only today's nudges carry the count and Chip's voice.** Later days get neutral reminders with the session name, since the engine hasn't run on them yet.
+19. **The finish sheet becomes the celebration after Save**, and can't be swiped away then; Done closes it.
+20. **The widget works out a week of Chip's moments ahead**, as if the app is never opened again, so it decays on its own. The app rewrites them whenever Today refreshes.
+
+**Swim drills**
+
+21. **One catalogue.** `shared/swim-drills.json` holds every drill card. The server imports it, `routines.py` reads it, and ChalkKit gets a generated copy (`tools/make-swim-drills.py`) pinned by a test, since a Swift package can't read files outside itself. Drill ids never change.
+22. **A drill is never continuous.** Drill swims are stored with `continuous` false wherever they're written, so they stay out of the 1500 m goal and the longest continuous swim.
+23. **Feel is five words, not a number on screen:** fell apart, shaky, getting there, smooth, clicked, stored as 1 to 5 and only with a drill.
+24. **The swimmer figure is its own model** (`SwimFigure` in ChalkKit, `SwimmerFigure` in the app), not `MoveFigure`, which is untouched. Each arm follows a phase that only moves forward, so a drill is two arm tracks, a kick rhythm and its gear.
+25. **W6 swaps drills that load the shoulder** (ADAPTATION.md §14): a high-load drill, or one on the kickboard, becomes the first low-load drill off the board along its easier line. Single arm becomes doggy paddle; board kicks become kick with the snorkel.
+26. **The drill rotation in `routines.py` is a dry run.** It turns each swim's drill week by week within the phase; writing it to the real plan waits for Connor. Single arm stays out of it because of the shoulder.
+
+**Open, for Connor**
+
+- Today and the widget change the session they show at midnight, while the streak day runs to 4 am. Should they follow the 4 am day too?
+- The morning-after notice is dropped if the app is opened between 4 am and 10 am that morning, since the rebuild only schedules today's. Is the wrecked Chip on screen enough, or should the notice survive?
+- A rest day after a missed day sleeps instead of saying the streak is lost. Keep it that way?
+- The research also says to leave single arm out after a hard upper-body session (W5). That is one more adaptation change.
+- Write the drill rotation to the real plan, and who runs it each week (Claude, or a timer on the server).
 
 ## Redesign: Chalk on stone (14 December 2026)
 

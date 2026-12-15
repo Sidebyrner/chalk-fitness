@@ -103,6 +103,9 @@ struct SwimSetTray: View {
     private static let distances = [25, 50, 100, 200, 400]
     private static let rests = [0, 15, 20, 30, 40]
 
+    /// The drill's page, opened from the drill row.
+    @State private var drillDetail: SwimDrill?
+
     private var set: SwimSet { block.swimSet ?? SwimSet(role: .main, distanceM: 200) }
 
     /// Writes the whole set back, so its fields stay in step.
@@ -144,7 +147,7 @@ struct SwimSetTray: View {
                                 label: { SwimDrill.named($0)?.name ?? $0 }) { id in
                         change { $0.drill = id }
                     }
-                    if let drill = SwimDrill.named(set.drill ?? "catch-up") { TrayNote(text: drill.purpose) }
+                    if let drill = SwimDrill.named(set.drill ?? "catch-up") { drillLink(drill) }
                 }
             }
 
@@ -201,6 +204,32 @@ struct SwimSetTray: View {
 
             TrayActions(duplicate: duplicate, remove: remove)
         }
+        .sheet(item: $drillDetail) { drill in
+            NavigationStack { SwimDrillDetailView(drill: drill, showsDone: true, showsActions: false) }
+        }
+    }
+
+    /// The drill's swimmer and purpose, opening its page: cues, faults and your history.
+    private func drillLink(_ drill: SwimDrill) -> some View {
+        Button { drillDetail = drill } label: {
+            HStack(alignment: .top, spacing: 12) {
+                SwimDrillThumbnail(drill: drill, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(drill.purpose)
+                        .font(.footnote)
+                        .foregroundStyle(Color.mute)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("How it's done")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.accentText)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens how \(drill.inlineName) is done")
     }
 
     private func effortNote(_ effort: SwimEffort) -> String {

@@ -192,17 +192,16 @@ struct SwimDrillRow: View {
     }
 }
 
-/// The drill's small mark in a list. Stage 4 draws the swimmer here.
+/// The drill's swimmer, still, in a small rounded tile, for lists.
 struct SwimDrillThumbnail: View {
     let drill: SwimDrill
     var size: CGFloat = 52
 
     var body: some View {
-        Image(systemName: "figure.pool.swim")
-            .font(.system(size: size * 0.42, weight: .medium))
-            .foregroundStyle(Color.swim)
+        SwimmerFigure(drill: drill, animated: false, stroke: 1.6, closeUp: true)
             .frame(width: size, height: size)
-            .background(Color.swim.opacity(0.12), in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .background(Color.tint, in: RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
             .accessibilityHidden(true)
     }
 }

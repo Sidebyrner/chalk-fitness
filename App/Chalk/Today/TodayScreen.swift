@@ -152,7 +152,16 @@ struct TodayView: View {
             .sensoryFeedback(.impact(weight: .medium), trigger: starts)
             #if DEBUG
             .sheet(isPresented: $qaMoves) { NavigationStack { MovesView() } }
-            .sheet(isPresented: $qaDrills) { NavigationStack { SwimDrillsView(showsDone: true) } }
+            .sheet(isPresented: $qaDrills) {
+                NavigationStack {
+                    // `-ChalkQADrill <id>` opens one drill's page instead of the library.
+                    if let drill = UserDefaults.standard.string(forKey: "ChalkQADrill").flatMap(SwimDrill.named) {
+                        SwimDrillDetailView(drill: drill, showsDone: true)
+                    } else {
+                        SwimDrillsView(showsDone: true)
+                    }
+                }
+            }
             .sheet(isPresented: $qaMascot) { ChipGallery() }
             .sheet(isPresented: $qaPending) { NavigationStack { PendingNotificationsView() } }
             .sheet(isPresented: $qaCelebrate) { FinishCelebration(content: qaCelebration) { qaCelebrate = false } }

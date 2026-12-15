@@ -152,6 +152,8 @@ struct PoolStepView: View {
                         .buttonStyle(.textLink)
                         if openDrill == block.id {
                             VStack(alignment: .leading, spacing: 12) {
+                                SwimmerFigure(drill: drill)
+                                    .frame(maxWidth: .infinity, maxHeight: 120)
                                 SwimDrillCard(drill: drill)
                                 Button("Faults, fixes and your history") { drillDetail = drill }
                                     .buttonStyle(.textLink)

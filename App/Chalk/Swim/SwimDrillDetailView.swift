@@ -106,7 +106,9 @@ struct SwimDrillDetailView: View {
 
     // MARK: Hero
 
-    /// What the drill is for, large, on stone lit in the pool's blue. Stage 4 adds the swimmer.
+    /// The swimmer doing the drill, and what it is for, on stone lit in the pool's blue.
+    static let figureHeight: CGFloat = 170
+
     private var hero: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
@@ -126,11 +128,14 @@ struct SwimDrillDetailView: View {
             }
             .accessibilityElement(children: .combine)
 
+            SwimmerFigure(drill: drill)
+                .frame(maxWidth: .infinity, maxHeight: Self.figureHeight)
+                .padding(.top, 4)
+
             Text(drill.purpose)
                 .font(.display(26, relativeTo: .title2))
                 .foregroundStyle(Color.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 34)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .stone(glow: Glow.swim, padding: 20)

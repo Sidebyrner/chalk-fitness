@@ -33,5 +33,13 @@ Notes for the integration pass (Phase 11). Fold into SWIMMING.md, ARCHITECTURE.m
 - **Add to a session** lists this week's training sessions and adds `4 × 25` of the drill with 15 s rest as a swim block (`Store.addDrill`, through `addSwimSet`). A notice under the button says where it went.
 - **Entry points:** the expanded drill card in the pool step ("Faults, fixes and your history", a sheet without the add button), a "Swim drills" row at the end of Trends' swim section, a "Swim drills" section on the Mac sidebar (appended last, so it is ⌘7 and ⌘1 to ⌘6 are unchanged), and the debug flag `-ChalkQASheet drills`.
 - **Checked:** light, dark and accessibility large text on iPhone; adding Catch-up to a session. The Mac builds but was not run, since a Debug Mac build opens the real store.
-- **For stage 4:** `SwimDrillThumbnail` and the hero are placeholders (an SF Symbol in the swim glow) for the swimmer figure.
 - **For integration:** add "Browse drills" to the Plan menu, and link the pool composer's drill chip to this detail.
+
+## The swimmer (stage 4)
+
+- **Data:** `SwimFigure` in ChalkKit (`Domain/SwimFigure.swift`, tests in `SwimFigureTests`), one per drill id, with a plain-crawl fallback the tests make sure no catalogue drill uses. It borrows `MoveAnimation`'s body proportions; `MoveAnimation` and `MoveFigure.swift` are untouched.
+- **A stroke is a cycle.** Each arm follows a phase that only moves forward (0 reaching in front, 0.6 finishing at the thigh, then the recovery), so holding a phase holds the arm: 0 waits in front (catch-up, kick on side, 6-kick switch), 0.6 rests by the side (single arm, 3-3-3, snorkel kick). A drill is two of these tracks plus a kick rhythm in beats per stroke (zero to six steps through 0, 2, 4 and 6). Recovery comes in three kinds: relaxed, fingertip drag and under the water (doggy paddle). Breaststroke arms, sculling, the board and the streamline have their own arm shapes; bobs and push and glide have their own bodies (standing at the wall, and gliding away from it).
+- **Detail drawn:** goggles that turn toward the viewer on the breath and on the side, bubbles while breathing out, a centre snorkel, the kickboard under the forearms, the wall and pool floor, and the water's tint over everything under the surface, fading at open sides and stopping at a wall.
+- **The view:** `SwimmerFigure` in `App/Chalk/Swim/SwimmerFigure.swift`, looping at the drill's pace with tap to pause; with Reduce Motion, or in a list, it holds the drill's key moment. It shows on the drill's hero, in the pool step's open drill card, and, cropped to the head and arms, as the library's thumbnails.
+- **Debug:** `-ChalkQASheet drills -ChalkQADrill <id>` opens one drill's page.
+- **Checked:** every drill's figure on the simulator in light and dark; bobs, push and glide, board kick, backstroke kick, breaststroke arms and 3-3-3 looked at one by one; Reduce Motion holds still. The Mac builds but was not run.

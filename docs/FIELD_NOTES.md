@@ -17,6 +17,13 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 
 ---
 
+### 2026-12-15: Building a workout by hand is slow
+- **What happened:** changing one move's reps meant three pushed screens (session, block, exercise), nothing told you how long the session would run, and there was no way to start from what you usually do.
+- **Where:** Plan tab session editor, iPhone and Mac.
+- **How much it mattered:** slowed me; it's why sessions get written by Claude instead of by hand.
+- **Idea:** one screen where every move, climbing block, circuit and swim set opens in place; the most satisfying builder there is.
+- **Status:** fixed on the `claude/inspicado-pass-a3ab60` branch (Phase 11, Track A). One screen with trays that open in place, drag between blocks, swipe to duplicate or remove with Undo, a live length estimate and body-area coverage, circuit and pool presets, "Usually with this session" and "Recent" at the top of the move picker, Duplicate and Save as a routine, and Edit on a session's detail. Checked in the simulator in light, dark and the largest text size; not yet on a phone, and the Mac builds but has not been seen on screen.
+
 ### 2026-12-07: The Live Activity Done and Skip rest buttons work on the phone
 - **What happened:** tapped Done on the Live Activity during a workout, and it logged the set without opening the app. Skip rest works too.
 - **Where:** Live Activity, iPhone 16 Pro, Debug build of 478517d.
@@ -49,4 +56,4 @@ When a note is fixed, set its status and keep it: the history of what hurt is us
 - **Where:** Plan tab day menu and the plan editor, iPhone; seen in Claude's `get_week` on 30 November.
 - **How much it mattered:** slowed me; it also shows Claude a session that isn't real.
 - **Idea:** create the session only once it has a name or a move (a draft until then), or remove an untouched one when the editor closes.
-- **Status:** fixed. A session still called "New session", with no detail, no blocks and no workouts, is removed when you return to the Plan tab or the plan editor, and after 10 minutes when the phone or Mac refreshes (`Store.pruneUntouchedSessions`).
+- **Status:** fixed. A session still called "New session", with no detail, no blocks and no workouts, is removed when you return to the Plan tab or the plan editor, and after 10 minutes when the phone or Mac refreshes (`Store.pruneUntouchedSessions`). Since 15 December a new session is a draft that is not saved at all until it has a name or something in it (35f6e47); the prune stays as a safety net.

@@ -13,6 +13,8 @@ struct Removal {
     var exercises: [PlannedExercise] = []
     /// What the banner says: "Squat removed".
     var label: String
+    /// For a copy just made: Undo deletes it instead of putting anything back.
+    var copy: PlannedSession? = nil
 }
 
 /// What a session's details would be if they followed its contents (`Store.derived`).
@@ -334,6 +336,10 @@ extension Store {
 
     /// Puts back what a removal took off. A record changed since stays as it is now.
     func restore(_ removal: Removal, now: Date = .now) {
+        if let copy = removal.copy, copy.deletedAt == nil {
+            delete(copy, now: now)
+            return
+        }
         for block in removal.blocks where block.deletedAt != nil {
             block.deletedAt = nil
             block.updatedAt = now

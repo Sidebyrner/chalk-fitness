@@ -514,6 +514,13 @@ struct PlannedSessionDetail: View {
         }
         .screenBackground()
         .inlineTitle()
+        .toolbar {
+            // Opens the one-screen builder; pushed by value through the Plan tab's path.
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: EditSession(id: session.id)) { Text("Edit") }
+                    .accessibilityHint("Change the moves, blocks and details of \(session.name)")
+            }
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: starts)
         .fullScreenCover(item: $live) { model in
             LiveSessionView(model: model) { live = nil }

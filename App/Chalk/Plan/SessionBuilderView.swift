@@ -62,6 +62,8 @@ struct SessionBuilderView: View {
     @State private var scrollTo: String?
     @State private var added = 0
     @State private var removed = 0
+    /// Counts drops, for the haptic when a dragged row lands.
+    @State private var dropped = 0
     /// A block whose notes field is showing though it has no notes yet.
     @State private var noting: UUID?
 
@@ -158,7 +160,12 @@ struct SessionBuilderView: View {
         .inlineTitle()
         // The name is the screen's big title, so the bar stays quiet; the title still
         // names the screen for the back menu and VoiceOver.
-        .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        .toolbar {
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+            if !isDraft && !isMinimum {
+                ToolbarItem(placement: .primaryAction) { sessionMenu }
+            }
+        }
         #if os(iOS)
         // The add bar takes the bottom of the screen while you build.
         .toolbar(.hidden, for: .tabBar)
@@ -167,7 +174,7 @@ struct SessionBuilderView: View {
             NavigationStack {
                 MovesView(mode: .pick(multiple: true, title: "Add moves", action: "Add") { picked in
                     add(picked, to: target)
-                })
+                }, suggestions: store.moveSuggestions(for: session))
             }
         }
         .confirmationDialog("Delete \(session.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -191,6 +198,32 @@ struct SessionBuilderView: View {
         }
         .sensoryFeedback(.success, trigger: added)
         .sensoryFeedback(.impact(weight: .light), trigger: removed)
+        // A tray opening or closing, and a dragged row landing, tick like a picker.
+        .sensoryFeedback(.selection, trigger: open)
+        .sensoryFeedback(.selection, trigger: dropped)
+    }
+
+    /// Copies of the whole session. Both land in routines, off the week, ready to put on
+    /// a day from the Plan tab; Undo takes the copy away again.
+    private var sessionMenu: some View {
+        Menu {
+            if session.dayOffset != nil {
+                Button("Save as a routine", systemImage: "square.stack.3d.up") { copySession(name: session.name) }
+            }
+            Button("Duplicate", systemImage: "plus.square.on.square") { copySession(name: "\(session.name) copy") }
+        } label: {
+            Label("Session options", systemImage: "ellipsis")
+                .frame(minWidth: 44, minHeight: 44)
+        }
+    }
+
+    private func copySession(name: String) {
+        let copy = store.duplicate(session, name: name)
+        added += 1
+        withAnimation(Motion.gentle) {
+            removal = Removal(label: "\u{201C}\(name)\u{201D} saved to routines", copy: copy)
+            removalStamp = UUID()
+        }
     }
 
     private var titleText: String {
@@ -788,8 +821,13 @@ struct SessionBuilderView: View {
 
     private func undo() {
         guard let removal else { return }
-        editContents { store.restore(removal) }
-        added += 1
+        if removal.copy != nil {
+            store.restore(removal)
+            removed += 1
+        } else {
+            editContents { store.restore(removal) }
+            added += 1
+        }
         withAnimation(Motion.gentle) { self.removal = nil }
     }
 
@@ -828,6 +866,7 @@ struct SessionBuilderView: View {
         }
         guard let target, let block = store.block(target), block.type.holdsMoves else { return }
         editContents { store.move(planned, to: block, at: index) }
+        dropped += 1
     }
 
     /// A swim set dropped among its pool's sets takes that place; dropped anywhere else it stays.
@@ -850,6 +889,7 @@ struct SessionBuilderView: View {
         let ordered = order.compactMap { byId[$0] }
         guard ordered.count == blocks.count else { return }
         withAnimation(Motion.snappy) { store.reorder(ordered) }
+        dropped += 1
     }
 
     private func rebuildReminders() {

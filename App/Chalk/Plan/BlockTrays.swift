@@ -51,6 +51,7 @@ struct TrayMenuRow<Value: Hashable>: View {
             .tint(Color.accentText)
         }
         .touchHeight()
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 

@@ -25,6 +25,8 @@ struct MovesView: View {
     /// instead of pushing it.
     var onSelect: ((UUID) -> Void)?
     var selectedId: UUID?
+    /// When picking for a session: moves to offer first, above the whole library.
+    var suggestions: MoveSuggestions?
 
     @State private var search = ""
     @State private var area: BodyArea?
@@ -41,7 +43,12 @@ struct MovesView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
+            if showsSuggestions, let suggestions {
+                suggestionSection(suggestions.usual, title: "Usually with \(suggestions.sessionName)")
+                suggestionSection(suggestions.recent, title: "Recent")
+            }
             Section {
+                if showsSuggestions { titleRow("All moves") }
                 ForEach(filtered) { exercise in
                     row(exercise)
                         .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
@@ -57,12 +64,16 @@ struct MovesView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                 }
-            } footer: {
+                // A row, not a section footer: a plain list's footer sits on a white band.
                 if isPicking {
                     Text("Sets, reps and rest fill in from the last time you did each move, or from what suits the move. You can change them after.")
                         .font(.footnote)
                         .foregroundStyle(Color.mute)
                         .padding(.top, 10)
+                        .padding(.bottom, 16)
+                        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
         }
@@ -91,6 +102,43 @@ struct MovesView: View {
                 }
             }
         }
+    }
+
+    /// Suggestions show only on the unfiltered list: once you search or pick an area,
+    /// the list is the answer.
+    private var showsSuggestions: Bool {
+        isPicking && search.isEmpty && area == nil && !(suggestions?.isEmpty ?? true)
+    }
+
+    @ViewBuilder private func suggestionSection(_ ids: [UUID], title: String) -> some View {
+        let moves = ids.compactMap { id in exercises.first { $0.id == id } }
+        if !moves.isEmpty {
+            Section {
+                titleRow(title)
+                ForEach(moves) { exercise in
+                    row(exercise)
+                        .id("\(title)-\(exercise.id)")
+                        .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparatorTint(Color.line)
+                        .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] + MoveRow.textInset }
+                }
+            }
+        }
+    }
+
+    /// A section's title as a row: a plain list pins headers over the rows with no
+    /// background, so these scroll with the list instead.
+    private func titleRow(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.mute)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
+            .listRowInsets(EdgeInsets(top: 0, leading: Metrics.margin, bottom: 0, trailing: Metrics.margin))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private var title: String {

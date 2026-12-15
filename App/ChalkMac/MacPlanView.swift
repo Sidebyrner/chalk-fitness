@@ -11,6 +11,10 @@ struct MacPlanView: View {
     @State private var leftPath = NavigationPath()
     @State private var rightPath = NavigationPath()
     @State private var selected: UUID?
+    /// A new session being built: the draft's week. Cleared when another session is chosen.
+    @State private var drafting: UUID?
+    /// A fresh draft each time "Add a session" is pressed.
+    @State private var draftToken = UUID()
     @State private var choosingTemplate = false
 
     private var store: Store { Store(context: context) }
@@ -20,6 +24,12 @@ struct MacPlanView: View {
             NavigationStack(path: $leftPath) {
                 PlanEditorView(path: $leftPath, open: { id in
                     selected = id
+                    drafting = nil
+                    rightPath = NavigationPath()
+                }, openNew: { weekId in
+                    selected = nil
+                    drafting = weekId
+                    draftToken = UUID()
                     rightPath = NavigationPath()
                 }, selected: selected)
             }
@@ -29,7 +39,12 @@ struct MacPlanView: View {
 
             NavigationStack(path: $rightPath) {
                 Group {
-                    if let session = selectedSession {
+                    // A draft that went on the plan and was then deleted leaves the column empty.
+                    if let drafting, selected == nil || selectedSession != nil {
+                        // Once it is on the plan it is highlighted on the left; this builder stays.
+                        DraftSessionBuilder(target: NewSession(weekId: drafting), onPlaced: { selected = $0 })
+                            .id(draftToken)
+                    } else if let session = selectedSession {
                         SessionBuilderView(session: session)
                             .id(session.id)
                     } else {

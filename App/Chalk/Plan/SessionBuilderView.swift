@@ -6,6 +6,35 @@ struct EditBlock: Hashable {
     let id: UUID
 }
 
+/// A session that doesn't exist yet: the builder opens on a draft, and it goes on the plan
+/// (on `day`, if one is given) only once it has a name or something in it.
+struct NewSession: Hashable {
+    let weekId: UUID
+    var day: Int? = nil
+}
+
+/// Holds the draft for a `NewSession` while its builder is open.
+struct DraftSessionBuilder: View {
+    @Environment(\.modelContext) private var context
+    let target: NewSession
+    /// Called once, when the draft goes on the plan.
+    var onPlaced: ((UUID) -> Void)? = nil
+    @State private var draft: PlannedSession?
+
+    var body: some View {
+        Group {
+            if let draft {
+                SessionBuilderView(session: draft, draftDay: target.day, onPlaced: onPlaced)
+            } else {
+                Color.paper.ignoresSafeArea()
+            }
+        }
+        .onAppear {
+            if draft == nil { draft = Store(context: context).draftSession(inWeek: target.weekId) }
+        }
+    }
+}
+
 /// One session, built on one screen. Every move is a row you open in place to set sets,
 /// reps, effort and rest; drag a move to reorder it, even into another block; swipe to
 /// duplicate or remove, with Undo. The bar at the bottom adds moves, climbing or a pool
@@ -23,6 +52,8 @@ struct SessionBuilderView: View {
     let session: PlannedSession
     /// For a draft: the day it goes on once it is on the plan.
     var draftDay: Int? = nil
+    /// For a draft: called when it goes on the plan.
+    var onPlaced: ((UUID) -> Void)? = nil
 
     /// The row whose tray is open, or "details" for the session's details.
     @State private var open: String?
@@ -163,8 +194,11 @@ struct SessionBuilderView: View {
     @ViewBuilder private var titleRows: some View {
         VStack(alignment: .leading, spacing: 4) {
             TextField("Name this session", text: Binding(
-                get: { session.name == Store.newSessionName && isDraft ? "" : session.name },
+                // The default name shows as the prompt, so naming it never means deleting text first.
+                get: { session.name == Store.newSessionName ? "" : session.name },
                 set: { value in
+                    // Cleared on the plan, it goes back to the default rather than to no name.
+                    let value = value.isEmpty && !isDraft ? Store.newSessionName : value
                     guard session.name != value else { return }
                     session.name = value
                     store.touch(session)
@@ -405,7 +439,7 @@ struct SessionBuilderView: View {
             }
             .padding(.vertical, 20)
             .builderRow(card: false)
-        } else {
+        } else if blocks.contains(where: { $0.type.holdsMoves && !moves(in: $0).isEmpty }) {
             Text("Open a move to change it. Hold and drag to reorder, even into another block. Swipe to duplicate or remove.")
                 .font(.footnote)
                 .foregroundStyle(Color.mute)
@@ -526,6 +560,7 @@ struct SessionBuilderView: View {
         guard isDraft else { return }
         store.materialize(session, day: pendingDay)
         rebuildReminders()
+        onPlaced?(session.id)
     }
 
     /// A change to what's in the session; the details that follow the contents move with it.

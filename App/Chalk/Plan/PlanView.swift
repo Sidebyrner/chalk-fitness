@@ -64,6 +64,7 @@ struct PlanView: View {
             .navigationDestination(for: EditSession.self) { target in
                 if let session = store.plannedSession(target.id) { SessionBuilderView(session: session) }
             }
+            .navigationDestination(for: NewSession.self) { target in DraftSessionBuilder(target: target) }
             .navigationDestination(for: EditBlock.self) { target in
                 if let block = block(target.id) { BlockEditorView(block: block) }
             }
@@ -74,11 +75,7 @@ struct PlanView: View {
             .sheet(item: $choosingDay) { choice in
                 SessionPickerSheet(day: choice.day, week: choice.week, current: choice.current,
                                    onEdit: { path.append(EditSession(id: $0.id)) },
-                                   onNew: {
-                                       let session = store.addSession(toWeek: choice.week.id, day: choice.day)
-                                       rebuildReminders()
-                                       path.append(EditSession(id: session.id))
-                                   })
+                                   onNew: { path.append(NewSession(weekId: choice.week.id, day: choice.day)) })
             }
             // Back on the split with nothing pushed: a session added and left empty goes.
             .onChange(of: path.count) { _, depth in
@@ -231,9 +228,7 @@ struct PlanView: View {
             Button("Edit \(current.name)", systemImage: "square.and.pencil") { path.append(EditSession(id: current.id)) }
         }
         Button("New session on \(name)", systemImage: "plus") {
-            let session = store.addSession(toWeek: week.id, day: offset)
-            rebuildReminders()
-            path.append(EditSession(id: session.id))
+            path.append(NewSession(weekId: week.id, day: offset))
         }
         if current != nil {
             Button("Make \(name) a rest day", systemImage: "moon", role: .destructive) {

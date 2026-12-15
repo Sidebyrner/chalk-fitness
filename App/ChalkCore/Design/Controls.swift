@@ -50,6 +50,20 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// A button that moves you on (Next, Finish): quiet while something on the screen still waits
+/// to be pressed, amber once it is the next thing to press (rule 4).
+struct AdvanceButtonStyle: ButtonStyle {
+    let lit: Bool
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if lit {
+            PrimaryButtonStyle().makeBody(configuration: configuration)
+        } else {
+            SecondaryButtonStyle().makeBody(configuration: configuration)
+        }
+    }
+}
+
 /// A text action in the accent: "Do it as planned", "Undo", "Start something else".
 struct LinkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -68,6 +82,10 @@ extension ButtonStyle where Self == PrimaryButtonStyle {
 
 extension ButtonStyle where Self == SecondaryButtonStyle {
     static var secondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+}
+
+extension ButtonStyle where Self == AdvanceButtonStyle {
+    static func advance(lit: Bool) -> AdvanceButtonStyle { AdvanceButtonStyle(lit: lit) }
 }
 
 extension ButtonStyle where Self == LinkButtonStyle {

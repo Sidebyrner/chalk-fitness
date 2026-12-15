@@ -197,12 +197,12 @@ struct LiveSessionView: View {
                         .buttonStyle(.primary)
                 } else if model.isLastStep {
                     Button("Finish and save") { showFinish = true }
-                        .buttonStyle(.primary)
+                        .buttonStyle(.advance(lit: currentStepDone))
                 } else {
                     Button { go(to: model.index + 1) } label: {
                         Text(nextLabel).lineLimit(1)
                     }
-                    .buttonStyle(.primary)
+                    .buttonStyle(.advance(lit: currentStepDone))
                 }
             }
         }
@@ -211,6 +211,18 @@ struct LiveSessionView: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 4)
         .animation(reduceMotion ? .easeOut(duration: 0.2) : Motion.gentle, value: model.restEndsAt != nil)
+    }
+
+    /// Amber goes on what you press next (DESIGN.md rule 4). While a set is waiting that is the
+    /// set's own ring, so Next and Finish stay quiet; once the move's sets are all ticked (or,
+    /// for climbs, hangs and the pool, once something is logged) they take the amber.
+    private var currentStepDone: Bool {
+        guard let step = model.current else { return false }
+        switch step.kind {
+        case .exercise: return model.pending(step).isEmpty && !model.loggedSets(step).isEmpty
+        case .swim: return model.isSwimDone(step)
+        default: return model.isTouched(step)
+        }
     }
 
     private var nextLabel: String {
